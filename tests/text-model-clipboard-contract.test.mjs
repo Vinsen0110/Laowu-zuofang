@@ -16,7 +16,12 @@ test("settings expose an independent global text site and model", () => {
     assert.match(bundle, /label:"\\u9ED8\\u8BA4\\u6587\\u672C\\u6A21\\u578B（\\u5168\\u5C40）"/);
     assert.match(
         bundle,
-        /value:a\.textModel\|\|defaultTextModelRef\(a\.textSiteId\|\|DP\),capability:"text"/,
+        /value:normalizeTextConfig\(a\)\.textModel,capability:"text"/,
+    );
+    // Switched-off sites are left out of the text site list.
+    assert.match(
+        bundle,
+        /options:\(a\.channels\|\|\[\]\)\.filter\(\$=>siteTextModelNames\(\$\.id\)\.length&&siteVisible\(\$\.id\)\)/,
     );
     assert.match(bundle, /onChange:\$=>h\(\{textModel:\$\}\)/);
 });
@@ -290,4 +295,10 @@ test("pasted canvas nodes refresh the synchronous copy snapshot", () => {
     const end = bundle.indexOf("c.useCallback(()=>{ue", start);
     assert.ok(start >= 0 && end > start);
     assert.match(bundle.slice(start, end), /return _\(tt=>\{const le=\[\.\.\.tt,\.\.\.Mt\];return vn\.current=le,le\}\)/);
+});
+
+test("existing users move to RH for text once (generation defaults version 3)", () => {
+    assert.match(bundle, /lwTextDefaults=Number\(r\.generationDefaultsVersion\|\|0\)<3\?\{\.\.\.a,channels:l,textSiteId:DP,textModel:""\}:\{\.\.\.a,channels:l\}/);
+    assert.match(bundle, /textSiteId:textSiteChannel\(lwTextDefaults\)\?\.id\|\|DP,textModel:normalizeTextConfig\(lwTextDefaults\)\.textModel/);
+    assert.match(bundle, /generationDefaultsVersion:3,grsaiTotalBalanceToken/);
 });

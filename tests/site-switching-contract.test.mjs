@@ -120,8 +120,8 @@ test("generation defaults identify the active site and use a readable select sta
     );
 });
 
-test("new users start on 渠道 1 (Tudou) for images and 渠道 2 (Mart) for text", () => {
-    assert.match(bundle, /an=\{channelMode:"local",activeSiteId:TUDOU_SITE_ID,textSiteId:APIMART_SITE_ID,baseUrl:TUDOU_BASE_URL,/);
+test("new users start on 渠道 1 (Tudou) for images and 渠道 3 (RH) for text", () => {
+    assert.match(bundle, /an=\{channelMode:"local",activeSiteId:TUDOU_SITE_ID,textSiteId:DP,baseUrl:TUDOU_BASE_URL,/);
     assert.match(bundle, /imageModel:\`\$\{TUDOU_SITE_ID\}::nano-banana-pro\`/);
 });
 
