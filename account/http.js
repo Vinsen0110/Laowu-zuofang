@@ -8,6 +8,7 @@ import { getDatabase } from "./db.js";
 import { checkLowBalances } from "./alerts.js";
 import { ADMIN_ONLY_CHANNELS, relay } from "./relay.js";
 import { chargeDirect, refundDirect } from "./direct.js";
+import { recordClientLog } from "./client-log.js";
 import { verifyImageToken } from "./mask.js";
 import { getCos, publicCos, saveCos, testCos } from "./cos.js";
 import { consumeCode, markVerified, requestCode, resetPassword } from "./verify.js";
@@ -217,6 +218,10 @@ export async function handleAccountRequest(request, { db: injectedDb } = {}) {
         // reference images here and this server passes them on with the site key.
         if (path === "/tudou-upload" && method === "POST") {
             return json(200, await uploadToTudou(db, request));
+        }
+        // Canvas health reports (canvas-health.js) for the server log.
+        if (path === "/client-log" && method === "POST") {
+            return json(200, await recordClientLog(me, request));
         }
         if (path === "/direct/charge" && method === "POST") {
             return json(200, await chargeDirect(db, me, await body(request)));

@@ -48,7 +48,8 @@ test("tips follow the theme, replace the native title, and a visible ? opens the
 
 test("image input nodes (not generation nodes) show the hover toolbar with crop and friends", () => {
     assert.match(bundle, /pv=vc&&!Ye&&!QM\(vc\)&&Yt===vc\.id\?vc:null/);
-    assert.match(bundle, /if\(lwNode\?\.type===Ne\.Image&&lwNode\.metadata\?\.content&&!QM\(lwNode\)\)\{Zt\(K\),cv\(K\);return\}/);
+    // Finished videos too (their bar only has Download and Save to assets).
+    assert.match(bundle, /if\(\(lwNode\?\.type===Ne\.Image&&!QM\(lwNode\)\|\|lwNode\?\.type===Ne\.Video\)&&lwNode\.metadata\?\.content\)\{Zt\(K\),cv\(K\);return\}/);
     assert.match(bundle, /ge=new Set\(\["reversePrompt","crop","split"\]\)/);
 });
 

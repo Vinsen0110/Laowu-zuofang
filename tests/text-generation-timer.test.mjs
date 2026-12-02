@@ -22,7 +22,8 @@ test("Tudou Gemini 3.8 Flash text asks for low reasoning (about 4s instead of mi
 test("video nodes record start and finish so the header timer counts, in the video blue", () => {
     assert.match(bundle, /te\|\|e\.type===Ne\.Video&&e\.metadata\?\.generationStartedAt\?y\.jsx\(Qze,\{node:e\}\)/);
     assert.match(bundle, /status:ua,generationMode:"video",generationStartedAt:new Date\(\)\.toISOString\(\)/);
-    // Finished videos also keep Mart's task id (for support questions).
-    assert.equal((bundle.match(/\.\.\.rg\((Wr|yr)\),\.\.\.\(\1\.lwTaskId\?\{videoTaskId:\1\.lwTaskId\}:\{\}\),generatedAt:new Date\(\)\.toISOString\(\)/g) || []).length, 2);
+    // Finished videos also keep Mart's task id (for support questions) and drop the pending one
+    // (new generation, retry, and picking a task up again after a reload).
+    assert.equal((bundle.match(/\.\.\.rg\((Wr|yr)\),\.\.\.\(\1\.lwTaskId\?\{videoTaskId:\1\.lwTaskId\}:\{\}\),videoPendingTask:void 0,generatedAt:new Date\(\)\.toISOString\(\)/g) || []).length, 3);
     assert.match(bundle, /style:e\.type===Ne\.Video\?\{color:"var\(--lw-video-accent\)"\}:void 0/);
 });

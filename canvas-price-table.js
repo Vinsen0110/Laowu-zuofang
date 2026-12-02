@@ -18,6 +18,7 @@
 .canvas-price-table-host.is-open .canvas-price-table-panel{display:block}
 .canvas-price-table-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:2px;font-size:14px;font-weight:800;letter-spacing:.01em}.canvas-price-table-subtitle{margin-bottom:12px;color:var(--lw-stone-500);font-size:10px;line-height:1.4}.canvas-price-table-fx{display:flex;align-items:center;gap:6px;white-space:nowrap;color:var(--lw-stone-600);font-size:10px;font-weight:600}.canvas-price-table-fx input{width:48px;height:25px;padding:0 6px;border:1px solid rgb(var(--lw-indigo-500-rgb) / .35);border-radius:7px;background:var(--lw-white);color:var(--lw-stone-800);text-align:right;font:600 11px inherit}.canvas-price-table-fx button{height:25px;padding:0 7px;border:0;border-radius:7px;background:var(--lw-indigo-50);color:var(--lw-indigo-700);font:700 10px inherit;cursor:pointer}.canvas-price-table-fx button:hover{background:var(--lw-indigo-100)}
 .canvas-price-table-group{margin-top:11px;overflow:hidden;border:1px solid rgb(var(--lw-slate-400-rgb) / .25);border-radius:12px;background:rgb(var(--lw-slate-50-rgb) / .66)}.canvas-price-table-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:linear-gradient(90deg,rgb(var(--lw-indigo-50-rgb) / .92),rgb(var(--lw-slate-50-rgb) / .72));color:var(--lw-indigo-800);font-size:11px;font-weight:800}.canvas-price-table-group.provider-rh .canvas-price-table-group-head{background:linear-gradient(90deg,var(--lw-blue-50),var(--lw-slate-50));color:var(--lw-blue-700)}.canvas-price-table-group.provider-mart .canvas-price-table-group-head{background:linear-gradient(90deg,var(--lw-violet-50),var(--lw-neutral-50));color:var(--lw-violet-700)}.canvas-price-table-group.provider-tudou .canvas-price-table-group-head{background:linear-gradient(90deg,var(--lw-emerald-50),var(--lw-teal-50));color:var(--lw-emerald-700)}.canvas-price-table-group.provider-grsai .canvas-price-table-group-head{background:linear-gradient(90deg,var(--lw-rose-50),var(--lw-orange-50));color:var(--lw-rose-700)}.canvas-price-table-count{color:var(--lw-stone-500);font-size:10px;font-weight:500}.canvas-price-table-grid{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,54px);gap:7px;align-items:center}.canvas-price-table-grid-head{padding:7px 10px 5px;color:var(--lw-stone-400);font-size:9px;font-weight:700;text-align:right;text-transform:uppercase}.canvas-price-table-grid-head:first-child{text-align:left}.canvas-price-table-row{padding:8px 10px;border-top:1px solid rgb(var(--lw-slate-400-rgb) / .18);font-size:11px;line-height:1.3}.canvas-price-table-name{min-width:0}.canvas-price-table-model{display:inline-block;max-width:calc(100% - 4px);overflow:hidden;font-weight:700;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}.canvas-price-table-thinking-select{margin-left:5px;height:20px;max-width:84px;padding:0 3px;border:1px solid rgb(var(--lw-indigo-500-rgb) / .3);border-radius:5px;background:var(--lw-white);color:var(--lw-indigo-700);font:600 9px inherit;vertical-align:middle}.canvas-price-table-quality{display:block;color:var(--lw-stone-500);font-size:9px}.canvas-price-table-value{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:10px;font-weight:700;color:var(--lw-stone-800)}.canvas-price-table-wide-note{grid-column:2 / span 3;color:var(--lw-stone-500);font-size:10px;text-align:center;white-space:nowrap}.canvas-price-table-note{display:block;color:var(--lw-stone-400);font-size:9px;font-weight:500}.canvas-price-table-empty{padding:14px 4px;color:var(--lw-stone-500);font-size:11px;text-align:center}.dark .canvas-price-table-divider{--canvas-price-table-divider:rgb(var(--lw-stone-500-rgb) / .5)}.dark .canvas-price-table-toggle{color:var(--lw-indigo-200)}.dark .canvas-price-table-toggle:hover{background:rgb(var(--lw-indigo-500-rgb) / .2);color:var(--lw-indigo-100)}.dark .canvas-price-table-panel{background:rgb(var(--lw-stone-900-rgb) / .98);border-color:var(--lw-stone-700);color:var(--lw-stone-100)}.dark .canvas-price-table-subtitle,.dark .canvas-price-table-quality,.dark .canvas-price-table-count{color:var(--lw-stone-400)}.dark .canvas-price-table-fx{color:var(--lw-stone-300)}.dark .canvas-price-table-fx input{background:var(--lw-stone-800);border-color:var(--lw-indigo-500);color:var(--lw-stone-100)}.dark .canvas-price-table-fx button{background:var(--lw-indigo-900);color:var(--lw-indigo-100)}.dark .canvas-price-table-group{border-color:var(--lw-stone-700);background:rgb(var(--lw-stone-800-rgb) / .5)}.dark .canvas-price-table-group-head{background:linear-gradient(90deg,rgb(var(--lw-indigo-900-rgb) / .55),rgb(var(--lw-stone-800-rgb) / .5));color:var(--lw-indigo-200)}.dark .canvas-price-table-grid-head{color:var(--lw-stone-500)}.dark .canvas-price-table-row{border-color:rgb(var(--lw-stone-500-rgb) / .35)}.dark .canvas-price-table-value{color:var(--lw-stone-100)}.dark .canvas-price-table-empty{color:var(--lw-stone-400)}
+.canvas-price-table-video-prices{grid-column:2 / span 3;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 12px}.canvas-price-table-video-prices>span{display:inline-flex;align-items:baseline;gap:5px;white-space:nowrap}.canvas-price-table-video-res{color:var(--lw-stone-500);font-size:9.5px}.canvas-price-table-video-prices b{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--lw-stone-800)}.dark .canvas-price-table-video-prices b{color:var(--lw-stone-100)}.dark .canvas-price-table-video-res{color:var(--lw-stone-400)}
 @media(max-width:767px){.canvas-price-table-panel{width:calc(100vw - 16px);max-height:58vh}.canvas-price-table-grid{grid-template-columns:minmax(0,1fr) repeat(3,48px);gap:4px}}
 .dark .canvas-price-table-group.provider-rh .canvas-price-table-group-head{background:linear-gradient(90deg,rgb(var(--lw-blue-700-rgb) / .38),rgb(var(--lw-stone-800-rgb) / .5));color:var(--lw-blue-300)}.dark .canvas-price-table-group.provider-mart .canvas-price-table-group-head{background:linear-gradient(90deg,rgb(var(--lw-violet-700-rgb) / .38),rgb(var(--lw-stone-800-rgb) / .5));color:var(--lw-violet-300)}.dark .canvas-price-table-group.provider-tudou .canvas-price-table-group-head{background:linear-gradient(90deg,rgb(var(--lw-emerald-700-rgb) / .38),rgb(var(--lw-stone-800-rgb) / .5));color:var(--lw-emerald-300)}.dark .canvas-price-table-group.provider-grsai .canvas-price-table-group-head{background:linear-gradient(90deg,rgb(var(--lw-rose-700-rgb) / .38),rgb(var(--lw-stone-800-rgb) / .5));color:var(--lw-rose-300)}.dark .canvas-price-table-thinking-select{border-color:rgb(var(--lw-indigo-500-rgb) / .45);background:var(--lw-stone-800);color:var(--lw-indigo-200)}
 `;
@@ -105,6 +106,7 @@
       fullWidthNote: row.fullWidthNote === true,
       thinkingOptions: Array.isArray(row.thinkingOptions) ? row.thinkingOptions : undefined,
       thinkingPrices: row.thinkingPrices && typeof row.thinkingPrices === "object" ? row.thinkingPrices : undefined,
+      videoPrices: Array.isArray(row.videoPrices) ? row.videoPrices : undefined,
     };
   }
 
@@ -234,6 +236,19 @@
         }
         if (["gpt-image-2", "gpt-image-2-vip"].includes(model) && provider === "grsai") add(model, model === "gpt-image-2-vip" ? "GPT Image 2 VIP" : "GPT Image 2");
       });
+      // Mart video: price per second for each resolution, after the image rows.
+      const video = provider === "apimart" ? window.__lwMartVideo : null;
+      if (video) knownModels.filter((model) => video.models.includes(model)).forEach((model) => {
+        const options = video.options(model);
+        const seconds = Math.max(1, options.minSeconds);
+        const videoPrices = options.resolutions.map((resolution) => {
+          let total = null;
+          try { total = video.credits({ ...config, ...channel, channels: [channel], model: `${channel.id}::${model}`, videoModel: `${channel.id}::${model}`, vquality: resolution, videoSeconds: seconds }); } catch (_) { total = null; }
+          return { label: video.resolutionLabel(model, resolution), price: total == null ? null : total / seconds };
+        });
+        rows.push({ site, providerId: provider, model: video.label(model), quality: "每秒", currency, videoPrices,
+          note: Number.isFinite(options.freeImages) ? `参考图超过 ${options.freeImages} 张另收费` : "" });
+      });
     });
     return rows;
   }
@@ -293,7 +308,7 @@
     rate.className = "canvas-price-table-subtitle";
     rate.textContent = isAdmin
       ? `管理员看到的是原价（上游成本）；人民币 = 美元 × 汇率（当前 1 USD = ¥${getFxRate()}），表内只显示人民币；客户价在管理后台设置。`
-      : "每张图生成时按下表价格从账户余额扣除。生成失败一般会自动退回，没有退回的请联系管理员。";
+      : "每张图（视频按秒）生成时按下表价格从账户余额扣除。生成失败一般会自动退回，没有退回的请联系管理员。";
     panel.appendChild(rate);
     if (!groups.size) {
       const empty = document.createElement("div");
@@ -359,7 +374,7 @@
             quality.className = "canvas-price-table-quality";
             // Resolution is already represented by the three price columns;
             // keep the model cell quiet instead of repeating it inline.
-            quality.textContent = row.quality && !/^(1K \/ 2K \/ 4K|每张)$/i.test(row.quality) ? ` · ${row.quality}` : "";
+            quality.textContent = row.quality && !/^(1K \/ 2K \/ 4K|每张)$/i.test(row.quality) ? (row.videoPrices ? row.quality : ` · ${row.quality}`) : "";
         name.append(quality);
         if (row.note && !row.fullWidthNote) {
           const note = document.createElement("span");
@@ -369,7 +384,21 @@
         }
         item.appendChild(name);
         const itemValues = [];
-        if (row.fullWidthNote && row.note) {
+        if (row.videoPrices) {
+          const wide = document.createElement("div");
+          wide.className = "canvas-price-table-video-prices";
+          row.videoPrices.forEach((entry) => {
+            const cell = document.createElement("span");
+            const label = document.createElement("span");
+            label.className = "canvas-price-table-video-res";
+            label.textContent = entry.label;
+            const value = document.createElement("b");
+            value.textContent = formatAmount(entry.price, row.currency);
+            cell.append(label, value);
+            wide.appendChild(cell);
+          });
+          item.appendChild(wide);
+        } else if (row.fullWidthNote && row.note) {
           const wideNote = document.createElement("div");
           wideNote.className = "canvas-price-table-wide-note";
           wideNote.textContent = row.note;
