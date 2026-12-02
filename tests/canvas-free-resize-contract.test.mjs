@@ -5,12 +5,12 @@ import test from "node:test";
 const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta.url), "utf8");
 const indexHtml = await readFile(new URL("../index.html", import.meta.url), "utf8");
 
-test("image nodes keep their natural ratio while other canvas nodes resize freely", () => {
+test("image and finished video nodes keep their natural ratio while other canvas nodes resize freely", () => {
     assert.doesNotMatch(bundle, /Ye=220,it=160/);
     assert.match(bundle, /Ye=64,it=48/);
     assert.match(bundle, /Dt=Math\.max\(Ye,Ce\.current\.startWidth/);
     assert.match(bundle, /dt=Math\.max\(it,Ce\.current\.startHeight/);
-    assert.match(bundle, /Pt=e\.type===Ne\.Image&&!!e\.metadata\?\.content/);
+    assert.match(bundle, /Pt=\(e\.type===Ne\.Image\|\|e\.type===Ne\.Video\)&&!!e\.metadata\?\.content/);
     assert.match(bundle, /Number\(e\.metadata\?\.naturalWidth\)\|\|Ce\.current\.startWidth/);
     assert.match(bundle, /Number\(e\.metadata\?\.naturalHeight\)\|\|Ce\.current\.startHeight/);
     assert.match(bundle, /ke=Math\.max\(Ye,it\*Vt/);
@@ -40,4 +40,12 @@ test("generation panels derive their default width from visible controls before 
     assert.match(indexHtml, /var updateAutoWidth = function \(panel\)/);
     assert.match(bundle, /canvasTextBoxResizeStyle\(636,96\)/);
     assert.match(bundle, /canvasTextBoxResizeStyle\(636,132\)/);
+});
+
+test("node resizing always ends when the mouse is released, even if a video's controls swallow the release", () => {
+    // Release is caught in the capture phase (before the player controls can stop it)...
+    assert.match(bundle, /window\.addEventListener\("mouseup",Ie,!0\),window\.addEventListener\("pointerup",Ie,!0\),window\.addEventListener\("blur",Ie\)/);
+    // ...and a move with no button held ends a resize whose release never arrived.
+    assert.match(bundle, /je=c\.useCallback\(_e=>\{if\(!Ce\.current\.isResizing\)return;if\(_e\.buttons===0\)\{Ce\.current\.lwEnd\?\.\(\);return\}/);
+    assert.match(bundle, /startHeight:e\.height,lwEnd:Ie\}/);
 });

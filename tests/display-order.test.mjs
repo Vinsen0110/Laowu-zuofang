@@ -78,7 +78,7 @@ test("all site and ratio selectors use the shared display order", () => {
     assert.match(bundle, /orderSiteChannels\(a\.channels\)\.map/);
     assert.match(bundle, /orderSiteChannels\(siteConfig\.channels\|\|\[\]\)\.map/);
     assert.match(bundle, /orderModelReferences\(Array\.from\(new Set/);
-    assert.match(bundle, /orderModelReferences\(CS\(e,"image"\)\.filter\(mke\)\)/);
+    assert.match(bundle, /orderModelReferences\(\(CS\(e,lwCap\)\|\|\[\]\)\.filter\(mke\)\)/);
     assert.match(bundle, /ratioPresets=orderRatioPresets\(isGptImageModel\?/);
     assert.match(bundle, /items:orderRatioPresets\(v\?/);
 });

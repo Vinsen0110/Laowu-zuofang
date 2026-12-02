@@ -2,10 +2,10 @@
 // provider request the canvas sends and reads it with the relay's
 // describeRequest, so the price shown is exactly what the relay charges.
 
-import { APIMART_ORIGIN, apiMartImageRequestSpec } from "./apimart-api.js?v=20261117-mart26-01";
+import { APIMART_ORIGIN, apiMartImageRequestSpec, apiMartVideoRequestSpec, isApiMartVideoModel } from "./apimart-api.js?v=20261201-magi-02";
 import { GRSAI_ORIGIN, grsaiImageRequestSpec } from "./grsai-api.js?v=20261117-grsai26-01";
 import { RUNNINGHUB_ORIGIN, runningHubImageRequestSpec } from "./runninghub-api.js?v=20261118-tudou26sync-01";
-import { describeRequest } from "./account/describe.js?v=20261117-grsai26-01";
+import { describeRequest } from "./account/describe.js?v=20261201-magi-01";
 
 const TUDOU_ORIGIN = "https://api.ai-tudou.net";
 
@@ -60,20 +60,22 @@ function providerRequest(provider, config) {
     };
     const entry = builders[provider];
     if (!entry) return null;
-    const spec = entry[1](withProvider, "price", []);
+    const video = provider === "apimart" && isApiMartVideoModel(config?.model || config?.videoModel);
+    const spec = (video ? apiMartVideoRequestSpec : entry[1])(withProvider, "price", []);
     return { target: entry[0] + spec.endpoint, body: spec.body };
 }
 
-// Price of one image in CNY, or null when the model/spec has no price yet.
+// Price of one image (or one whole video: per-second price × seconds) in CNY, or null when the model/spec has no price yet.
 export function lwSellPrice(config, site, prices = globalThis.__lwPrices) {
     if (!Array.isArray(prices)) return null;
     const provider = site?.provider || config?.provider;
     let request;
     try { request = providerRequest(provider, config); } catch { return null; }
     if (!request) return null;
-    const { model, spec } = describeRequest(new URL(request.target), request.body);
+    const { model, spec, count, unit } = describeRequest(new URL(request.target), request.body);
     const resolution = spec.split("/")[0];
     const find = (s) => prices.find((p) => p.channel === provider && p.model === model && p.spec === s);
     const hit = find(spec) || find(resolution) || find("");
-    return hit ? Number(hit.price) : null;
+    if (!hit) return null;
+    return unit ? Math.round(Number(hit.price) * count * 1000) / 1000 : Number(hit.price);
 }

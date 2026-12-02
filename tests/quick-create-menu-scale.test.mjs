@@ -35,7 +35,7 @@ function renderMenu({ k = 1, rect = canvas, dimensions = screen, anchor = { x: 2
         },
         c: { useEffect: effect => { cleanup = effect(); } },
         y: { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
-        G0: "menu-action", g7: "input-icon", GP: "image-icon", cl: "video-icon",
+        G0: "menu-action", g7: "input-icon", GP: "image-icon", cl: "video-icon", lwFilmIcon: "film-icon",
     };
     const render = vm.runInNewContext(source, scope);
     const viewport = { x: 40, y: 30, k };
@@ -103,7 +103,7 @@ test("all five quick-create actions and canvas event isolation are preserved", (
     const { tree, actions } = renderMenu();
     assert.equal(tree.props.children.length, 5);
     for (const child of tree.props.children) child.props.onClick();
-    assert.deepEqual(actions, ["image-input", "image-generation", "video-input", "text-generation", "video-generation"]);
+    assert.deepEqual(actions, ["image-input", "video-input", "text-generation", "image-generation", "video-generation"]);
     let stopped = 0;
     tree.props.onPointerDown({ stopPropagation: () => { stopped++; } });
     tree.props.onMouseDown({ stopPropagation: () => { stopped++; } });

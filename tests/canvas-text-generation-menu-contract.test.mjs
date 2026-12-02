@@ -33,7 +33,7 @@ test("connected text generation becomes reverse prompt for an image source", () 
     );
     assert.match(
         bundle,
-        /O==="text-generation"\?c1\(Ne\.Text,Ge\):c1\(Ne\.Image,Ge\)/,
+        /O==="text-generation"\?c1\(Ne\.Text,Ge\):O==="video-generation"\?c1\(Ne\.Video,Ge\):c1\(Ne\.Image,Ge\)/,
     );
     assert.match(bundle, /O!==Ne\.Audio&&ln\(le\.id\)/);
     assert.equal(
@@ -112,7 +112,7 @@ test("connected image and text references are visible in generation panels", () 
 
     assert.match(
         panel,
-        /T=\(v==="image"\|\|v==="text"\)\?i\.filter\(z=>z\.active&&z\.kind==="image"&&z\.previewUrl\):\[\]/,
+        /T=\(v==="image"\|\|v==="text"\|\|martVideo\)\?i\.filter\(z=>z\.active&&z\.kind==="image"&&z\.previewUrl\):\[\]/,
         "text panels should keep active image references for their thumbnail strip",
     );
     assert.match(panel, /references:T,nodeId:e\.id,\s*onReferenceOrderChange:handleReferenceOrder/);
@@ -133,8 +133,8 @@ test("connected image and text references are visible in generation panels", () 
 test("image generation panels keep a stable width when text references are long", () => {
     const panel = bundle.slice(bundle.indexOf("function ske("), bundle.indexOf("function fke("));
 
-    assert.match(panel, /style:\{width:v==="image"\?660:void 0,maxWidth:v==="image"\?660:void 0/);
-    assert.match(panel, /v==="image"\?\{width:"100%",maxWidth:"100%",resize:"none"\}:\{\}/);
+    assert.match(panel, /style:\{width:v==="image"\|\|martVideo\?660:void 0,maxWidth:v==="image"\|\|martVideo\?660:void 0/);
+    assert.match(panel, /v==="image"\|\|martVideo\?\{width:"100%",maxWidth:"100%",resize:"none"\}:\{\}/);
 });
 
 test("the connection resolver passes generated text into an empty image node", () => {

@@ -39,6 +39,14 @@
   --lw-blue-700: #1d4ed8;              /* 蓝 700 */
   --lw-blue-700-rgb: 29 78 216;
   --lw-blue-800: #1e40af;              /* 蓝 800 */
+  --lw-brand-blue-25: #f5f8ff;         /* 品牌蓝 25（视频节点参考图条） */
+  --lw-brand-blue-50: #eef3fe;         /* 品牌蓝 50 */
+  --lw-brand-blue-100: #dde7fd;        /* 品牌蓝 100 */
+  --lw-brand-blue-150: #c9d8fc;        /* 品牌蓝 150 */
+  --lw-brand-blue-200: #a9c2fb;        /* 品牌蓝 200 */
+  --lw-brand-blue-300: #7aa3f9;        /* 品牌蓝 300 */
+  --lw-brand-blue-400: #5287f7;        /* 品牌蓝 400 */
+  --lw-brand-blue-500: #2d6bf5;        /* 品牌蓝 500（主色） */
   --lw-blue-800-rgb: 30 64 175;
   --lw-blue-focus-400: #679bd8;        /* 启动页焦点描边蓝 */
   --lw-blue-focus-400-rgb: 103 155 216;
@@ -447,6 +455,20 @@
   --lw-menu-shadow: 0 12px 32px rgb(var(--lw-stone-900-rgb) / 0.14), 0 2px 6px rgb(var(--lw-stone-900-rgb) / 0.06); /* 下拉菜单阴影 */
   --lw-menu-scrollbar-thumb: rgb(var(--lw-stone-400-rgb) / 0.5); /* 下拉菜单滚动条滑块 */
   --lw-menu-scrollbar-thumb-hover: rgb(var(--lw-stone-500-rgb) / 0.75); /* 下拉菜单滚动条滑块（鼠标悬停） */
+  --lw-video-accent: var(--lw-brand-blue-500); /* 视频节点主色：光标、价格、拖动条、按钮文字 */
+  --lw-video-accent-hover: var(--lw-brand-blue-400); /* 视频节点主色（悬停） */
+  --lw-video-accent-border-hover: var(--lw-brand-blue-300); /* 视频节点输入框聚焦描边 */
+  --lw-video-accent-soft: var(--lw-brand-blue-50); /* 视频节点浅蓝底：生成按钮 */
+  --lw-video-accent-soft-strong: var(--lw-brand-blue-100); /* 视频节点稍深的浅蓝底：按钮上的价格、按钮悬停 */
+  --lw-video-button-border: var(--lw-brand-blue-150); /* 视频节点生成按钮描边 */
+  --lw-video-button-border-hover: var(--lw-brand-blue-200); /* 视频节点生成按钮描边（悬停） */
+  --lw-video-ring: color-mix(in oklab, var(--lw-brand-blue-500) 30%, transparent); /* 视频节点输入框聚焦光圈 */
+  --lw-video-strip-bg: var(--lw-brand-blue-25); /* 视频节点参考图条背景 */
+  --lw-video-strip-border: var(--lw-brand-blue-100); /* 视频节点参考图条描边 */
+  --lw-video-muted: var(--lw-stone-400); /* 视频节点「跟随图片」等不可点的灰字 */
+  --lw-video-control-bg: var(--lw-white); /* 视频节点工具栏里模型选择的背景 */
+  --lw-video-input-border: var(--lw-stone-200); /* 视频「高级」面板里输入框和选项的描边 */
+  --lw-video-option-text: var(--lw-stone-600); /* 视频「高级」面板里未选中选项的文字 */
 }
 
 /* ---------- 第 2 部分：界面用途（黑暗模式，只列出和浅色不同的） ---------- */
@@ -518,6 +540,18 @@
   --lw-menu-shadow: 0 16px 40px rgb(var(--lw-black-rgb) / 0.45); /* 下拉菜单阴影 */
   --lw-menu-scrollbar-thumb: rgb(var(--lw-stone-500-rgb) / 0.6); /* 下拉菜单滚动条滑块 */
   --lw-menu-scrollbar-thumb-hover: rgb(var(--lw-stone-400-rgb) / 0.75); /* 下拉菜单滚动条滑块（鼠标悬停） */
+  --lw-video-accent: var(--lw-brand-blue-400); /* 视频节点主色 */
+  --lw-video-accent-hover: var(--lw-brand-blue-300); /* 视频节点主色（悬停） */
+  --lw-video-accent-soft: color-mix(in oklab, var(--lw-brand-blue-500) 16%, transparent); /* 视频节点浅蓝底 */
+  --lw-video-accent-soft-strong: color-mix(in oklab, var(--lw-brand-blue-500) 26%, transparent); /* 视频节点稍深的浅蓝底 */
+  --lw-video-button-border: color-mix(in oklab, var(--lw-brand-blue-500) 40%, transparent); /* 视频节点生成按钮描边 */
+  --lw-video-button-border-hover: color-mix(in oklab, var(--lw-brand-blue-500) 55%, transparent); /* 视频节点生成按钮描边（悬停） */
+  --lw-video-strip-bg: color-mix(in oklab, var(--lw-brand-blue-500) 10%, transparent); /* 视频节点参考图条背景 */
+  --lw-video-strip-border: color-mix(in oklab, var(--lw-brand-blue-500) 30%, transparent); /* 视频节点参考图条描边 */
+  --lw-video-muted: var(--lw-stone-500); /* 视频节点不可点的灰字 */
+  --lw-video-control-bg: var(--lw-stone-800); /* 视频节点工具栏里模型选择的背景 */
+  --lw-video-input-border: var(--lw-stone-600); /* 视频「高级」面板里输入框和选项的描边 */
+  --lw-video-option-text: var(--lw-stone-300); /* 视频「高级」面板里未选中选项的文字 */
 }
 
 /* ---------- 第 3 部分：颜色类（自动生成，放在 Tailwind 的 utilities 层，优先级和原来一致） ---------- */
@@ -695,3 +729,59 @@
 .lw-arb-3{color:var(--lw-brand-violet-hex)}
 @media(hover:hover){.lw-arb-4:hover{background-color:var(--lw-blue-tint-75)}}
 }
+
+/* ---------- 第 4 部分：Mart 视频节点（蓝色主题，参数和生图一样排在工具栏里） ---------- */
+.canvas-generation-panel.is-video,
+.canvas-model-menu[data-video-menu="true"] {
+  --lw-accent: var(--lw-video-accent);
+  --lw-accent-hover: var(--lw-video-accent-hover);
+  --lw-accent-border: var(--lw-video-accent);
+  --lw-accent-border-hover: var(--lw-video-accent-border-hover);
+  --lw-accent-text: var(--lw-video-accent);
+  --lw-accent-text-soft: var(--lw-video-accent);
+  --lw-accent-soft: var(--lw-video-accent-soft);
+  --lw-accent-soft-strong: var(--lw-video-accent-soft-strong);
+}
+.canvas-generation-panel.is-video [contenteditable],
+.canvas-generation-panel.is-video textarea { caret-color: var(--lw-video-accent) !important; }
+.canvas-generation-panel.is-video [contenteditable]:focus,
+.canvas-generation-panel.is-video textarea:focus { --tw-ring-color: var(--lw-video-ring) !important; }
+.canvas-generation-panel.is-video .canvas-reference-strip {
+  border-color: var(--lw-video-strip-border) !important;
+  background: var(--lw-video-strip-bg) !important;
+}
+.canvas-generation-toolbar.is-video .canvas-model-select {
+  flex: 0 0 auto;
+  width: auto !important;
+  max-width: 196px;
+}
+.lw-video-seconds { font-variant-numeric: tabular-nums; }
+.lw-video-ratio-locked { color: var(--lw-video-muted); cursor: default; }
+.lw-video-seconds-pop input[type="range"] { width: 100%; accent-color: var(--lw-video-accent); cursor: pointer; }
+.lw-video-seconds-value { color: var(--lw-video-accent); }
+.dark .canvas-generation-toolbar .lw-video-ratio-locked.canvas-generation-select {
+  background: transparent !important;
+  color: var(--lw-video-muted) !important;
+}
+/* MAGI-2 等模型的「高级」面板：种子、提示词增强 */
+.lw-video-advanced { font-variant-numeric: tabular-nums; }
+.lw-video-advanced-pop { color: var(--lw-video-option-text); }
+.lw-video-advanced-input {
+  border-color: var(--lw-video-input-border);
+  background: var(--lw-video-control-bg);
+  color: inherit;
+  outline: none;
+}
+.lw-video-advanced-input:focus { border-color: var(--lw-video-accent); }
+.lw-video-advanced-option {
+  border: 1px solid var(--lw-video-input-border);
+  background: transparent;
+  color: var(--lw-video-option-text);
+  cursor: pointer;
+}
+.lw-video-advanced-option[data-on="true"] {
+  border-color: var(--lw-video-button-border);
+  background: var(--lw-video-accent-soft);
+  color: var(--lw-video-accent);
+}
+

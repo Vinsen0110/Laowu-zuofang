@@ -73,7 +73,7 @@ const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 test("normal and reverse generation roots bind the node-specific size ref", () => {
     assert.match(bundle, /const panelRef=useCanvasPanelSize\(e,r\)/);
     assert.match(bundle, /y.jsx\(lke,\{panelRef:panelRef,config:w/);
-    assert.match(bundle, /ref:panelRef,className:"canvas-generation-panel rounded-2xl/);
+    assert.match(bundle, /ref:panelRef,className:no\("canvas-generation-panel rounded-2xl/);
     assert.match(bundle, /function lke\(\{panelRef:panelRef/);
     assert.match(bundle, /ref:panelRef,className:"canvas-generation-panel rounded-xl/);
     assert.match(bundle, /patch=>onConfigChange\(node.id,patch\)/);

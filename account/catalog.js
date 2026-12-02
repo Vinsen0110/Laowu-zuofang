@@ -3,7 +3,7 @@
 // same request builders the canvas uses, then read back with describeRequest,
 // so a price saved for a row always matches what the relay sees.
 
-import { APIMART_ORIGIN, apiMartImagePrice, apiMartImageRequestSpec } from "../apimart-api.js";
+import { APIMART_ORIGIN, APIMART_VIDEO_MODELS, apiMartImagePrice, apiMartImageRequestSpec, apiMartVideoImageFee, apiMartVideoOptions, apiMartVideoPrice, apiMartVideoRequestSpec, apiMartVideoResolutionLabel } from "../apimart-api.js";
 import { GRSAI_ORIGIN, grsaiImagePrice, grsaiImageRequestSpec } from "../grsai-api.js";
 import { RUNNINGHUB_ORIGIN, runningHubImagePrice, runningHubImageRequestSpec } from "../runninghub-api.js";
 import { describeRequest, isAdminOnlyModel } from "./relay.js";
@@ -57,6 +57,20 @@ function apimartRows() {
     add("GPT Image 2.6 · 固定", { model: "apimart::gpt-image-2.6", gptImageQuality: "fixed" });
     for (const variant of ["flare", "sunburst"]) {
         for (const q of GPT_QUALITIES) add(`GPT Image 2.6 · 官方 ${variant} · ${q}`, { model: "apimart::gpt-image-2.6", gptImageQuality: q, apimartGpt25Variant: variant });
+    }
+    // Video is sold per second, one row per resolution (the admin table shows it as one wide cell).
+    for (const model of APIMART_VIDEO_MODELS) {
+        const { label, resolutions } = apiMartVideoOptions(model);
+        for (const vquality of resolutions) {
+            const config = { provider: "apimart", model: `apimart::${model}`, vquality };
+            rows.push({ ...fromBuilder("apimart", `${APIMART_ORIGIN}/v1`, apiMartVideoRequestSpec, apiMartVideoPrice, "USD",
+                `视频 · ${label} · ${apiMartVideoResolutionLabel(model, vquality)}（每秒）`, config), wide: true, perSecond: true });
+        }
+        const fee = apiMartVideoImageFee(model);
+        if (fee) {
+            rows.push({ channel: "apimart", label: `视频 · ${label} · 第 ${fee.free + 1} 张起的图（每张）`, model, spec: "image",
+                cost: Math.round(fee.price * USD_TO_CNY * 10000) / 10000, costText: `$${fee.price}`, wide: true, perImage: true });
+        }
     }
     return rows;
 }

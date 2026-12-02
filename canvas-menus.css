@@ -10,12 +10,14 @@
  * ===================================================================== */
 
 :root {
-  --lw-menu-open-duration: 160ms;     /* 打开动画时长 */
-  --lw-menu-close-duration: 100ms;    /* 关闭动画时长（Radix 那 4 种菜单） */
-  --lw-menu-item-duration: 140ms;     /* 选项悬停时颜色变化的时长 */
-  --lw-menu-shift: 6px;               /* 打开时滑入的距离 */
-  --lw-menu-scale: .98;               /* 打开时从多大开始放大 */
-  --lw-menu-item-nudge: 2px;          /* 悬停时选项往右挪的距离（自定义菜单） */
+  /* 2026-12-01 用户不要菜单的动态效果：打开/关闭直接出现和消失，选项悬停不挪动。
+   * 想恢复动画，把下面改回 160ms / 100ms / 140ms / 6px / .98 / 2px。 */
+  --lw-menu-open-duration: 0ms;       /* 打开动画时长 */
+  --lw-menu-close-duration: 0ms;      /* 关闭动画时长（Radix 那 4 种菜单） */
+  --lw-menu-item-duration: 0ms;       /* 选项悬停时颜色变化的时长 */
+  --lw-menu-shift: 0px;               /* 打开时滑入的距离 */
+  --lw-menu-scale: 1;                 /* 打开时从多大开始放大 */
+  --lw-menu-item-nudge: 0px;          /* 悬停时选项往右挪的距离（自定义菜单） */
   --lw-menu-ease: cubic-bezier(.16, 1, .3, 1);
 }
 
