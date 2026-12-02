@@ -8,7 +8,7 @@ const MAX_COUNT = 10;
 const VIDEO_MODEL = /^(seedance-|minimax-h3|magi-)/i;
 export const isVideoModel = (model) => VIDEO_MODEL.test(String(model || ""));
 // MiniMax H3 bills each input image beyond these (first/last frames included), priced as spec "image".
-const FREE_VIDEO_IMAGES = { "minimax-h3": 5, "minimax-h3-max": 2 };
+const FREE_VIDEO_IMAGES = { "minimax-h3": 5, "minimax-h3-max": 2, "minimax-h3-lite": 5 };
 
 function inputImages(p) {
     const list = (v) => (Array.isArray(v) ? v.filter(Boolean).length : 0);

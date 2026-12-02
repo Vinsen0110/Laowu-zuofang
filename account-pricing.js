@@ -2,10 +2,10 @@
 // provider request the canvas sends and reads it with the relay's
 // describeRequest, so the price shown is exactly what the relay charges.
 
-import { APIMART_ORIGIN, apiMartImageRequestSpec, apiMartVideoRequestSpec, isApiMartVideoModel } from "./apimart-api.js?v=20261201-magi-02";
+import { APIMART_ORIGIN, apiMartImageRequestSpec, apiMartVideoRequestSpec, isApiMartVideoModel } from "./apimart-api.js?v=20261202-h3lite-03";
 import { GRSAI_ORIGIN, grsaiImageRequestSpec } from "./grsai-api.js?v=20261117-grsai26-01";
 import { RUNNINGHUB_ORIGIN, runningHubImageRequestSpec } from "./runninghub-api.js?v=20261118-tudou26sync-01";
-import { describeRequest } from "./account/describe.js?v=20261201-magi-01";
+import { describeRequest } from "./account/describe.js?v=20261202-h3lite-03";
 
 const TUDOU_ORIGIN = "https://api.ai-tudou.net";
 
