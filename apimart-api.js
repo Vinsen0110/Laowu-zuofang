@@ -3,7 +3,7 @@ export const APIMART_SITE_ID = "apimart";
 export const APIMART_SITE_NAME = "Mart";
 export const APIMART_IMAGE_MODELS = ["nano-banana-2.1", "nano-banana-pro", "gpt-image-2.6"];
 export const APIMART_TEXT_MODELS = ["gemini-3.8-flash"];
-export const APIMART_VIDEO_MODELS = ["seedance-2.5", "seedance-2-5-flash", "seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "MiniMax-H3", "MiniMax-H3-Max", "magi-2"];
+export const APIMART_VIDEO_MODELS = ["seedance-2.5", "seedance-2-5-flash", "seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "MiniMax-H3-Max", "MiniMax-H3", "MiniMax-H3-Lite", "magi-2"];
 export const APIMART_SITE_MODELS = [...APIMART_IMAGE_MODELS, ...APIMART_TEXT_MODELS, ...APIMART_VIDEO_MODELS];
 export const APIMART_BACKEND_MODEL = "gemini-3-pro-image-preview";
 export const APIMART_NANO21_FIXED_BACKEND_MODEL = "gemini-nano-banana-2.1-ext";
@@ -298,7 +298,7 @@ export function apiMartImageRequestSpec(config, prompt, imageUrls = []) {
 // Video on Mart: Seedance and MiniMax H3. Docs:
 //   https://docs.apimart.ai/cn/api-reference/videos/seedance-2-0/generation.md (2.0 / fast / mini),
 //   .../seedance-2-5/generation.md, .../seedance-2-5-flash/generation.md,
-//   .../minimax-h3/generation.md, .../minimax-h3/max.md
+//   .../minimax-h3/generation.md, .../minimax-h3/max.md, .../minimax-h3/lite.md
 // Billed per second of output; USD per second by resolution from each model page
 // (https://apimart.ai/zh/model/doubao-seedance-2-0, .../minimax-h3 etc., first column = 黄金价, the
 // owner's tier, 2026-12-01). MiniMax also bills input images beyond a free count (first/last
@@ -312,6 +312,8 @@ const VIDEO_MODELS = {
     // Always with sound, prompt always required.
     "MiniMax-H3": { label: "MiniMax H3", minimax: true, minSeconds: 4, maxSeconds: 15, maxImages: 9, freeImages: 5, imagePrice: 0.0229, price: { "768p": 0.0571, "2k": 0.0914 } },
     "MiniMax-H3-Max": { label: "MiniMax H3-Max", minimax: true, minSeconds: 5, maxSeconds: 15, maxImages: 9, freeImages: 2, imagePrice: 0.0571, price: { "480p": 0.0377, "768p": 0.0571, "1080p": 0.128 } },
+    // Lite (2026-12-02): same fields and rules as H3, only 480P / 768P, no member discount yet.
+    "MiniMax-H3-Lite": { label: "MiniMax H3 Lite", minimax: true, minSeconds: 4, maxSeconds: 15, maxImages: 9, freeImages: 5, imagePrice: 0.02, price: { "480p": 0.025, "768p": 0.04 } },
     // MAGI-2 (Sand AI, docs .../videos/magi-2/generation.md): always 1080p, 4–30 s, sound can be
     // switched off, prompt required, up to 10 reference images (sent with omni_reference_task_type).
     // Unlike the others, its first/last frame videos may also take a ratio (no 21:9), and it has a

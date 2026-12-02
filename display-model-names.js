@@ -14,6 +14,7 @@ const DISPLAY_NAME_MAP = new Map([
   ["seedance-2.0-mini", "Seedance 2.0 Mini"],
   ["seedance-2.0", "Seedance 2.0"],
   ["MiniMax-H3-Max", "MiniMax H3-Max"],
+  ["MiniMax-H3-Lite", "MiniMax H3 Lite"],
   ["MiniMax-H3", "MiniMax H3"],
   ["magi-2", "MAGI-2"],
 ]);

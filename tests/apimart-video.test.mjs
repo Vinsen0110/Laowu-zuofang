@@ -48,8 +48,9 @@ test("every Seedance model and resolution has a per-second price row", () => {
         "seedance-2.0 480p", "seedance-2.0 720p", "seedance-2.0 1080p", "seedance-2.0 4k",
         "seedance-2.0-fast 480p", "seedance-2.0-fast 720p",
         "seedance-2.0-mini 480p", "seedance-2.0-mini 720p",
-        "MiniMax-H3 768p", "MiniMax-H3 2k",
         "MiniMax-H3-Max 480p", "MiniMax-H3-Max 768p", "MiniMax-H3-Max 1080p",
+        "MiniMax-H3 768p", "MiniMax-H3 2k",
+        "MiniMax-H3-Lite 480p", "MiniMax-H3-Lite 768p",
         "magi-2 1080p",
     ]);
     assert.equal(apiMartVideoPrice({ model: "seedance-2.5", vquality: "4k" }), 0.8609);
@@ -221,7 +222,24 @@ test("MiniMax charges images beyond its free count, on the server and in the pri
     assert.equal(describeRequest(target, { model: "MiniMax-H3", resolution: "2K", duration: 5, first_frame_image: "a", last_frame_image: "b" }).extraImages, undefined);
     assert.equal(describeRequest(target, { model: "MiniMax-H3", resolution: "2K", duration: 5, image_urls: ["1", "2", "3", "4", "5", "6", "7"] }).extraImages, 2);
     const imageRows = priceCatalog().filter((r) => r.perImage).map((r) => [r.model, r.spec, r.costText]);
-    assert.deepEqual(imageRows, [["MiniMax-H3", "image", "$0.0229"], ["MiniMax-H3-Max", "image", "$0.0571"]]);
+    assert.deepEqual(imageRows, [["MiniMax-H3-Max", "image", "$0.0571"], ["MiniMax-H3", "image", "$0.0229"], ["MiniMax-H3-Lite", "image", "$0.02"]]);
+});
+
+test("MiniMax H3 Lite: like H3 but 480P / 768P only, five free images, cheaper", () => {
+    const body = (patch, images = [], prompt = "狗在跑") => apiMartVideoRequestSpec({ model: "apimart::MiniMax-H3-Lite", ...patch }, prompt, images).body;
+    assert.deepEqual(body({ vquality: "480p", videoSeconds: "4", size: "21:9" }),
+        { model: "MiniMax-H3-Lite", prompt: "狗在跑", duration: 4, resolution: "480P", aspect_ratio: "21:9" });
+    // 1080p / 2K / 4K fall back to 768P; no sound switch; prompt required.
+    assert.equal(body({ vquality: "4k" }).resolution, "768P");
+    assert.equal(body({ vquality: "1080p" }).resolution, "768P");
+    assert.equal(body({}).generate_audio, undefined);
+    assert.throws(() => body({}, ["a"], ""), /MiniMax H3 Lite 必须填写提示词/);
+    assert.deepEqual(body({ videoRefMode: "first", size: "16:9" }, ["a"]),
+        { model: "MiniMax-H3-Lite", prompt: "狗在跑", duration: 5, resolution: "768P", first_frame_image: "a" });
+    assert.equal(apiMartVideoPrice({ model: "MiniMax-H3-Lite", vquality: "768p" }), 0.04);
+    const target = new URL("https://api.apimart.ai/v1/videos/generations");
+    assert.deepEqual(describeRequest(target, { model: "MiniMax-H3-Lite", resolution: "768P", duration: 6, image_urls: ["1", "2", "3", "4", "5", "6", "7"] }),
+        { model: "MiniMax-H3-Lite", spec: "768p", count: 6, unit: "秒", extraImages: 2 });
 });
 
 test("MAGI-2: fixed 1080p, 4–30 s, sound switch, prompt required, reference mode said explicitly", () => {
