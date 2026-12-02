@@ -6,9 +6,12 @@
         <meta name="description" content="老屋作坊创作工具" />
         <link rel="icon" type="image/png" href="./kitty.png" />
         <link rel="preload" href="./assets/index-DT58oPsm.css" as="style" crossorigin>
-        <link rel="modulepreload" href="./assets/index-B2KJ37fm.js?v=20261128-textrh-01" crossorigin>
+        <link rel="modulepreload" href="./assets/index-B2KJ37fm.js?v=20261201-magi-03" crossorigin>
         <link rel="preload" href="./icons/gemini.svg" as="image" type="image/svg+xml" />
         <link rel="preload" href="./icons/openai.svg" as="image" type="image/svg+xml" />
+        <link rel="preload" href="./icons/bytedance.svg" as="image" type="image/svg+xml" />
+        <link rel="preload" href="./icons/minimax.svg" as="image" type="image/svg+xml" />
+        <link rel="preload" href="./icons/sand.svg" as="image" type="image/svg+xml" />
         <link rel="preload" href="./icons/claude.svg" as="image" type="image/svg+xml" />
         <link rel="preload" href="./icons/deepseek.svg" as="image" type="image/svg+xml" />
         <link rel="preload" href="./icons/glm.svg" as="image" type="image/svg+xml" />
@@ -292,6 +295,47 @@
                     }
                     return nativeXhrOpen.apply(this, arguments);
                 };
+            })();
+        </script>
+        <script>
+            // The generation panel sits on the canvas and shrinks with the canvas zoom, but its dropdowns
+            // (model, resolution, ratio, presets) open on the page at full size. Scale each one to the
+            // panel it came from; Radix anchors the transform at the trigger, so it stays attached.
+            (function () {
+                var lastPanel = null, lastAt = 0;
+                var panelScale = function (panel) {
+                    if (!panel || !panel.offsetWidth) return 1;
+                    var scale = panel.getBoundingClientRect().width / panel.offsetWidth;
+                    return Number.isFinite(scale) && scale > 0 ? scale : 1;
+                };
+                var fit = function (wrapper) {
+                    var content = wrapper.firstElementChild;
+                    if (!content) return;
+                    var trigger = content.id && document.querySelector('[aria-controls="' + content.id + '"]');
+                    var panel = trigger && trigger.closest(".canvas-generation-panel");
+                    if (!panel && Date.now() - lastAt < 1500) panel = lastPanel;
+                    if (!panel || !panel.isConnected) return;
+                    var scale = panelScale(panel);
+                    if (Math.abs(scale - 1) < 0.02) return;
+                    content.style.transition = "none";
+                    content.style.scale = String(scale);
+                };
+                document.addEventListener("pointerdown", function (event) {
+                    var panel = event.target instanceof Element && event.target.closest(".canvas-generation-panel");
+                    if (panel) { lastPanel = panel; lastAt = Date.now(); }
+                }, true);
+                // Radix puts each open menu directly under <body>: watching that one level is enough.
+                var start = function () {
+                    new MutationObserver(function (records) {
+                        records.forEach(function (record) {
+                            record.addedNodes.forEach(function (node) {
+                                if (node instanceof Element && node.hasAttribute("data-radix-popper-content-wrapper")) fit(node);
+                            });
+                        });
+                    }).observe(document.body, { childList: true });
+                };
+                if (document.body) start(); else document.addEventListener("DOMContentLoaded", start, { once: true });
+                window.__lwPanelScale = panelScale;
             })();
         </script>
         <script>
@@ -729,15 +773,15 @@
                 else document.addEventListener("DOMContentLoaded", observe, { once: true });
             })();
         </script>
-        <script type="module" crossorigin src="./assets/index-B2KJ37fm.js?v=20261128-textrh-01"></script>
-      <script type="module" src="./display-model-names.js?v=20261118-tudou26sync-01"></script>
+        <script type="module" crossorigin src="./assets/index-B2KJ37fm.js?v=20261201-magi-03"></script>
+      <script type="module" src="./display-model-names.js?v=20261201-magi-01"></script>
       <script type="module" src="./canvas-price-table.js?v=20261122-grsaioff-01"></script>
       <script src="./prevent-canvas-drag-download.js?v=20260827-01"></script>
       <script src="./avatar.js?v=20261022-avatar-01"></script>
       <script src="./account-ui.js?v=20261122-grsaioff-01"></script>
       <script src="./canvas-polish.js?v=20261023-reveal-02"></script>
       <link rel="stylesheet" crossorigin href="./assets/index-DT58oPsm.css">
-      <link rel="stylesheet" href="./theme.css?v=20261106-nosoon-01">
+      <link rel="stylesheet" href="./theme.css?v=20261201-magi-02">
       <link rel="stylesheet" href="./startup-entry.css?v=20261015-theme-03">
       <style>
         /* 图床设置 reuses the old API page; only its Cloudinary block is shown. */
@@ -1793,6 +1837,13 @@
           max-width: none !important;
           resize: none !important;
         }
+        /* Dropdowns open and close instantly: no zoom/fade animation, and no transition either. The menu
+           component sets a 100ms transition-duration without naming properties, so every property
+           (including the scale that fits it to the panel) would ease in: it showed full size, then shrank. */
+        [data-slot="select-content"] {
+          animation: none !important;
+          transition: none !important;
+        }
         .canvas-generation-panel > .p-3 > .canvas-generation-toolbar {
           flex: 0 0 auto;
         }
@@ -2024,6 +2075,47 @@
           .dark .canvas-generate-button .lw-bg-accent-soft-strong {
             background: rgb(var(--lw-pink-900-rgb) / 0.72) !important;
             color: var(--lw-pink-200) !important;
+          }
+          /* Mart 视频节点的生成按钮用蓝色。必须写在这一层：按钮上的粉色是 Tailwind 分层里的 !important，
+             不分层的规则盖不过它 */
+          .canvas-generation-panel.is-video .canvas-generation-toolbar .canvas-generate-button:not(:disabled):not(.ant-btn-dangerous) {
+            border-color: var(--lw-video-button-border) !important;
+            background-color: var(--lw-video-accent-soft) !important;
+            color: var(--lw-video-accent) !important;
+          }
+          .canvas-generation-panel.is-video .canvas-generation-toolbar .canvas-generate-button:not(:disabled):not(.ant-btn-dangerous):hover {
+            border-color: var(--lw-video-button-border-hover) !important;
+            background-color: var(--lw-video-accent-soft-strong) !important;
+          }
+          .canvas-generation-panel.is-video .canvas-generate-button .lw-bg-accent-soft-strong {
+            background: var(--lw-video-accent-soft-strong) !important;
+            color: var(--lw-video-accent) !important;
+          }
+          /* 生成中的「停止」按钮也用蓝色 */
+          .canvas-generation-panel.is-video .canvas-generation-toolbar .canvas-generate-button.ant-btn-dangerous,
+          .canvas-generation-panel.is-video .canvas-generation-toolbar .canvas-generate-button.ant-btn-dangerous:hover {
+            border-color: var(--lw-video-button-border) !important;
+            background-color: var(--lw-video-accent-soft) !important;
+            color: var(--lw-video-accent) !important;
+          }
+          /* Mart 视频节点在黑暗模式下也用蓝色 */
+          html.dark .canvas-generation-panel.is-video .canvas-generation-toolbar .canvas-generate-button.ant-btn-dangerous {
+            border-color: var(--lw-video-button-border) !important;
+            background-color: var(--lw-video-accent-soft) !important;
+            color: var(--lw-video-accent) !important;
+          }
+          html.dark .canvas-generation-panel.is-video .canvas-generation-toolbar .canvas-generate-button:not(:disabled):not(.ant-btn-dangerous) {
+            border-color: var(--lw-video-button-border) !important;
+            background-color: var(--lw-video-accent-soft) !important;
+            color: var(--lw-video-accent) !important;
+          }
+          html.dark .canvas-generation-panel.is-video .canvas-generation-toolbar .canvas-generate-button:not(:disabled):not(.ant-btn-dangerous):hover {
+            border-color: var(--lw-video-button-border-hover) !important;
+            background-color: var(--lw-video-accent-soft-strong) !important;
+          }
+          .dark .canvas-generation-panel.is-video .canvas-generate-button .lw-bg-accent-soft-strong {
+            background: var(--lw-video-accent-soft-strong) !important;
+            color: var(--lw-video-accent) !important;
           }
           html.dark .settings-grid button {
             border-color: var(--lw-stone-700) !important;
@@ -2503,7 +2595,7 @@ img[src*="/openai.svg"] {
 
 <link rel="stylesheet" href="./canvas-interaction.css?v=20261015-direct-01">
 <link rel="stylesheet" href="./canvas-groups.css?v=20261015-theme-03">
-<link rel="stylesheet" href="./canvas-menus.css?v=20261022-nojump-01">
+<link rel="stylesheet" href="./canvas-menus.css?v=20261201-nomotion-01">
 </head>
     <body class="bg-background text-foreground antialiased">
         <div id="root"></div>

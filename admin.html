@@ -985,7 +985,7 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
   }
 
   // ---------- prices ----------
-  const family = (label) => label.startsWith("Nano Banana") ? "nano" : label.startsWith("GPT Image") ? "gpt" : "text";
+  const family = (label) => label.startsWith("Nano Banana") ? "nano" : label.startsWith("GPT Image") ? "gpt" : label.startsWith("视频") ? "video" : "text";
   function ratioHtml(r, value) {
     const v = String(value ?? "").trim();
     if (v === "" || !(r.cost > 0)) return "";
@@ -999,14 +999,14 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
     const dirty = draft.has(key);
     const value = dirty ? draft.get(key) : saved ? String(saved.price) : "";
     const was = dirty ? (saved ? `原来 ${money(saved.price)}` : "原来未开放") : "";
-    return `<div class="pc ${wide ? "wide" : ""}"><input type="number" step="0.001" min="0" placeholder="不开放" aria-label="${esc(chName(r.channel) + " " + r.label + " " + (r.spec || "每次"))} 客户价" data-price-key="${esc(key)}" value="${esc(value)}" class="${dirty ? "is-dirty" : ""}" title="${esc(was)}">
+    return `<div class="pc ${wide ? "wide" : ""}"><input type="number" step="0.001" min="0" placeholder="不开放" aria-label="${esc(chName(r.channel) + " " + r.label + " " + (r.spec || "每次"))} 客户价${r.perSecond ? "（每秒）" : ""}" data-price-key="${esc(key)}" value="${esc(value)}" class="${dirty ? "is-dirty" : ""}" title="${esc(was)}">
       <span class="pc-meta"><span title="上游成本">${r.cost == null ? "按用量" : money(r.cost).slice(1)}</span><span data-ratio="${esc(key)}">${ratioHtml(r, value)}</span></span></div>`;
   }
   function priceCell(ch, label, res, i) {
     const rows = catalog.filter((r) => r.channel === ch && r.label === label);
     const first = i === 0 ? "first" : "";
     if (!rows.length) return `<td class="na ${first}" data-col="${ch}-${res}"></td>`;
-    if (rows.length === 1 && !rows[0].spec) return i === 0 ? `<td class="first" colspan="3" data-col="${ch}-1k">${priceInput(rows[0], true)}</td>` : "";
+    if (rows.length === 1 && (!rows[0].spec || rows[0].wide)) return i === 0 ? `<td class="first" colspan="3" data-col="${ch}-1k">${priceInput(rows[0], true)}</td>` : "";
     const r = rows.find((x) => x.spec.split("/")[0] === res);
     return r ? `<td class="${first}" data-col="${ch}-${res}">${priceInput(r)}</td>` : `<td class="na ${first}" data-col="${ch}-${res}"></td>`;
   }
@@ -1019,7 +1019,7 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
     const labels = [];
     for (const r of catalog) if (!labels.includes(r.label)) labels.push(r.label);
     const cols = COLS.filter((ch) => catalog.some((r) => r.channel === ch));
-    const seg = [["all", "全部"], ["nano", "Nano Banana"], ["gpt", "GPT Image"], ["text", "文本"]];
+    const seg = [["all", "全部"], ["nano", "Nano Banana"], ["gpt", "GPT Image"], ["video", "视频"], ["text", "文本"]];
     return `
       ${head("价格表", `客户价是用户每张图扣的钱，留空就不开放这个规格。成本按 1 美元 = ${fx} 元换算`)}
       <section class="panel">

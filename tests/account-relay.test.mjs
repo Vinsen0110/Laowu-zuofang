@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { saveChannel, savePrice } from "../account/channels.js";
+import { saveChannel, savePrice, savePrices } from "../account/channels.js";
 import { openMemoryDatabase } from "../account/db.js";
 import { channelForUrl, describeRequest, relay } from "../account/relay.js";
 import { adjustBalance, ledger, register, userFromSession, login } from "../account/service.js";
@@ -518,4 +518,42 @@ test("link results always reach users as the supplier's own link, whichever deli
     await saveCos(db, { delivery: "cos" });
     const viaCos = await (await generate()).json();
     assert.equal(viaCos.data.url, "https://upload.apimart.ai/r/2.png");
+});
+
+test("Mart Seedance video is charged per second, and reference videos/audio are refused", async () => {
+    await savePrice(db, { channel: "apimart", model: "seedance-2.0-mini", spec: "720p", price: "0.5" });
+    await adjustBalance(db, user.id, 10000, { kind: "admin", note: "t" });
+    const target = "https://api.apimart.ai/v1/videos/generations";
+    const before = await balance();
+    const seen = [];
+    const ok = await relay(db, user, relayRequest(target, { body: { model: "seedance-2.0-mini", prompt: "x", duration: 6, resolution: "720p" } }), { fetchImpl: upstream(200, seen) });
+    assert.equal(ok.status, 200);
+    assert.equal(before - await balance(), 3000);
+    assert.match((await ledger(db, user.id, 1))[0].note, /seedance-2\.0-mini 720p 6秒$/);
+    const afterCharge = await balance();
+    await assert.rejects(
+        relay(db, user, relayRequest(target, { body: { model: "seedance-2.0-mini", prompt: "x", resolution: "720p", video_urls: ["https://v/1.mp4"] } }), { fetchImpl: upstream(200, seen) }),
+        /暂不支持参考视频/,
+    );
+    assert.equal(await balance(), afterCharge);
+    assert.equal(seen.length, 1);
+});
+
+test("MiniMax H3-Max is charged per second plus each image beyond the free two", async () => {
+    await adjustBalance(db, user.id, 20000, { kind: "admin", note: "t" });
+    const target = "https://api.apimart.ai/v1/videos/generations";
+    const body = { model: "MiniMax-H3-Max", prompt: "x", duration: 8, resolution: "1080P", image_urls: ["https://u/1", "https://u/2", "https://u/3", "https://u/4"] };
+    await savePrice(db, { channel: "apimart", model: "MiniMax-H3-Max", spec: "1080p", price: "1" });
+    await savePrices(db, [{ channel: "apimart", model: "MiniMax-H3-Max", spec: "image", price: "" }]);
+    // No image price yet: refused before anything is charged or sent.
+    const seen = [];
+    const before = await balance();
+    await assert.rejects(relay(db, user, relayRequest(target, { body }), { fetchImpl: upstream(200, seen) }), /参考图还没定价/);
+    assert.equal(await balance(), before);
+    assert.equal(seen.length, 0);
+    await savePrice(db, { channel: "apimart", model: "MiniMax-H3-Max", spec: "image", price: "0.5" });
+    const ok = await relay(db, user, relayRequest(target, { body }), { fetchImpl: upstream(200, seen) });
+    assert.equal(ok.status, 200);
+    assert.equal(before - await balance(), 9000); // 8 s × ¥1 + 2 extra images × ¥0.5
+    assert.match((await ledger(db, user.id, 1))[0].note, /MiniMax-H3-Max 1080p 8秒 \+2张图$/);
 });

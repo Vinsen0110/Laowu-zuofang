@@ -54,6 +54,7 @@ function runtime() {
         fr: selector => selector({ theme: "dark" }),
         g7: "ImageIcon",
         Is: "GenerateIcon",
+        cl: "VideoIcon",
     });
     vm.runInContext(extracted("eB"), context);
     vm.runInContext(extracted("zke"), context);
@@ -81,7 +82,7 @@ test("the real eB button keeps its callback identity and semantic icon color", (
     assert.equal(clicks, 1);
 });
 
-test("the real connection menu keeps all create, close and canvas propagation callbacks", () => {
+test("the real connection menu keeps all create callbacks and canvas propagation, with no close button (click outside closes it)", () => {
     const context = runtime();
     const created = [];
     let closed = 0, stopped = 0;
@@ -93,14 +94,15 @@ test("the real connection menu keeps all create, close and canvas propagation ca
     assert.equal(menu.props["data-connection-create-menu"], true);
     const buttons = descendants(menu).filter(node => node.type === "button");
     assert.equal(buttons.length, 4);
+    assert.ok(!buttons.some(button => button.props["aria-label"] === "\u5173\u95ED"));
     buttons.forEach(button => button.props.onClick());
-    assert.deepEqual(created, ["image-input", "text-generation", "image-generation"]);
-    assert.equal(closed, 1);
+    assert.deepEqual(created, ["image-input", "text-generation", "image-generation", "video-generation"]);
+    assert.equal(closed, 0);
     menu.props.onPointerDown({ stopPropagation: () => { stopped += 1; } });
     menu.props.onMouseDown({ stopPropagation: () => { stopped += 1; } });
     assert.equal(stopped, 2);
     assert.deepEqual(
-        buttons.slice(1).map(button => button.props.children[0].props.style.color),
-        ["var(--lw-node-image-input)", "var(--lw-node-text)", "var(--lw-node-image-gen)"],
+        buttons.map(button => button.props.children[0].props.style.color),
+        ["var(--lw-node-image-input)", "var(--lw-node-text)", "var(--lw-node-image-gen)", "var(--lw-icon-video-gen)"],
     );
 });

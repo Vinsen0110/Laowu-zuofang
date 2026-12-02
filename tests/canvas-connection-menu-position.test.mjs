@@ -15,7 +15,7 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const canvas = { left: 0, top: 80, right: 661, bottom: 760 };
 const screen = { width: 1300, height: 800 };
 const viewport = { x: 0, y: 0, k: 1 };
-const measured = { width: 220, height: 164 };
+const measured = { width: 220, height: 200 };
 
 test("a connection released near the right edge opens fully inside the canvas", () => {
     const result = layout(canvas, viewport, { x: 628, y: 370 }, measured, screen);
@@ -98,7 +98,7 @@ test("the actual menu portals to body, measures itself, tracks resizing, and cle
     const element = {
         style: {},
         getBoundingClientRect() {
-            return { width: Math.min(220, parseFloat(this.style.maxWidth)), height: Math.min(164, parseFloat(this.style.maxHeight)) };
+            return { width: Math.min(220, parseFloat(this.style.maxWidth)), height: Math.min(200, parseFloat(this.style.maxHeight)) };
         },
     };
     const scope = {
@@ -124,7 +124,7 @@ test("the actual menu portals to body, measures itself, tracks resizing, and cle
         xr: { light: { node: { stroke: "#ccc" } } }, fr: () => "light",
         y: { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
         Lo: { createPortal: (child, target) => ({ child, target }) },
-        eB: "menu-item", g7: "input-icon", Is: "image-icon",
+        eB: "menu-item", g7: "input-icon", Is: "image-icon", cl: "video-icon",
     };
     const render = vm.runInNewContext(`${layoutSource};${componentSource};zke`, scope);
     const actions = [];
@@ -135,12 +135,14 @@ test("the actual menu portals to body, measures itself, tracks resizing, and cle
     });
     assert.equal(portal.target, body);
     assert.match(portal.child.props.className, /^fixed /);
-    assert.equal(portal.child.props.style.overflowY, "auto");
+    // Grows to fit every item: never a scrollbar.
+    assert.equal(portal.child.props.style.overflowY, "visible");
     assert.equal(portal.child.props.style.boxSizing, "border-box");
     assert.equal(portal.child.props.style.width, 220);
-    assert.equal(portal.child.props.style.height, 164);
+    assert.equal(portal.child.props.style.height, "auto");
     assert.equal(state.left, 441);
-    assert.equal(state.top, 596);
+    // Clamped to the canvas bottom: 760 − menu height 200.
+    assert.equal(state.top, 560);
     assert.ok(observed.includes(canvasElement));
     assert.ok(observed.includes(element));
     const initial = state;
@@ -172,7 +174,7 @@ test("the actual create menu keeps compact world dimensions and transforms propo
         xr: { light: { node: { stroke: "#ccc" } } }, fr: () => "light",
         y: { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
         Lo: { createPortal: (child, target) => ({ child, target }) },
-        eB: "menu-item", g7: "input-icon", Is: "image-icon",
+        eB: "menu-item", g7: "input-icon", Is: "image-icon", cl: "video-icon",
     };
     const render = vm.runInNewContext(`${layoutSource};${componentSource};zke`, scope);
     for (const k of [0.1, 0.5, 1, 2, 5]) {
@@ -182,7 +184,7 @@ test("the actual create menu keeps compact world dimensions and transforms propo
             containerRef: { current: null }, onCreate: () => {}, onClose: () => {},
         });
         assert.equal(child.props.style.width, 220, `width at zoom ${k}`);
-        assert.equal(child.props.style.height, 164, `height at zoom ${k}`);
+        assert.equal(child.props.style.height, "auto", `height at zoom ${k}`);
         assert.equal(child.props.style.padding, 8);
         assert.equal(child.props.style.transform, `scale(${k})`);
         assert.equal(child.props.style.transformOrigin, "top left");

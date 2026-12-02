@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 
 import { background, checkLowBalances } from "./alerts.js";
 import { channelConfig } from "./channels.js";
-import { describeRequest } from "./describe.js";
+import { describeRequest, isVideoModel } from "./describe.js";
 import { CHANNEL_LABELS, rewriteUrls, scrubText, unmaskTarget, verifyImageToken } from "./mask.js";
 import { dropUnusedSignatures, getCos, largestStrings, moveInlineImagesToCos, parseGeminiAnswer } from "./cos.js";
 import { deliveryCos } from "./tudou-cos.js";
@@ -272,7 +272,11 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
                 throw new AccountError(400, "bad_json", "请求格式不正确");
             }
         }
-        const { model, spec, count } = describeRequest(target, payload);
+        const { model, spec, count, unit: per, extraImages = 0 } = describeRequest(target, payload);
+        // Reference videos/audio add their own length to the upstream bill; not sold yet.
+        if (isVideoModel(model) && (payload?.video_urls?.length || payload?.audio_urls?.length)) {
+            throw new AccountError(400, "video_refs_off", "暂不支持参考视频和参考音频，请只连接图片");
+        }
         const isAdmin = user.role === "admin";
         if (!isAdmin && isAdminOnlyModel(channel, model)) {
             throw new AccountError(403, "admin_only", "官方模式仅管理员可用，请切换到固定模式");
@@ -283,9 +287,13 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
             const label = [CHANNEL_LABELS[channel] || channel, model || "?", spec].filter(Boolean).join(" / ");
             throw new AccountError(402, "not_priced", `这个模型还没开放余额生成（${label}），请联系管理员定价`);
         }
-        const amount = unit * count;
+        const imageUnit = !extraImages || isAdmin ? 0 : await findPrice(db, channel, model, "image");
+        if (imageUnit == null) {
+            throw new AccountError(402, "not_priced", `这个模型的参考图还没定价（${CHANNEL_LABELS[channel] || channel} / ${model} / 每张图），请联系管理员定价`);
+        }
+        const amount = unit * count + imageUnit * extraImages;
         const ref = `relay:${randomBytes(6).toString("hex")}`;
-        const note = `${channel} ${model}${spec ? ` ${spec}` : ""}${count > 1 ? ` ×${count}` : ""}`;
+        const note = `${channel} ${model}${spec ? ` ${spec}` : ""}${per ? ` ${count}${per}` : count > 1 ? ` ×${count}` : ""}${extraImages ? ` +${extraImages}张图` : ""}`;
         if (amount > 0) {
             const balance = await adjustBalance(db, user.id, -amount, { kind: "usage", note, ref });
             if (balance === null) throw new AccountError(402, "insufficient", "余额不足，请先兑换充值");

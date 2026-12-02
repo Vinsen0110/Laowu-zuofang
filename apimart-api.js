@@ -3,7 +3,8 @@ export const APIMART_SITE_ID = "apimart";
 export const APIMART_SITE_NAME = "Mart";
 export const APIMART_IMAGE_MODELS = ["nano-banana-2.1", "nano-banana-pro", "gpt-image-2.6"];
 export const APIMART_TEXT_MODELS = ["gemini-3.8-flash"];
-export const APIMART_SITE_MODELS = [...APIMART_IMAGE_MODELS, ...APIMART_TEXT_MODELS];
+export const APIMART_VIDEO_MODELS = ["seedance-2.5", "seedance-2-5-flash", "seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "MiniMax-H3", "MiniMax-H3-Max", "magi-2"];
+export const APIMART_SITE_MODELS = [...APIMART_IMAGE_MODELS, ...APIMART_TEXT_MODELS, ...APIMART_VIDEO_MODELS];
 export const APIMART_BACKEND_MODEL = "gemini-3-pro-image-preview";
 export const APIMART_NANO21_FIXED_BACKEND_MODEL = "gemini-nano-banana-2.1-ext";
 export const APIMART_NANO21_UPLOAD_MAX_BYTES = 20_000_000;
@@ -294,6 +295,191 @@ export function apiMartImageRequestSpec(config, prompt, imageUrls = []) {
     };
 }
 
+// Video on Mart: Seedance and MiniMax H3. Docs:
+//   https://docs.apimart.ai/cn/api-reference/videos/seedance-2-0/generation.md (2.0 / fast / mini),
+//   .../seedance-2-5/generation.md, .../seedance-2-5-flash/generation.md,
+//   .../minimax-h3/generation.md, .../minimax-h3/max.md
+// Billed per second of output; USD per second by resolution from each model page
+// (https://apimart.ai/zh/model/doubao-seedance-2-0, .../minimax-h3 etc., first column = 黄金价, the
+// owner's tier, 2026-12-01). MiniMax also bills input images beyond a free count (first/last
+// frames included). Seedance 2.5's "auto" length (-1, pre-charged at 30 s) is not offered here.
+const VIDEO_MODELS = {
+    "seedance-2.5": { label: "Seedance 2.5", minSeconds: 4, maxSeconds: 30, maxImages: 30, price: { "480p": 0.0961, "720p": 0.216, "1080p": 0.5346, "4k": 0.8609 } },
+    "seedance-2-5-flash": { label: "Seedance 2.5 Flash", minSeconds: 4, maxSeconds: 30, maxImages: 10, price: { "480p": 0.0631, "720p": 0.1419 } },
+    "seedance-2.0": { label: "Seedance 2.0", minSeconds: 4, maxSeconds: 15, maxImages: 9, price: { "480p": 0.066, "720p": 0.142, "1080p": 0.3544, "4k": 0.722 } },
+    "seedance-2.0-fast": { label: "Seedance 2.0 Fast", minSeconds: 4, maxSeconds: 15, maxImages: 9, price: { "480p": 0.0398, "720p": 0.0856 } },
+    "seedance-2.0-mini": { label: "Seedance 2.0 Mini", minSeconds: 4, maxSeconds: 15, maxImages: 9, price: { "480p": 0.0182, "720p": 0.039 } },
+    // Always with sound, prompt always required.
+    "MiniMax-H3": { label: "MiniMax H3", minimax: true, minSeconds: 4, maxSeconds: 15, maxImages: 9, freeImages: 5, imagePrice: 0.0229, price: { "768p": 0.0571, "2k": 0.0914 } },
+    "MiniMax-H3-Max": { label: "MiniMax H3-Max", minimax: true, minSeconds: 5, maxSeconds: 15, maxImages: 9, freeImages: 2, imagePrice: 0.0571, price: { "480p": 0.0377, "768p": 0.0571, "1080p": 0.128 } },
+    // MAGI-2 (Sand AI, docs .../videos/magi-2/generation.md): always 1080p, 4–30 s, sound can be
+    // switched off, prompt required, up to 10 reference images (sent with omni_reference_task_type).
+    // Unlike the others, its first/last frame videos may also take a ratio (no 21:9), and it has a
+    // seed and a prompt-enhance switch (explicit on/off routes to the official SandBase channel).
+    "magi-2": { label: "MAGI-2", magi: true, frameRatio: true, seed: true, enhance: true, minSeconds: 4, maxSeconds: 30, maxImages: 10, price: { "1080p": 0.08 } },
+};
+// Rough size order, to fall back to the nearest resolution a model has.
+const RESOLUTION_RANK = { "480p": 1, "512p": 1, "720p": 2, "768p": 2, "1080p": 3, "2k": 4, "4k": 5 };
+const VIDEO_RATIOS = new Set(["16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "adaptive"]);
+export const APIMART_VIDEO_REF_MODES = ["first", "firstlast", "reference"];
+
+function videoModelName(config) {
+    return modelName({ model: config?.model || config?.videoModel });
+}
+
+function videoEntry(model) {
+    return VIDEO_MODELS[String(model || "").split("::").at(-1)] || VIDEO_MODELS["seedance-2.0-mini"];
+}
+
+export function isApiMartVideoModel(model) {
+    const name = String(model || "");
+    return APIMART_VIDEO_MODELS.includes(name.includes("::") ? name.slice(name.indexOf("::") + 2) : name);
+}
+
+// What each model allows, for the canvas settings.
+export function apiMartVideoOptions(model) {
+    const e = videoEntry(model);
+    return {
+        label: e.label,
+        resolutions: Object.keys(e.price),
+        minSeconds: e.minSeconds,
+        maxSeconds: e.maxSeconds,
+        maxImages: e.maxImages,
+        soundToggle: !e.minimax,
+        promptRequired: !!(e.minimax || e.magi),
+        frameRatio: !!e.frameRatio,
+        seed: !!e.seed,
+        enhance: !!e.enhance,
+        freeImages: e.freeImages ?? Infinity,
+    };
+}
+
+export function apiMartVideoModelLabel(model) {
+    const name = String(model || "").split("::").at(-1);
+    return VIDEO_MODELS[name]?.label || name;
+}
+
+// How a resolution is written for people (and for MiniMax requests): 768P, 2K, 4K, 720p.
+export function apiMartVideoResolutionLabel(model, resolution) {
+    if (videoEntry(model).minimax) return String(resolution).toUpperCase();
+    return resolution === "4k" ? "4K" : resolution;
+}
+
+// The canvas stores resolution as "480p", "720", "768P", "1080p", "2K", "4k" or "low"/"high".
+// Anything the model cannot make falls back to the nearest one it has, never higher.
+export function apiMartVideoResolution(config) {
+    const allowed = apiMartVideoOptions(videoModelName(config)).resolutions;
+    const raw = String(config?.vquality || "").trim().toLowerCase();
+    const value = raw === "low" ? "480p" : raw === "high" ? "1080p" : raw === "2160p" ? "4k" : raw === "1440p" ? "2k" : /^\\d+$/.test(raw) ? `${raw}p` : raw;
+    if (allowed.includes(value)) return value;
+    const rank = RESOLUTION_RANK[value];
+    if (!rank) return allowed.find((r) => RESOLUTION_RANK[r] === 2) || allowed[0];
+    const same = allowed.find((r) => RESOLUTION_RANK[r] === rank);
+    if (same) return same;
+    const lower = allowed.filter((r) => RESOLUTION_RANK[r] < rank);
+    return lower.length ? lower[lower.length - 1] : allowed[0];
+}
+
+export function apiMartVideoSeconds(config) {
+    const { minSeconds, maxSeconds } = apiMartVideoOptions(videoModelName(config));
+    const value = Math.floor(Number(config?.videoSeconds));
+    // Missing or too short (e.g. a leftover "-1" auto length): the default 5 s, or the model's minimum.
+    return Number.isFinite(value) && value >= minSeconds ? Math.min(maxSeconds, value) : Math.max(5, minSeconds);
+}
+
+// How connected images are used: first frame, first + last frame, or all-round reference.
+export function apiMartVideoRefMode(config) {
+    const value = String(config?.videoRefMode || "").trim();
+    return APIMART_VIDEO_REF_MODES.includes(value) ? value : "first";
+}
+
+// First and first/last frame videos follow the frame's shape; any other ratio is refused or ignored.
+// MAGI-2 is the exception: there the ratio stays a choice ("auto" = follow the frame).
+export function apiMartVideoRatioLocked(config) {
+    return apiMartVideoRefMode(config) !== "reference" && !apiMartVideoOptions(videoModelName(config)).frameRatio;
+}
+
+// MAGI-2 seed: an integer 0–2147483647, or nothing (random).
+export function apiMartVideoSeed(config) {
+    const raw = String(config?.videoSeed ?? "").trim();
+    if (!/^\d+$/.test(raw)) return null;
+    const value = Number(raw);
+    return value <= 2147483647 ? value : null;
+}
+
+// USD per second of output.
+export function apiMartVideoPrice(config) {
+    return videoEntry(videoModelName(config)).price[apiMartVideoResolution(config)];
+}
+
+// MiniMax: images beyond the free count cost extra (USD each). Seedance: none.
+export function apiMartVideoImageFee(model) {
+    const e = videoEntry(model);
+    return e.minimax ? { free: e.freeImages, price: e.imagePrice } : null;
+}
+
+export function apiMartVideoExtraImages(model, imageCount) {
+    const fee = apiMartVideoImageFee(model);
+    return fee ? Math.max(0, Math.floor(Number(imageCount) || 0) - fee.free) : 0;
+}
+
+export function apiMartVideoRequestSpec(config, prompt, imageUrls = []) {
+    const model = videoModelName(config);
+    if (!isApiMartVideoModel(model)) throw new Error(`APIMart 不支持视频模型 ${model}`);
+    const { maxImages, promptRequired, soundToggle } = apiMartVideoOptions(model);
+    const label = apiMartVideoModelLabel(model);
+    const entry = videoEntry(model);
+    const minimax = !!entry.minimax, magi = !!entry.magi, frameFields = minimax || magi;
+    const text = String(prompt || "").trim();
+    const images = Array.isArray(imageUrls) ? imageUrls.filter(Boolean) : [];
+    if (promptRequired && !text) throw new Error(`${label} 必须填写提示词`);
+    if (!text && !images.length) throw new Error("请输入视频提示词，或连接参考图片");
+    const mode = apiMartVideoRefMode(config);
+    const resolution = apiMartVideoResolution(config);
+    const { frameRatio, seed: seedOption, enhance } = apiMartVideoOptions(model);
+    const body = {
+        model,
+        ...(text ? { prompt: text } : {}),
+        duration: apiMartVideoSeconds(config),
+        resolution: minimax ? apiMartVideoResolutionLabel(model, resolution) : resolution,
+        ...(soundToggle ? { generate_audio: String(config?.videoGenerateAudio ?? "true") !== "false" } : {}),
+    };
+    const ratioKey = frameFields ? "aspect_ratio" : "size";
+    const seed = seedOption ? apiMartVideoSeed(config) : null;
+    if (seed != null) body.seed = seed;
+    const enhanceValue = String(config?.videoEnhance ?? "");
+    if (enhance && (enhanceValue === "true" || enhanceValue === "false")) body.enhance_prompt = enhanceValue === "true";
+    const ratio = String(config?.size || "").trim().toLowerCase();
+    const chosenRatio = VIDEO_RATIOS.has(ratio) ? ratio : "adaptive";
+    if (!images.length) {
+        // Nothing to adapt to: "adaptive" text-to-video falls back to landscape.
+        body[ratioKey] = chosenRatio === "adaptive" ? "16:9" : chosenRatio;
+    } else if (mode === "reference") {
+        if (images.length > maxImages) throw new Error(`${label} 全能参考最多 ${maxImages} 张图`);
+        if (!frameFields || chosenRatio !== "adaptive") body[ratioKey] = chosenRatio;
+        body.image_urls = images;
+        if (magi) body.omni_reference_task_type = "reference";
+    } else if (mode === "first") {
+        if (images.length > 1) throw new Error("首帧模式只能连 1 张图；要用多张图请切换到「全能参考」");
+        if (frameFields) {
+            body.first_frame_image = images[0];
+            if (frameRatio && chosenRatio !== "adaptive" && chosenRatio !== "21:9") body[ratioKey] = chosenRatio;
+        } else {
+            Object.assign(body, { size: "adaptive", image_with_roles: [{ url: images[0], role: "first_frame" }] });
+        }
+    } else {
+        if (images.length !== 2) throw new Error("首尾帧模式要连 2 张图：第 1 张是开头，第 2 张是结尾");
+        const [first, last] = String(config?.videoRefSwap) === "true" ? [images[1], images[0]] : images;
+        if (frameFields) {
+            Object.assign(body, { first_frame_image: first, last_frame_image: last });
+            if (frameRatio && chosenRatio !== "adaptive" && chosenRatio !== "21:9") body[ratioKey] = chosenRatio;
+        } else {
+            Object.assign(body, { size: "adaptive", image_with_roles: [{ url: first, role: "first_frame" }, { url: last, role: "last_frame" }] });
+        }
+    }
+    return { endpoint: "/videos/generations", body };
+}
+
 function responseError(payload, fallback) {
     return String(
         payload?.error?.message
@@ -331,9 +517,11 @@ function taskRecord(payload) {
 function collectTaskResultUrls(record) {
     const images = Array.isArray(record?.result?.images)
         ? record.result.images
-        : Array.isArray(record?.images)
-            ? record.images
-            : [];
+        : Array.isArray(record?.result?.videos)
+            ? record.result.videos
+            : Array.isArray(record?.images)
+                ? record.images
+                : [];
     const candidates = [
         record?.result?.url,
         record?.url,
@@ -358,7 +546,7 @@ export function parseApiMartTask(payload) {
         const urls = collectTaskResultUrls(record);
         return urls.length
             ? { status: "completed", taskId, progress: 100, urls }
-            : { status: "failed", taskId, progress: 100, error: "APIMart 任务完成但没有返回图片" };
+            : { status: "failed", taskId, progress: 100, error: "APIMart 任务完成但没有返回结果" };
     }
     if (["pending", "processing", "queued", "submitted", "running"].includes(status) || taskId) {
         return { status: "pending", taskId, progress };
@@ -418,6 +606,43 @@ export async function runApiMartImageGeneration(config, prompt, imageUrls = [], 
         await sleep(options.pollIntervalMs || POLL_INTERVAL_MS, options.signal);
     }
     throw new Error("APIMart 生成超时，请稍后到站点后台查看任务");
+}
+
+// Video is slow (minutes), so the canvas submits once and polls on its own schedule.
+export async function submitApiMartVideo(config, prompt, imageUrls = [], options = {}) {
+    const apiKey = String(config?.apiKey || "").trim();
+    if (!apiKey) throw new Error("请先填写 APIMart API Key");
+    const spec = apiMartVideoRequestSpec(config, prompt, imageUrls);
+    const submitted = await fetchJson(`${apiRoot(config?.baseUrl)}${spec.endpoint}`, {
+        method: "POST",
+        headers: authHeaders(apiKey),
+        body: JSON.stringify(spec.body),
+        signal: options.signal,
+    }, options.fetchImpl || fetch);
+    const first = parseApiMartTask(submitted);
+    if (first.status === "failed") throw new Error(first.error);
+    if (!first.taskId) throw new Error("APIMart 没有返回 task_id");
+    return first.taskId;
+}
+
+// { status: "pending" | "completed" | "failed", url?, error? }. Network hiccups count as pending.
+export async function queryApiMartVideo(config, taskId, options = {}) {
+    const apiKey = String(config?.apiKey || "").trim();
+    let payload;
+    try {
+        payload = await fetchJson(
+            `${apiRoot(config?.baseUrl)}/tasks/${encodeURIComponent(taskId)}?language=zh`,
+            { method: "GET", headers: authHeaders(apiKey), signal: options.signal },
+            options.fetchImpl || fetch,
+        );
+    } catch (error) {
+        if (retryableQueryError(error)) return { status: "pending" };
+        throw error;
+    }
+    const result = parseApiMartTask(payload);
+    if (result.status === "completed") return { status: "completed", url: result.urls[0] };
+    if (result.status === "failed") return { status: "failed", error: result.error };
+    return { status: "pending", progress: result.progress };
 }
 
 async function decodeReferenceBlob(blob) {

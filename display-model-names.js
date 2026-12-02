@@ -8,10 +8,21 @@ const DISPLAY_NAME_MAP = new Map([
   ["nano-banana-pro", "Nano Banana Pro"],
   ["gemini-3.7-flash", "Gemini 3.7 Flash"],
   ["gemini-3.8-flash", "Gemini 3.8 Flash"],
+  ["seedance-2-5-flash", "Seedance 2.5 Flash"],
+  ["seedance-2.5", "Seedance 2.5"],
+  ["seedance-2.0-fast", "Seedance 2.0 Fast"],
+  ["seedance-2.0-mini", "Seedance 2.0 Mini"],
+  ["seedance-2.0", "Seedance 2.0"],
+  ["MiniMax-H3-Max", "MiniMax H3-Max"],
+  ["MiniMax-H3", "MiniMax H3"],
+  ["magi-2", "MAGI-2"],
 ]);
 const DISPLAY_ICON_MAP = new Map([
   ["gemini-3.7-flash", "./icons/gemini.svg"],
   ["gemini-3.8-flash", "./icons/gemini.svg"],
+  ["seedance", "./icons/bytedance.svg"],
+  ["minimax", "./icons/minimax.svg"],
+  ["magi", "./icons/sand.svg"],
 ]);
 
 const MODEL_CONTAINER_SELECTOR = [
