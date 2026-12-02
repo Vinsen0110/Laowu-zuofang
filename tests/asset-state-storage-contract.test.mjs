@@ -124,7 +124,7 @@ test("canvas viewport changes are not autosaved", () => {
 });
 
 test("manual save persists the canvas and marks it saved", () => {
-    assert.ok(bundle.includes("Th=c.useCallback(async(O=!0)=>{const K=$.current;I(a,{nodes:vn.current,connections:Jr.current,"));
+    assert.ok(bundle.includes('Th=c.useCallback(async(O=!0,lwAuto=!1)=>{const K=$.current;lwSetSaveStatus("saving");I(a,{nodes:vn.current,connections:Jr.current,'));
     assert.ok(bundle.includes('if(le&&!K.altKey&&Q==="s"){K.preventDefault(),Th(!0);return}'));
     assert.ok(bundle.includes("onSave:()=>Th(!0)"));
 });

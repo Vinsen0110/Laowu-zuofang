@@ -21,6 +21,13 @@
 .lw-tip kbd{margin-left:8px;padding:1px 5px;border-radius:4px;background:var(--lw-ui-gray-100);color:var(--lw-ui-gray-600);font:inherit;font-size:11px}
 .dark .lw-tip{border-color:var(--lw-stone-700);background:var(--lw-stone-900);color:var(--lw-stone-100)}
 .dark .lw-tip kbd{background:var(--lw-stone-800);color:var(--lw-stone-300)}
+.lw-tip-sub{display:block;margin-top:3px;color:var(--lw-ui-gray-500);font-weight:400;font-size:11.5px}
+.lw-tip-sub.is-error{color:var(--lw-red-600)}
+.dark .lw-tip-sub{color:var(--lw-stone-400)}
+button[aria-label="保存"]{position:relative}
+.lw-save-dot{position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--lw-brand-blue-500);box-shadow:0 0 0 2px var(--lw-white);pointer-events:none}
+.lw-save-dot[data-state="error"]{background:var(--lw-red-600)}
+.dark .lw-save-dot{box-shadow:0 0 0 2px var(--lw-stone-900)}
 body:has(.pointer-events-auto.flex.w-14.flex-col button:hover) .ant-tooltip{display:none!important}
 .laowu-keys-glyph{display:grid;place-items:center;width:18px;height:18px;border:1.6px solid currentColor;border-radius:999px;font:700 11px/1 -apple-system,BlinkMacSystemFont,sans-serif}
 
@@ -98,8 +105,37 @@ body:has(.pointer-events-auto.flex.w-14.flex-col button:hover) .ant-tooltip{disp
   tip.className = "lw-tip";
   tip.setAttribute("role", "tooltip");
   let tipFor = null;
+  // Project save state, set by the app bundle (autosave).
+  function saveStatusText() {
+    const status = globalThis.__lwSaveStatus || { state: "off" };
+    const time = status.at ? new Date(status.at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) : "";
+    if (status.state === "dirty") return { text: "有修改，稍后自动保存" };
+    if (status.state === "saving") return { text: "正在保存…" };
+    if (status.state === "error") return { text: "自动保存失败，请手动保存", error: true };
+    if (status.state === "saved") return { text: time ? `已保存 ${time}` : "已保存" };
+    return null;
+  }
+  function syncSaveDot() {
+    const button = document.querySelector('.pointer-events-auto.flex.w-14.flex-col button[aria-label="保存"]');
+    if (!button) return;
+    const state = globalThis.__lwSaveStatus?.state;
+    let dot = button.querySelector(".lw-save-dot");
+    if (state !== "dirty" && state !== "error") { dot?.remove(); return; }
+    if (!dot) { dot = document.createElement("span"); dot.className = "lw-save-dot"; dot.setAttribute("aria-hidden", "true"); button.appendChild(dot); }
+    dot.dataset.state = state;
+  }
+  window.addEventListener("laowu-save-status", () => {
+    syncSaveDot();
+    if (tipFor?.getAttribute("aria-label") === "保存") showTip(tipFor);
+  });
+  setInterval(syncSaveDot, 1500);
+
   function tipText(button) {
     const label = button.getAttribute("aria-label") || "";
+    if (label === "保存") {
+      const status = saveStatusText();
+      return status ? [...TIPS[label], status] : TIPS[label];
+    }
     if (label.startsWith("选择站点")) return ["切换渠道"];
     return TIPS[label] || (label ? [label] : null);
   }
@@ -107,18 +143,25 @@ body:has(.pointer-events-auto.flex.w-14.flex-col button:hover) .ant-tooltip{disp
     const button = event.target.closest?.("button");
     const zone = button && (button.closest(".pointer-events-auto.flex.w-14.flex-col") ? "left" : button.closest(".flex.h-11.items-center.overflow-hidden.rounded-full") ? "bottom" : null);
     if (!zone) { if (tipFor && !tipFor.contains(event.target)) hideTip(); return; }
-    const text = tipText(button);
-    if (!text) return;
+    if (!tipText(button)) return;
     if (button.title) { button.dataset.lwTitle = button.title; button.removeAttribute("title"); }
     tipFor = button;
-    tip.innerHTML = `${esc(text[0])}${text[1] ? `<kbd>${esc(text[1])}</kbd>` : ""}`;
+    tip.dataset.zone = zone;
+    showTip(button);
+  });
+  function showTip(button) {
+    const text = tipText(button);
+    if (!text) return;
+    const zone = tip.dataset.zone;
+    const sub = text[2] ? `<span class="lw-tip-sub${text[2].error ? " is-error" : ""}">${esc(text[2].text)}</span>` : "";
+    tip.innerHTML = `${esc(text[0])}${text[1] ? `<kbd>${esc(text[1])}</kbd>` : ""}${sub}`;
     const r = button.getBoundingClientRect();
     tip.classList.toggle("is-above", zone === "bottom");
     tip.classList.add("is-on");
     const t = tip.getBoundingClientRect();
     if (zone === "left") { tip.style.left = `${r.right + 10}px`; tip.style.top = `${r.top + r.height / 2 - t.height / 2}px`; }
     else { tip.style.left = `${Math.max(8, r.left + r.width / 2 - t.width / 2)}px`; tip.style.top = `${r.top - t.height - 10}px`; }
-  });
+  }
   function hideTip() { tipFor = null; tip.classList.remove("is-on"); }
   document.addEventListener("pointerdown", hideTip, true);
 

@@ -435,7 +435,7 @@
   --lw-node-text: var(--lw-green-500);      /* 节点色：文本（黑暗模式相同） */
   --lw-node-config: var(--lw-violet-500);   /* 节点色：配置（黑暗模式相同） */
   --lw-node-audio: var(--lw-amber-500);     /* 节点色：音频（黑暗模式相同） */
-  --lw-node-video: var(--lw-teal-500);      /* 节点色：视频（黑暗模式相同） */
+  --lw-node-video: var(--lw-video-accent);  /* 节点色：视频，和视频节点边框同色（小地图用） */
   --lw-prompt-caret: var(--lw-pink-brand);  /* 提示词输入框光标（黑暗模式相同） */
   --lw-icon-video: var(--lw-violet-600);    /* 新建菜单图标：视频输入（黑暗模式相同） */
   --lw-icon-audio: var(--lw-amber-500);     /* 新建菜单图标：音频（黑暗模式相同） */
