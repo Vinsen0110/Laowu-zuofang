@@ -1,0 +1,226 @@
+// "New version" reminder. After a deploy, pages that are already open keep running the old
+// files until they are refreshed. Every 5 minutes (and when the tab comes back into view)
+// this fetches index.html again; if it now points at files this page did not load (a new
+// ?v= or a new bundle name), it asks the user to save and refresh. "保存并刷新" saves the
+// open project first (same as the left Save button) and only reloads once that worked.
+(function () {
+  "use strict";
+
+  const CHECK_MS = 5 * 60_000;
+  const MIN_GAP_MS = 60_000;
+  const SNOOZE_MS = 30 * 60_000;
+  const SAVE_WAIT_MS = 20_000;
+  const ASSET = /^\.\/(?:assets\/[^"?#]+|[^"#]+\?v=[^"#]+)$/;
+
+  // The page's own files as written in index.html: "./assets/index-….js?v=…", "./theme.css?v=…".
+  function assetsInHtml(html) {
+    const found = new Set();
+    for (const match of String(html).matchAll(/<(?:script|link)\b[^>]*?\s(?:src|href)="([^"]+)"/g)) {
+      if (ASSET.test(match[1])) found.add(match[1]);
+    }
+    return found;
+  }
+  function loadedAssets() {
+    const found = new Set();
+    for (const el of document.querySelectorAll("script[src], link[href]")) {
+      const value = el.getAttribute("src") || el.getAttribute("href");
+      if (value && ASSET.test(value)) found.add(value);
+    }
+    return found;
+  }
+  // Only files that are new count; extra tags the app added itself are ignored.
+  function changedAssets(html, loaded) {
+    const fresh = assetsInHtml(html);
+    if (![...fresh].some((value) => value.startsWith("./assets/index-"))) return [];
+    return [...fresh].filter((value) => !loaded.has(value));
+  }
+
+  const loaded = loadedAssets();
+  let lastCheck = 0;
+  let snoozeUntil = 0;
+  let dialog = null;
+
+  async function check() {
+    if (dialog || Date.now() < snoozeUntil) return false;
+    lastCheck = Date.now();
+    let changed;
+    try {
+      const response = await fetch(new URL("./", location.href), { cache: "no-store", credentials: "same-origin" });
+      if (!response.ok) return false;
+      changed = changedAssets(await response.text(), loaded);
+      if (!changed.length) return false;
+    } catch (_) {
+      return false;
+    }
+    show();
+    return true;
+  }
+
+  function generatingCount() {
+    try {
+      const canvas = globalThis.__laowuUnsavedCanvas && globalThis.__laowuUnsavedCanvas();
+      return (canvas?.nodes || []).filter((node) => node?.metadata?.status === "loading").length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  // Same look as the rest of the site: ink-black primary button, cool-grey lines, the kitty
+  // logo, and the pink/lavender kitty silhouettes from the login page.
+  const css = `
+.lw-update-mask{position:fixed;inset:0;z-index:2147483200;display:flex;align-items:center;justify-content:center;padding:16px;background:rgb(15 23 42 / .22);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);animation:lw-update-fade .16s ease-out}
+.lw-update{--u-bg:var(--lw-white);--u-ink:var(--lw-ink-cool-900);--u-muted:var(--lw-slate-cool-500);--u-line:var(--lw-cool-gray-180);--u-soft:var(--lw-cool-gray-50);--u-hover:var(--lw-cool-gray-80);--u-kitty-a:#fce7f3;--u-kitty-b:#ede9fe;--u-warn:var(--lw-amber-600);--u-err:var(--lw-red-wine-700);--u-err-bg:var(--lw-red-tint-50);box-sizing:border-box;position:relative;width:100%;max-width:380px;overflow:hidden;outline:none;border:1px solid var(--u-line);border-radius:16px;background:var(--u-bg);color:var(--u-ink);font:400 13px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;box-shadow:0 18px 50px rgb(15 23 42 / .18);animation:lw-update-rise .2s cubic-bezier(.2,.8,.2,1)}
+.dark .lw-update{--u-bg:var(--lw-ink-cool-850);--u-ink:var(--lw-cool-gray-60);--u-muted:var(--lw-cool-gray-350);--u-line:var(--lw-ink-cool-700);--u-soft:var(--lw-ink-cool-950);--u-hover:var(--lw-ink-cool-800);--u-kitty-a:#3a2232;--u-kitty-b:#2a2540;--u-warn:var(--lw-amber-500);--u-err:var(--lw-red-tint-300);--u-err-bg:var(--lw-red-wine-950);box-shadow:0 18px 50px rgb(0 0 0 / .5)}
+.lw-update *{box-sizing:border-box}
+.lw-update-kitties{position:absolute;inset:0 0 auto;height:130px;pointer-events:none}
+.lw-update-kitties i{position:absolute;display:block;background:linear-gradient(140deg,var(--u-kitty-a),var(--u-kitty-b));-webkit-mask:url(./kitty.png) center/contain no-repeat;mask:url(./kitty.png) center/contain no-repeat}
+.lw-update-body{position:relative;padding:28px 24px 22px}
+.lw-update-logo{display:block;width:76px;height:76px;margin:-6px auto 14px;object-fit:contain}
+.lw-update h2{margin:0;text-align:center;font-size:18px;font-weight:700;line-height:26px;color:inherit}
+.lw-update-lead{margin:6px 0 0;text-align:center;color:var(--u-muted)}
+.lw-update-rows{margin:18px 0 0;padding:4px 14px;list-style:none;border-radius:12px;background:var(--u-soft)}
+.lw-update-rows li{display:flex;align-items:center;gap:10px;min-height:38px;font-size:13px}
+.lw-update-rows li+li{border-top:1px solid var(--u-line)}
+.lw-update-rows .k{flex:none;width:52px;color:var(--u-muted);font-weight:600}
+.lw-update-rows .v{flex:1;min-width:0;display:flex;align-items:center;gap:7px;font-weight:600}
+.lw-update-rows .v svg{flex:none}
+.lw-update-rows .is-ok svg{color:var(--u-muted)}
+.lw-update-rows .is-warn{color:var(--u-warn)}
+.lw-update-rows .is-bad{color:var(--u-err)}
+.lw-update-error{margin:12px 0 0;padding:8px 10px;border-radius:8px;background:var(--u-err-bg);color:var(--u-err);font-size:12px;line-height:1.5}
+.lw-update-actions{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:20px}
+.lw-update button{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;padding:0 14px;border:1px solid var(--u-line);border-radius:10px;background:transparent;color:var(--u-muted);font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .12s,color .12s}
+.lw-update button:hover{background:var(--u-soft);color:var(--u-ink)}
+.lw-update button:focus-visible{outline:2px solid var(--u-ink);outline-offset:2px}
+.lw-update button.is-primary{border-color:var(--u-ink);background:var(--u-ink);color:var(--u-bg);font-weight:700}
+.lw-update button.is-primary:hover{opacity:.88;background:var(--u-ink);color:var(--u-bg)}
+.lw-update button:disabled{cursor:default;opacity:.8}
+.lw-update-hint{margin:12px 0 0;text-align:center;font-size:12px;color:var(--u-muted)}
+.lw-update-spin{width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:lw-update-spin .7s linear infinite}
+@keyframes lw-update-fade{from{opacity:0}}
+@keyframes lw-update-rise{from{opacity:0;transform:translateY(6px) scale(.985)}}
+@keyframes lw-update-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.lw-update-mask,.lw-update,.lw-update-spin{animation:none}}
+.dark .lw-update-mask{background:rgb(0 0 0 / .45)}
+`;
+  const style = document.createElement("style");
+  style.textContent = css;
+  document.head.appendChild(style);
+
+  const svg = (d, size = 15) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ICON_OK = svg('<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/>');
+  const ICON_DOT = svg('<circle cx="12" cy="12" r="9"/><path d="M12 8v4.5M12 16h.01"/>');
+  const ICON_BUSY = svg('<path d="M12 3a9 9 0 1 0 9 9"/>');
+  const ICON_REFRESH = svg('<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>');
+  // [left %, top px, size px, rotate deg, opacity] — a few kitties in the header, like the login page.
+  const KITTIES = [[8, 22, 30, -14, .9], [24, 74, 20, 10, .7], [72, 16, 22, 12, .8], [86, 62, 34, -8, .9], [32, 14, 16, -18, .55], [64, 86, 14, 16, .5]];
+
+  // Canvas row: what will happen to the open project when the user clicks the main button.
+  const SAVE_ROWS = {
+    saving: ["is-warn", ICON_BUSY, "正在保存…"],
+    dirty: ["is-warn", ICON_DOT, "有未保存的修改，刷新前自动保存"],
+    error: ["is-bad", ICON_DOT, "上次保存失败，刷新前再试一次"],
+    saved: ["is-ok", ICON_OK, "已全部保存"],
+  };
+  function saveRowHtml(state) {
+    const [tone, icon, text] = SAVE_ROWS[state] || SAVE_ROWS.saved;
+    return `<span class="k">画布</span><span class="v ${tone}">${icon}<span>${text}</span></span>`;
+  }
+  function renderSaveRow() {
+    const row = dialog?.querySelector("[data-row=save]");
+    if (row) row.innerHTML = saveRowHtml(globalThis.__lwSaveStatus?.state);
+  }
+
+  function dialogHtml({ busy = 0, saveState } = {}) {
+    return `<div class="lw-update" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="lw-update-title" aria-describedby="lw-update-lead">
+<div class="lw-update-kitties" aria-hidden="true">${KITTIES.map(([x, y, size, rot, op]) => `<i style="left:${x}%;top:${y}px;width:${size}px;height:${size}px;rotate:${rot}deg;opacity:${op}"></i>`).join("")}</div>
+<div class="lw-update-body">
+<img class="lw-update-logo" src="./kitty.png" alt="">
+<h2 id="lw-update-title">老屋作坊有新版本了</h2>
+<p class="lw-update-lead" id="lw-update-lead">刷新就能用上新版本，画布会先自动保存，不会丢失。</p>
+<ul class="lw-update-rows">
+<li data-row="save">${saveRowHtml(saveState)}</li>
+${busy ? `<li><span class="k">生成中</span><span class="v is-warn">${ICON_BUSY}<span>${busy} 个任务未完成，刷新会中断</span></span></li>` : ""}
+</ul>
+<p class="lw-update-error" hidden></p>
+<div class="lw-update-actions"><button type="button" data-act="later">稍后提醒</button><button type="button" class="is-primary" data-act="reload">${ICON_REFRESH}保存并刷新</button></div>
+<p class="lw-update-hint">稍后提醒：30 分钟后再弹出</p>
+</div>
+</div>`;
+  }
+
+  function show() {
+    dialog = document.createElement("div");
+    dialog.className = "lw-update-mask";
+    dialog.innerHTML = dialogHtml({ busy: generatingCount(), saveState: globalThis.__lwSaveStatus?.state });
+    dialog.addEventListener("click", (event) => {
+      const act = event.target.closest?.("button")?.dataset.act;
+      if (act === "later") later();
+      else if (act === "reload") saveAndReload();
+    });
+    document.addEventListener("keydown", onKey, true);
+    globalThis.addEventListener?.("laowu-save-status", renderSaveRow);
+    document.body.appendChild(dialog);
+    dialog.firstElementChild.focus({ preventScroll: true });
+  }
+  function close() {
+    document.removeEventListener("keydown", onKey, true);
+    globalThis.removeEventListener?.("laowu-save-status", renderSaveRow);
+    dialog?.remove();
+    dialog = null;
+  }
+  function later() {
+    snoozeUntil = Date.now() + SNOOZE_MS;
+    close();
+  }
+  function onKey(event) {
+    if (event.key === "Escape") { event.stopPropagation(); later(); }
+  }
+
+  function setBusy(button, text) {
+    button.disabled = true;
+    button.innerHTML = `<span class="lw-update-spin" aria-hidden="true"></span>${text}`;
+  }
+
+  // Saves through the left Save button so the app's own save path (and its folder handling) is
+  // used; waits for the autosave status (window.__lwSaveStatus) to say "saved".
+  async function saveAndReload() {
+    const button = dialog.querySelector('[data-act="reload"]');
+    const error = dialog.querySelector(".lw-update-error");
+    error.hidden = true;
+    const state = () => globalThis.__lwSaveStatus?.state;
+    const save = document.querySelector('.pointer-events-auto.flex.w-14.flex-col button[aria-label="保存"]');
+    if (save && ["dirty", "error", "saving"].includes(state())) {
+      setBusy(button, "正在保存…");
+      if (state() !== "saving") save.click();
+      const until = Date.now() + SAVE_WAIT_MS;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      while (state() === "saving" && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 200));
+      if (state() !== "saved") {
+        error.textContent = "保存没有成功，请用左侧「保存」按钮手动保存后再刷新。";
+        renderSaveRow();
+        error.hidden = false;
+        button.innerHTML = `${ICON_REFRESH}重试`;
+        button.disabled = false;
+        return;
+      }
+    }
+    setBusy(button, "正在刷新…");
+    location.reload();
+  }
+
+  setInterval(() => { if (document.visibilityState === "visible") check(); }, CHECK_MS);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && Date.now() - lastCheck > MIN_GAP_MS) check();
+  });
+
+  // Local preview only: http://127.0.0.1:4176/?update-demo opens the dialog to check its look
+  // (again after opening a project, so it can be seen on top of the canvas).
+  if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname || "") && new URLSearchParams(location.search || "").has("update-demo")) {
+    const demo = () => setTimeout(() => { if (!dialog) show(); }, 1500);
+    demo();
+    globalThis.addEventListener?.("hashchange", demo);
+  }
+
+  globalThis.__lwUpdateNotice = { check, changedAssets, assetsInHtml, dialogHtml };
+})();
