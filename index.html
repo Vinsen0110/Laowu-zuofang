@@ -6,7 +6,7 @@
         <meta name="description" content="老屋作坊创作工具" />
         <link rel="icon" type="image/png" href="./kitty.png" />
         <link rel="preload" href="./assets/index-DT58oPsm.css" as="style" crossorigin>
-        <link rel="modulepreload" href="./assets/index-B2KJ37fm.js?v=20261203-stall-01" crossorigin>
+        <link rel="modulepreload" href="./assets/index-B2KJ37fm.js?v=20261204-gen-02" crossorigin>
         <link rel="preload" href="./icons/gemini.svg" as="image" type="image/svg+xml" />
         <link rel="preload" href="./icons/openai.svg" as="image" type="image/svg+xml" />
         <link rel="preload" href="./icons/bytedance.svg" as="image" type="image/svg+xml" />
@@ -226,6 +226,32 @@
                                     imageTarget.hostname.endsWith(".upload.apimart.ai"));
                             if (isApiMartResult) {
                                 return nativeFetch(hostedProxyOrigin + "/api/apimart-image?url=" + encodeURIComponent(imageTarget.href), init);
+                            }
+                            // 2026-12-04: with a proxy app (Clash) on, getapib.org can be cut off
+                            // while it loads fine directly and from our server. So: try directly,
+                            // and if that fails or stalls for 15 s, fetch it through our server.
+                            var isGetapib = imageTarget.protocol === "https:" &&
+                                (imageTarget.hostname === "getapib.org" || imageTarget.hostname.endsWith(".getapib.org"));
+                            if (isGetapib && /\/images\//.test(imageTarget.pathname)) {
+                                var outer = init && init.signal;
+                                var direct = new AbortController();
+                                var stopDirect = function () { direct.abort(); };
+                                if (outer) outer.addEventListener("abort", stopDirect);
+                                var directTimer = setTimeout(stopDirect, 15000);
+                                var viaServer = function () {
+                                    if (outer && outer.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
+                                    return nativeFetch(hostedProxyOrigin + "/api/apimart-image?url=" + encodeURIComponent(imageTarget.href), init);
+                                };
+                                return nativeFetch(imageTarget.href, Object.assign({}, init, { signal: direct.signal }))
+                                    .then(function (response) {
+                                        if (!response.ok) return viaServer();
+                                        // Read it all here so a stall mid-download also falls back.
+                                        return response.blob().then(function (blob) {
+                                            return new Response(blob, { status: response.status, headers: response.headers });
+                                        });
+                                    }, viaServer)
+                                    .catch(function (error) { if (outer && outer.aborted) throw error; return viaServer(); })
+                                    .finally(function () { clearTimeout(directTimer); if (outer) outer.removeEventListener("abort", stopDirect); });
                             }
                         } catch (error) {}
                     }
@@ -773,15 +799,16 @@
                 else document.addEventListener("DOMContentLoaded", observe, { once: true });
             })();
         </script>
-        <script type="module" crossorigin src="./assets/index-B2KJ37fm.js?v=20261203-stall-01"></script>
+        <script type="module" crossorigin src="./assets/index-B2KJ37fm.js?v=20261204-gen-02"></script>
       <script type="module" src="./display-model-names.js?v=20261203-muse-01"></script>
       <script type="module" src="./canvas-price-table.js?v=20261202-health-02"></script>
       <script src="./prevent-canvas-drag-download.js?v=20260827-01"></script>
       <script src="./avatar.js?v=20261022-avatar-01"></script>
-      <script src="./account-ui.js?v=20261122-grsaioff-01"></script>
+      <script src="./account-ui.js?v=20261203-layout-01"></script>
       <script src="./canvas-polish.js?v=20261202-health-01"></script>
       <script src="./canvas-health.js?v=20261202-health-01"></script>
       <script src="./update-notice.js?v=20261203-update-06"></script>
+      <script src="./canvas-assistant.js?v=20261204-safe-01" defer></script>
       <link rel="stylesheet" crossorigin href="./assets/index-DT58oPsm.css">
       <link rel="stylesheet" href="./theme.css?v=20261203-video-02">
       <link rel="stylesheet" href="./startup-entry.css?v=20261015-theme-03">
@@ -847,7 +874,9 @@
           padding: 0;
           border: 0;
         }
+        /* 2026-12-03：左上角不再放「老屋作坊」，那里改放账户和余额（account-ui.js） */
         .canvas-site-control {
+          display: none !important;
           position: absolute;
           z-index: 50;
           top: 12px;

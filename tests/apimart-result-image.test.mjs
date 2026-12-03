@@ -49,8 +49,12 @@ test("APIMart result proxy returns only successful image responses", async () =>
     );
 });
 
-test("Mart results (getapib.org) download directly; only upload.apimart.ai goes through the image proxy", () => {
-    assert.doesNotMatch(indexHtml, /imageTarget\.hostname === "getapib\.org"/);
+// 2026-12-04: getapib.org is still fetched directly first (fast for mainland users), but when that
+// fails or stalls 15 s — e.g. a proxy app (Clash) cuts it off — it falls back to our server.
+test("Mart results (getapib.org) download directly, through the server only if that fails; upload.apimart.ai always via the server", () => {
+    assert.match(indexHtml, /return nativeFetch\(imageTarget\.href, Object\.assign\(\{\}, init, \{ signal: direct\.signal \}\)\)/);
+    assert.match(indexHtml, /var directTimer = setTimeout\(stopDirect, 15000\);/);
+    assert.match(indexHtml, /\}, viaServer\)/);
     assert.match(indexHtml, /imageTarget\.hostname === "upload\.apimart\.ai"/);
     assert.match(indexHtml, /\/api\/apimart-image\?url=/);
     assert.match(previewServer, /requestUrl\.pathname === "\/api\/apimart-image"/);
