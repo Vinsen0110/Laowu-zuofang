@@ -785,3 +785,174 @@
   color: var(--lw-video-accent);
 }
 
+/* 2026-12-03 画布视频播放器：鼠标移到视频中间才出现播放/暂停；悬停时底部显示进度条、时间、静音 */
+.lw-vp {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 18px;
+}
+.lw-vp-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.lw-vp-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(var(--lw-white-rgb) / .72);
+  color: var(--lw-brand-violet);
+  box-shadow: 0 6px 20px rgb(var(--lw-black-rgb) / .18);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(.9);
+  transition: opacity .15s ease, transform .15s ease;
+}
+.lw-vp-center svg {
+  width: 26px;
+  height: 26px;
+}
+.lw-vp.is-center .lw-vp-center {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) scale(1);
+}
+.lw-vp-center:hover {
+  background: rgb(var(--lw-white-rgb) / .88);
+}
+.lw-vp-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 22px 14px 12px;
+  background: linear-gradient(to top, rgb(var(--lw-black-rgb) / .55), transparent);
+  color: var(--lw-white);
+  font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  transition: opacity .15s ease;
+}
+.lw-vp:hover .lw-vp-bar {
+  opacity: 1;
+}
+.lw-vp-time {
+  flex: none;
+}
+.lw-vp-track {
+  position: relative;
+  flex: 1;
+  height: 14px;
+  cursor: pointer;
+}
+.lw-vp-track::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 3px;
+  background: rgb(var(--lw-white-rgb) / .35);
+}
+.lw-vp-fill {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 3px;
+  background: var(--lw-white);
+}
+.lw-vp-knob {
+  position: absolute;
+  right: -6px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--lw-brand-violet);
+  box-shadow: 0 0 0 2px var(--lw-white);
+}
+.lw-vp-mute {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lw-white);
+  cursor: pointer;
+}
+.lw-vp-mute svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* 2026-12-03 双击画布视频：放大播放 */
+.lw-vv {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 56px 24px 32px;
+  background: rgb(var(--lw-black-rgb) / .86);
+  animation: lw-vv-in .16s ease-out;
+}
+.lw-vv-video {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 12px;
+  background: var(--lw-overlay-bg);
+  box-shadow: 0 24px 64px rgb(var(--lw-black-rgb) / .5);
+}
+.lw-vv-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(var(--lw-white-rgb) / .12);
+  color: var(--lw-white);
+  cursor: pointer;
+}
+.lw-vv-close:hover {
+  background: rgb(var(--lw-white-rgb) / .22);
+}
+.lw-vv-close svg {
+  width: 20px;
+  height: 20px;
+}
+@keyframes lw-vv-in {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lw-vv { animation: none; }
+}
