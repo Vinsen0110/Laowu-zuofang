@@ -299,7 +299,9 @@ async function proxyApiMartVideo(request, response, requestUrl) {
         await pipeFetchResponse(upstream, response, { "X-APIMart-Video-Proxy": "local-node-stream" });
     } catch (error) {
         if (abort.signal.aborted) return;
-        console.error("APIMart video proxy failed:", errorDetails(error));
+        let host = "";
+        try { host = new URL(requestUrl.searchParams.get("url") || "").hostname; } catch {}
+        console.error(`APIMart video proxy failed (host ${host || "?"}):`, errorDetails(error));
         if (!response.headersSent) sendJson(response, 502, "APIMart video connection failed");
         else response.destroy(error);
     }

@@ -35,7 +35,12 @@
     return [...fresh].filter((value) => !loaded.has(value));
   }
 
-  const loaded = loadedAssets();
+  // Read after the page has finished parsing: this script runs from the middle of index.html, and
+  // the stylesheets below it would otherwise look like new files and trigger the reminder.
+  let loaded = null;
+  const loadedNow = () => loaded || (loaded = loadedAssets());
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", loadedNow, { once: true });
+  else loadedNow();
   let lastCheck = 0;
   let snoozeUntil = 0;
   let dialog = null;
@@ -47,7 +52,7 @@
     try {
       const response = await fetch(new URL("./", location.href), { cache: "no-store", credentials: "same-origin" });
       if (!response.ok) return false;
-      changed = changedAssets(await response.text(), loaded);
+      changed = changedAssets(await response.text(), loadedNow());
       if (!changed.length) return false;
     } catch (_) {
       return false;
