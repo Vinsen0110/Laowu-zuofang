@@ -37,7 +37,7 @@ test("each Seedance model keeps its own resolutions, length and reference limits
     assert.equal(body("seedance-2.5", { videoRefMode: "reference" }, imgs(30)).image_urls.length, 30);
     assert.throws(() => body("seedance-2-5-flash", { videoRefMode: "reference" }, imgs(11)), /Seedance 2\.5 Flash 全能参考最多 10 张图/);
     assert.throws(() => body("seedance-2.0", { videoRefMode: "reference" }, imgs(10)), /最多 9 张图/);
-    assert.deepEqual(apiMartVideoOptions("seedance-2-5-flash"), { label: "Seedance 2.5 Flash", resolutions: ["480p", "720p"], minSeconds: 4, maxSeconds: 30, maxImages: 10, soundToggle: true, promptRequired: false, frameRatio: false, seed: false, enhance: false, freeImages: Infinity });
+    assert.deepEqual(apiMartVideoOptions("seedance-2-5-flash"), { label: "Seedance 2.5 Flash", resolutions: ["480p", "720p"], minSeconds: 4, maxSeconds: 30, maxImages: 10, soundToggle: true, promptRequired: false, frameRatio: false, seed: false, enhance: false, freeImages: Infinity, refModes: ["first", "firstlast", "reference"], ratios: null, referenceBytes: null });
 });
 
 test("every Seedance model and resolution has a per-second price row", () => {
@@ -52,6 +52,7 @@ test("every Seedance model and resolution has a per-second price row", () => {
         "MiniMax-H3 768p", "MiniMax-H3 2k",
         "MiniMax-H3-Lite 480p", "MiniMax-H3-Lite 768p",
         "magi-2 1080p",
+        "muse-video-ext 720p",
     ]);
     assert.equal(apiMartVideoPrice({ model: "seedance-2.5", vquality: "4k" }), 0.8609);
     // The relay bills up to 30 s for the 2.5 family.
@@ -287,4 +288,25 @@ test("MAGI-2 follows its official settings: ratio in first/last-frame mode, seed
     assert.equal(seed.size, "adaptive");
     assert.equal(seed.seed, undefined);
     assert.equal(seed.enhance_prompt, undefined);
+});
+
+// 2026-12-03：接 Mart 的 Muse Video（Meta，muse-video-ext）：固定 720p、带声音，2–10 秒，最多 9 张参考图（合计 ≤11 MiB），只作参考。
+test("Muse Video: 720p with sound, 2–10 s, reference images only, its own seven ratios", () => {
+    const body = (patch, images = []) => apiMartVideoRequestSpec({ model: "apimart::muse-video-ext", ...patch }, "海浪", images).body;
+    assert.deepEqual(body({ videoSeconds: "8", vquality: "1080p", videoGenerateAudio: "false", size: "adaptive" }),
+        { model: "muse-video-ext", prompt: "海浪", duration: 8, resolution: "720p", aspect_ratio: "16:9" });
+    assert.equal(body({ videoSeconds: "2" }).duration, 2);
+    assert.equal(body({ videoSeconds: "15" }).duration, 10);
+    assert.equal(body({ size: "3:2" }).aspect_ratio, "3:2");
+    assert.equal(body({ size: "21:9" }).aspect_ratio, "16:9", "a ratio it does not have falls back like adaptive");
+    // With images: references, no ratio unless chosen (it follows the images); first-frame settings are ignored.
+    assert.deepEqual(body({ videoRefMode: "first", size: "adaptive" }, ["https://u/a.png", "https://u/b.png"]),
+        { model: "muse-video-ext", prompt: "海浪", duration: 5, resolution: "720p", image_urls: ["https://u/a.png", "https://u/b.png"] });
+    assert.equal(body({ size: "9:16" }, ["https://u/a.png"]).aspect_ratio, "9:16");
+    assert.throws(() => body({}, Array.from({ length: 10 }, (_, i) => `https://u/${i}.png`)), /Muse Video 最多 9 张参考图/);
+    assert.throws(() => apiMartVideoRequestSpec({ model: "muse-video-ext" }, "", ["https://u/a.png"]), /Muse Video 必须填写提示词/);
+    const opts = apiMartVideoOptions("muse-video-ext");
+    assert.deepEqual([opts.label, opts.resolutions, opts.soundToggle, opts.refModes, opts.referenceBytes], ["Muse Video", ["720p"], false, ["reference"], 11534336]);
+    // Billing: the relay charges the seconds asked for, down to 2.
+    assert.deepEqual(describeRequest(new URL("https://api.apimart.ai/v1/videos/generations"), { model: "muse-video-ext", resolution: "720p", duration: 2 }), { model: "muse-video-ext", spec: "720p", count: 2, unit: "秒" });
 });

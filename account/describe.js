@@ -5,7 +5,7 @@
 const MAX_COUNT = 10;
 // Seedance video is billed per second of output: the "count" is the seconds asked for
 // (Mart defaults to 5 when none is sent, and takes 4–15 for 2.0).
-const VIDEO_MODEL = /^(seedance-|minimax-h3|magi-)/i;
+const VIDEO_MODEL = /^(seedance-|minimax-h3|magi-|muse-video)/i;
 export const isVideoModel = (model) => VIDEO_MODEL.test(String(model || ""));
 // MiniMax H3 bills each input image beyond these (first/last frames included), priced as spec "image".
 const FREE_VIDEO_IMAGES = { "minimax-h3": 5, "minimax-h3-max": 2, "minimax-h3-lite": 5 };
@@ -15,9 +15,10 @@ function inputImages(p) {
     return (p.first_frame_image ? 1 : 0) + (p.last_frame_image ? 1 : 0) + list(p.image_urls) + list(p.image_with_roles);
 }
 
+// Muse Video takes 2–10 s (others start at 4, which Mart enforces itself).
 function videoSeconds(p) {
     const value = Math.ceil(Number(p.duration));
-    return Number.isFinite(value) && value > 0 ? Math.min(Math.max(value, 4), 30) : 5;
+    return Number.isFinite(value) && value > 0 ? Math.min(Math.max(value, 2), 30) : 5;
 }
 
 // Grsai GPT image requests carry only a pixel size ("2048x1152"). In its size table

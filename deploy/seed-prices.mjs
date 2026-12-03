@@ -19,6 +19,8 @@ const plan = {
         // Seedance 1080p / 4K are about 1.5x cost (2x makes a 5-second clip ¥36–58); the rest stay at 2x.
         "视频 · Seedance 2.0 · 1080p（每秒）": 3.6, "视频 · Seedance 2.0 · 4K（每秒）": 7.3,
         "视频 · Seedance 2.5 · 1080p（每秒）": 5.4, "视频 · Seedance 2.5 · 4K（每秒）": 8.7,
+        // Muse Video (2026-12-03): cost ¥0.016/s (member price), list price ¥0.02/s; sold at ¥0.04/s.
+        "视频 · Muse Video · 720p（每秒）": 0.04,
     },
     grsai: { "Nano Banana 2.1": all(0.25), "Nano Banana Pro": all(0.35), "GPT Image 2 VIP": 0.4 },
     runninghub: { "Nano Banana Pro": R(0.7, 0.7, 0.8), "文本 · Gemini 3.8 Flash": 0.02 },
