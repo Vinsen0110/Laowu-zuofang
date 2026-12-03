@@ -38,7 +38,7 @@ test("connected text generation becomes reverse prompt for an image source", () 
     assert.match(bundle, /O!==Ne\.Audio&&ln\(le\.id\)/);
     assert.equal(
         bundle.match(/model:ODe\(N,"text",N\.textModel\)/g)?.length,
-        3,
+        4, // 2026-12-04: 老屋 Agent creating a text node (lwAgentCreate) is the fourth path
         "all canvas text-node creation paths should resolve the current site's text model",
     );
 });

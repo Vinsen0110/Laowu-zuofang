@@ -34,7 +34,7 @@
   let message = null; // { type: "error" | "ok", text }
 
   const css = `
-.lw-acct{--a-bg:var(--lw-white,#fff);--a-text:var(--lw-ink-cool-900,#1f2937);--a-muted:var(--lw-slate-cool-500,#64748b);--a-border:var(--lw-cool-gray-180,#e2e8f0);--a-soft:var(--lw-cool-gray-50,#f8fafc);--a-primary:var(--lw-green-teal-700,#22795a);--a-primary-hover:var(--lw-green-teal-800,#1b604a);--a-err-bg:var(--lw-red-tint-50,#fef2f2);--a-err:var(--lw-red-wine-700,#b91c1c);position:fixed;top:12px;right:12px;z-index:2147483000;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:var(--a-text);letter-spacing:0}
+.lw-acct{--a-bg:var(--lw-white,#fff);--a-text:var(--lw-ink-cool-900,#1f2937);--a-muted:var(--lw-slate-cool-500,#64748b);--a-border:var(--lw-cool-gray-180,#e2e8f0);--a-soft:var(--lw-cool-gray-50,#f8fafc);--a-primary:var(--lw-green-teal-700,#22795a);--a-primary-hover:var(--lw-green-teal-800,#1b604a);--a-err-bg:var(--lw-red-tint-50,#fef2f2);--a-err:var(--lw-red-wine-700,#b91c1c);position:fixed;top:12px;left:12px;z-index:2147483000;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:var(--a-text);letter-spacing:0}
 .dark .lw-acct{--a-bg:var(--lw-ink-cool-850,#1e2430);--a-text:var(--lw-cool-gray-60,#f1f5f9);--a-muted:var(--lw-cool-gray-350,#94a3b8);--a-border:var(--lw-ink-cool-700,#334155);--a-soft:var(--lw-ink-cool-950,#11151c);--a-primary:var(--lw-green-teal-650,#26875f);--a-primary-hover:var(--lw-green-teal-600,#2e9a6d);--a-err-bg:var(--lw-red-wine-950,#3b0d0d);--a-err:var(--lw-red-tint-300,#fca5a5)}
 .lw-acct *{box-sizing:border-box}
 .lw-acct-chip{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px 0 6px;border:1px solid var(--a-border);border-radius:999px;background:var(--a-bg);color:var(--a-text);font-weight:600;font-size:13px;font-family:inherit;cursor:pointer;box-shadow:0 4px 14px rgb(15 23 42 / .08);transition:border-color .15s,box-shadow .15s}
@@ -43,7 +43,7 @@
 .lw-acct-avatar{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;overflow:hidden;background:var(--a-primary);color:#fff;font-size:12px;font-weight:700}
 .lw-acct-bal{font-variant-numeric:tabular-nums}
 .lw-acct-bal.is-low{color:var(--a-err)}
-.lw-acct-panel{position:absolute;top:44px;right:0;width:320px;max-width:calc(100vw - 24px);padding:18px;border:1px solid var(--a-border);border-radius:16px;background:var(--a-bg);box-shadow:0 18px 50px rgb(15 23 42 / .18);display:none}
+.lw-acct-panel{position:absolute;top:44px;left:0;width:320px;max-width:calc(100vw - 24px);padding:18px;border:1px solid var(--a-border);border-radius:16px;background:var(--a-bg);box-shadow:0 18px 50px rgb(15 23 42 / .18);display:none}
 .lw-acct.is-open .lw-acct-panel{display:block}
 .lw-acct-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:14px;border-radius:10px;background:var(--a-soft)}
 .lw-acct-tab{height:32px;border:0;border-radius:7px;background:transparent;color:var(--a-muted);font-weight:600;font-size:13px;font-family:inherit;cursor:pointer}
@@ -89,7 +89,7 @@
 .lw-acct-site b{color:var(--a-text);font-variant-numeric:tabular-nums}
 .lw-acct-site.is-low b{color:var(--a-err)}
 @media(max-width:640px){.lw-acct-chip .lw-acct-sites{display:none}}
-.lw-acct{display:flex;flex-direction:column;align-items:flex-end}
+.lw-acct{display:flex;flex-direction:column;align-items:flex-start}
 .lw-acct-who{min-width:0;flex:1}
 .lw-acct-rename{margin-left:4px;font-size:11px;font-weight:500}
 .lw-acct-name-form{display:flex;gap:6px;margin-bottom:2px}
@@ -108,7 +108,7 @@
 .lw-acct-chip.is-admin{padding:0 14px 0 5px;border-color:transparent;background:linear-gradient(135deg,#111827,#374151);color:#f9fafb;box-shadow:0 6px 18px rgb(15 23 42 / .28)}
 .lw-acct-chip.is-admin:hover{border-color:transparent}
 .lw-acct-chip.is-admin .lw-acct-avatar{background:linear-gradient(135deg,#f59e0b,#fbbf24);color:#111827}
-.lw-acct-sitestack{display:flex;flex-direction:column;align-items:flex-end;gap:4px;margin-top:6px}
+.lw-acct-sitestack{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-top:6px}
 .lw-refund-note{position:fixed;top:64px;left:50%;z-index:2147483001;max-width:calc(100vw - 32px);padding:10px 16px;border:1px solid var(--lw-green-teal-200,#b7e4cf);border-radius:12px;background:var(--lw-green-teal-50,#ecfdf5);color:var(--lw-green-teal-800,#1b604a);font:600 13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;box-shadow:0 10px 30px rgb(15 23 42 / .12);opacity:0;transform:translate(-50%,-8px);pointer-events:none;transition:opacity .2s,transform .2s}
 .lw-refund-note.is-on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .lw-refund-note.is-warn{border-color:var(--lw-amber-200,#fde68a);background:var(--lw-amber-50,#fffbeb);color:var(--lw-amber-800,#92400e)}
@@ -299,7 +299,7 @@ button.lw-gate-face:hover{transform:scale(1.04)}
 .lw-entry-mini{height:30px;padding:0 12px;border:1px solid var(--a-border);border-radius:8px;background:transparent;color:var(--a-text);font-size:12px;font-weight:600;font-family:inherit;cursor:pointer}
 .lw-entry-mini:hover{background:var(--a-soft)}
 .lw-entry-redeem{margin-top:10px}
-@media(max-width:640px){.lw-acct{top:8px;right:8px}.lw-acct-chip .lw-acct-label-text{display:none}}
+@media(max-width:640px){.lw-acct{top:8px;left:8px}.lw-acct-chip .lw-acct-label-text{display:none}}
 `;
 
   // Balances are shown in a neutral unit (not ¥ or $). The canvas uses the same unit.
