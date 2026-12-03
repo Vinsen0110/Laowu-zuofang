@@ -235,3 +235,19 @@ test("the health recorder reports a page that never closed, and is loaded on the
     assert.equal(store.has("lw-health:fine"), false);
     assert.equal(store.has("lw-health:other-tab"), true);
 });
+
+test("the admin Generate button shows RH / Mart cost in yuan, like the price table", () => {
+    const scope = { globalThis: { __lwIsAdmin: true }, localStorage: { getItem: () => null }, Number,
+        bd: (t) => t, isApiMartSite: (c) => c.provider === "apimart", isRunningHubSite: (c) => c.provider === "runninghub" };
+    const cny = vm.runInNewContext(`${block("function lwAdminCny(", "function martVideoCredits(")};lwAdminCny`, scope);
+    assert.equal(cny(1.92, { provider: "apimart" }), 12.86);
+    assert.equal(cny(0.1, { provider: "runninghub" }), 0.67);
+    assert.equal(cny(0.2, { provider: "tudou" }), 0.2, "土豆 / Grsai are already in yuan");
+    assert.equal(cny(null, { provider: "apimart" }), null);
+    scope.localStorage.getItem = () => "7.2";
+    assert.equal(cny(1, { provider: "apimart" }), 7.2, "same rate as the price table");
+    scope.globalThis.__lwIsAdmin = false;
+    assert.equal(cny(3.3, { provider: "apimart" }), 3.3, "users already see their yuan price");
+    assert.match(bundle, /j=v==="image"\?lwAdminCny\(pke\(/);
+    assert.match(bundle, /lwCredits=o==null\|\|lwImgUnit==null\?null:lwAdminCny\(Number\(\(o\+lwExtra\*lwImgUnit\)\.toFixed\(4\)\),t\)/);
+});
