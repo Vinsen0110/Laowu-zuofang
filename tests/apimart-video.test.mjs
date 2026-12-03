@@ -182,8 +182,14 @@ test("video nodes carry no 视频1-style reference badge", () => {
     assert.match(bundle, /m&&e\.type!==Ne\.Image&&e\.type!==Ne\.Video&&!oe\?y\.jsx\(Xze,\{reference:m\}\):null/);
 });
 
-test("canvas videos play only from the player's buttons, not by clicking or dragging the picture", () => {
-    assert.match(bundle, /"data-canvas-no-zoom":!0,onClick:lwE=>lwE\.preventDefault\(\)\}\)/);
+// 2026-12-03：用户要求换播放方式——鼠标移到视频中间才出现播放/暂停，悬停时底部有进度条；点画面本身只是拖动节点。
+test("canvas videos use the custom player: center play button, bottom bar, no native controls", () => {
+    assert.match(bundle, /function nke\(\{node:e,theme:t\}\)\{return e\.metadata\?\.content\?y\.jsx\(LwVideoPlayer,\{node:e\}\):/);
+    const player = bundle.slice(bundle.indexOf("function LwVideoPlayer("), bundle.indexOf("async function lwGrabVideoFrame("));
+    assert.doesNotMatch(player, /controls:!0/);
+    assert.match(player, /g\(Math\.hypot\(C,E\)<Math\.max\(36,Math\.min\(S\.width,S\.height\)\*\.22\)\)/, "play button only near the middle");
+    assert.match(player, /className:"lw-vp-center",[^}]*onPointerDown:v,onMouseDown:v,onDoubleClick:v,onClick:w/, "buttons do not start a node drag");
+    assert.match(player, /"data-lw-video-node":e\.id/);
 });
 
 test("generating from a video node regenerates in that node, keeping the old video until the new one arrives", () => {

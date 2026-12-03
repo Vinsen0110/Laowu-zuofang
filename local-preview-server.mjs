@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { fetchApiMartResultImage } from "./apimart-result-image.js";
+import { fetchApiMartResultImage, fetchApiMartResultVideo } from "./apimart-result-image.js";
 import { inlineTudouGeminiReferences, isTudouGeminiImageTarget } from "./tudou-reference-images.js";
 import { handleAccountRequest } from "./account/http.js";
 import { getCos } from "./account/cos.js";
@@ -291,6 +291,20 @@ async function proxyApiMartImage(response, requestUrl) {
     }
 }
 
+async function proxyApiMartVideo(request, response, requestUrl) {
+    const abort = new AbortController();
+    response.on("close", () => { if (!response.writableFinished) abort.abort(); });
+    try {
+        const upstream = await fetchApiMartResultVideo(requestUrl.searchParams.get("url"), { signal: abort.signal });
+        await pipeFetchResponse(upstream, response, { "X-APIMart-Video-Proxy": "local-node-stream" });
+    } catch (error) {
+        if (abort.signal.aborted) return;
+        console.error("APIMart video proxy failed:", errorDetails(error));
+        if (!response.headersSent) sendJson(response, 502, "APIMart video connection failed");
+        else response.destroy(error);
+    }
+}
+
 async function serveAccountApi(request, response, requestUrl) {
     const method = request.method?.toUpperCase() || "GET";
     const headers = new Headers();
@@ -370,6 +384,8 @@ const server = createServer(async (request, response) => {
             await proxyTudouImage(response, requestUrl);
         } else if (requestUrl.pathname === "/api/apimart-image") {
             await proxyApiMartImage(response, requestUrl);
+        } else if (requestUrl.pathname === "/api/apimart-video") {
+            await proxyApiMartVideo(request, response, requestUrl);
         } else {
             await serveStatic(request, response, requestUrl);
         }

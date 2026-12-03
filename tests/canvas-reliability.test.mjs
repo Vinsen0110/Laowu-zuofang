@@ -176,9 +176,12 @@ test("a submitted video task is remembered on the node and picked up again after
     assert.match(bundle, /await gM\(await lwPollVideoTask\(lwSe,lwTask,\{signal:lwCtl\.signal\}\)\)/);
 });
 
-test("finished videos show a hover bar with only Download and Save to assets", () => {
+test("finished videos show a hover bar with only Capture frame, Download and Save to assets", () => {
     assert.match(bundle, /y\.jsx\(Sze,\{node:pc\|\|mn\|\|pv\?\.type===Ne\.Video&&!pv\.metadata\?\.content\?null:pv,/);
-    assert.match(bundle, /:J\?\[\.\.\.ye,\.\.\.Re\]\.filter\(je=>je\.id==="download"\|\|je\.id==="saveAsset"\)/);
+    assert.match(bundle, /:J\?\[\.\.\.ye,\.\.\.Re\]\.filter\(je=>je\.id==="captureFrame"\|\|je\.id==="download"\|\|je\.id==="saveAsset"\)/);
+    // 2026-12-03 截取帧：当前画面变成视频右边的新图片节点（和保存涂鸦一样）。
+    assert.match(bundle, /onCaptureFrame:O=>\{lwCaptureFrame\(O\)\}/);
+    assert.match(bundle, /lwCaptureFrame=c\.useCallback\(async O=>\{if\(!O\?\.metadata\?\.content\)return;try\{const K=await lwGrabVideoFrame\(O\)/);
     // Like finished images, it shows on plain hover (no need to select the node first).
     assert.match(bundle, /if\(\(lwNode\?\.type===Ne\.Image&&!QM\(lwNode\)\|\|lwNode\?\.type===Ne\.Video\)&&lwNode\.metadata\?\.content\)\{Zt\(K\),cv\(K\);return\}/);
 });
