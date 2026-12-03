@@ -3,7 +3,7 @@ export const APIMART_SITE_ID = "apimart";
 export const APIMART_SITE_NAME = "Mart";
 export const APIMART_IMAGE_MODELS = ["nano-banana-2.1", "nano-banana-pro", "gpt-image-2.6"];
 export const APIMART_TEXT_MODELS = ["gemini-3.8-flash"];
-export const APIMART_VIDEO_MODELS = ["seedance-2.5", "seedance-2-5-flash", "seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "MiniMax-H3-Max", "MiniMax-H3", "MiniMax-H3-Lite", "magi-2"];
+export const APIMART_VIDEO_MODELS = ["seedance-2.5", "seedance-2-5-flash", "seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "MiniMax-H3-Max", "MiniMax-H3", "MiniMax-H3-Lite", "magi-2", "muse-video-ext"];
 export const APIMART_SITE_MODELS = [...APIMART_IMAGE_MODELS, ...APIMART_TEXT_MODELS, ...APIMART_VIDEO_MODELS];
 export const APIMART_BACKEND_MODEL = "gemini-3-pro-image-preview";
 export const APIMART_NANO21_FIXED_BACKEND_MODEL = "gemini-nano-banana-2.1-ext";
@@ -295,7 +295,7 @@ export function apiMartImageRequestSpec(config, prompt, imageUrls = []) {
     };
 }
 
-// Video on Mart: Seedance and MiniMax H3. Docs:
+// Video on Mart: Seedance, MiniMax H3, MAGI-2 and Muse Video. Docs:
 //   https://docs.apimart.ai/cn/api-reference/videos/seedance-2-0/generation.md (2.0 / fast / mini),
 //   .../seedance-2-5/generation.md, .../seedance-2-5-flash/generation.md,
 //   .../minimax-h3/generation.md, .../minimax-h3/max.md, .../minimax-h3/lite.md
@@ -319,6 +319,12 @@ const VIDEO_MODELS = {
     // Unlike the others, its first/last frame videos may also take a ratio (no 21:9), and it has a
     // seed and a prompt-enhance switch (explicit on/off routes to the official SandBase channel).
     "magi-2": { label: "MAGI-2", magi: true, frameRatio: true, seed: true, enhance: true, minSeconds: 4, maxSeconds: 30, maxImages: 10, price: { "1080p": 0.08 } },
+    // Muse Video (Meta, docs .../videos/muse-video-ext/generation.md, 2026-12-03): always 720p with
+    // sound, 2–10 s, prompt required, up to 9 reference images that together stay under 11 MiB.
+    // Images are references only (no first/last frame). Seven ratios; with images and no ratio it
+    // follows the images. Price from https://api.apimart.ai/api/pricing/model?model=muse-video-ext
+    // (resolution_paid_prices, member price).
+    "muse-video-ext": { label: "Muse Video", muse: true, minSeconds: 2, maxSeconds: 10, maxImages: 9, referenceBytes: 11 * 1024 * 1024, refModes: ["reference"], ratios: ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3"], price: { "720p": 0.002352 } },
 };
 // Rough size order, to fall back to the nearest resolution a model has.
 const RESOLUTION_RANK = { "480p": 1, "512p": 1, "720p": 2, "768p": 2, "1080p": 3, "2k": 4, "4k": 5 };
@@ -347,12 +353,15 @@ export function apiMartVideoOptions(model) {
         minSeconds: e.minSeconds,
         maxSeconds: e.maxSeconds,
         maxImages: e.maxImages,
-        soundToggle: !e.minimax,
-        promptRequired: !!(e.minimax || e.magi),
+        soundToggle: !e.minimax && !e.muse,
+        promptRequired: !!(e.minimax || e.magi || e.muse),
         frameRatio: !!e.frameRatio,
         seed: !!e.seed,
         enhance: !!e.enhance,
         freeImages: e.freeImages ?? Infinity,
+        refModes: e.refModes || APIMART_VIDEO_REF_MODES,
+        ratios: e.ratios || null,
+        referenceBytes: e.referenceBytes || null,
     };
 }
 
@@ -392,7 +401,8 @@ export function apiMartVideoSeconds(config) {
 // How connected images are used: first frame, first + last frame, or all-round reference.
 export function apiMartVideoRefMode(config) {
     const value = String(config?.videoRefMode || "").trim();
-    return APIMART_VIDEO_REF_MODES.includes(value) ? value : "first";
+    const modes = apiMartVideoOptions(videoModelName(config)).refModes;
+    return modes.includes(value) ? value : modes.includes("first") ? "first" : modes[0];
 }
 
 // First and first/last frame videos follow the frame's shape; any other ratio is refused or ignored.
@@ -436,6 +446,16 @@ export function apiMartVideoRequestSpec(config, prompt, imageUrls = []) {
     const images = Array.isArray(imageUrls) ? imageUrls.filter(Boolean) : [];
     if (promptRequired && !text) throw new Error(`${label} 必须填写提示词`);
     if (!text && !images.length) throw new Error("请输入视频提示词，或连接参考图片");
+    if (entry.muse) {
+        // Sound is always on and 720p is the only size: neither is sent as a choice.
+        if (images.length > maxImages) throw new Error(`${label} 最多 ${maxImages} 张参考图`);
+        const body = { model, prompt: text, duration: apiMartVideoSeconds(config), resolution: "720p" };
+        const ratio = String(config?.size || "").trim().toLowerCase();
+        if (entry.ratios.includes(ratio)) body.aspect_ratio = ratio;
+        else if (!images.length) body.aspect_ratio = "16:9";
+        if (images.length) body.image_urls = images;
+        return { endpoint: "/videos/generations", body };
+    }
     const mode = apiMartVideoRefMode(config);
     const resolution = apiMartVideoResolution(config);
     const { frameRatio, seed: seedOption, enhance } = apiMartVideoOptions(model);
@@ -746,12 +766,13 @@ export async function uploadApiMartReferenceBlob(config, originalBlob, options =
         throw new Error("APIMart 仅支持 JPEG、PNG、WebP 和 GIF 图片");
     }
     const isNano21 = modelName(config) === "nano-banana-2.1";
-    const maxBytes = isNano21 ? APIMART_NANO21_UPLOAD_MAX_BYTES : APIMART_UPLOAD_MAX_BYTES;
+    // options.maxBytes: a smaller per-image budget (Muse Video: 11 MiB for all its images together).
+    const maxBytes = options.maxBytes || (isNano21 ? APIMART_NANO21_UPLOAD_MAX_BYTES : APIMART_UPLOAD_MAX_BYTES);
     const requestBlob = await prepareApiMartReferenceBlob(originalBlob, {
         ...options,
-        ...(isNano21 ? { maxBytes, targetBytes: 18_000_000 } : {}),
+        ...(options.maxBytes ? { targetBytes: Math.floor(options.maxBytes * 0.92) } : isNano21 ? { maxBytes, targetBytes: 18_000_000 } : {}),
     });
-    if (requestBlob.size > maxBytes) throw new Error("APIMart 临时参考图超过 20 MB");
+    if (requestBlob.size > maxBytes) throw new Error(options.maxBytes ? `参考图压缩后仍超过 ${(maxBytes / 1048576).toFixed(1)} MB，请减少图片张数或换小一点的图` : "APIMart 临时参考图超过 20 MB");
     options.onPrepared?.(requestBlob);
 
     const form = new FormData();

@@ -166,9 +166,12 @@
 | MiniMax H3-Max | 480P / 768P / 1080P | ¥0.25 / ¥0.38 / ¥0.86 | ¥0.55 / ¥0.80 / ¥1.75 |
 | MiniMax H3 Lite（2026-12-02） | 480P / 768P | ¥0.17 / ¥0.27 | ¥0.35 / ¥0.55 |
 | MAGI-2 | 1080p | ¥0.54 | ¥1.10 |
+| Muse Video（Meta，2026-12-03） | 720p | ¥0.016 | ¥0.04 |
 
 MiniMax 超出免费张数的参考图：H3 每张 ¥0.35（成本 ¥0.15），H3-Max 每张 ¥0.80（成本 ¥0.38），H3 Lite 每张 ¥0.30（成本 ¥0.13，前 5 张免费）。
 
 - 2026-12-02 接 MiniMax H3 Lite（文档 `.../videos/minimax-h3/lite.md`，模型名 `MiniMax-H3-Lite`）：字段和规则同 H3，只有 480P / 768P，4–15 秒，最多 9 张图、前 5 张免费，超出 $0.02/张；成本 480P $0.025/秒、768P $0.04/秒（当时没有会员折扣，`https://api.apimart.ai/api/pricing/model?model=MiniMax-H3-Lite` 可查）。只改了 `VIDEO_MODELS` 表、`APIMART_VIDEO_MODELS`、`display-model-names.js`、`account/describe.js` 的免费张数；售价走 seed-prices 的默认约 2 倍。
 
 普通用户的生成按钮显示「售价 × 秒数 + 超出的图费」，和服务器扣费读同一张价格表（2026-12-01 本地按普通用户身份核对过 5 种组合）。管理员按钮显示的是美元成本，不是售价。后台没填价的模型/分辨率，用户看不到价格也不能生成。
+
+- 2026-12-03 接 Muse Video（Meta，文档 `.../videos/muse-video-ext/generation.md`，模型名 `muse-video-ext`）：固定 720p、总是带声音，2–10 秒（默认 10），提示词必填；最多 9 张参考图，合计不超过 11 MiB，只作参考（没有首帧/首尾帧）；比例 1:1、16:9、9:16、4:3、3:4、3:2、2:3，带图不传比例则跟随图片。成本：原价 $0.00294/秒，会员价 $0.002352/秒（`https://api.apimart.ai/api/pricing/model?model=muse-video-ext` 的 resolution_paid_prices）；2026-12-03 真实测 2 秒扣 $0.004704，与会员价一致（Mart 网页上的 Credits 与美元不是 1:1）。售价 ¥0.04/秒（用户选 2 倍，按分取整）。结果视频在 getapib.org，2 秒视频 40 秒出结果。画布菜单归「Meta」分组（icons/meta.svg，来自 lobe-icons）。
