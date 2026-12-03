@@ -72,6 +72,14 @@
 .lw-as-who img{width:14px;height:14px}
 .lw-as-text{white-space:pre-wrap;word-break:break-word}
 .lw-as-text b{font-weight:650}
+.lw-as .lw-as-ref{display:inline;padding:0 3px;margin:0 1px;border:0;border-radius:4px;background:var(--as-accent-soft);color:var(--as-accent);font-weight:600;cursor:pointer}
+.lw-as .lw-as-ref:hover{text-decoration:underline}
+.lw-as .lw-as-ref.is-missing{background:var(--as-soft);color:var(--as-muted);text-decoration:line-through}
+.lw-as-tags{position:fixed;inset:0;z-index:55;pointer-events:none;overflow:hidden}
+.lw-as-tags[hidden]{display:none}
+.lw-as-tag{position:absolute;left:0;top:0;padding:1px 7px;border-radius:999px;background:var(--lw-ink-cool-900);color:var(--lw-white);font:600 11px/16px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;box-shadow:0 1px 3px rgb(15 23 42 / .25);white-space:nowrap}
+.lw-as-tag[hidden]{display:none}
+.dark .lw-as-tag{background:var(--lw-cool-gray-60);color:var(--lw-ink-cool-900)}
 .lw-as-text code{padding:1px 5px;border-radius:5px;background:var(--as-soft);font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
 .lw-as-text pre{position:relative;margin:6px 0;padding:10px 12px;border:1px solid var(--as-line);border-radius:10px;background:var(--as-soft);white-space:pre-wrap;font:12.5px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
 .lw-as-steps{margin:0;padding:4px 0;list-style:none;border:1px solid var(--as-line);border-radius:12px;background:var(--as-soft)}
@@ -190,11 +198,18 @@
     box: svg('<path d="M3 3h6M3 3v6M21 3h-6M21 3v6M3 21h6M3 21v-6M21 21h-6M21 21v-6"/>', 14),
   };
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  // Light formatting for replies: code blocks, `code`, **bold**.
-  const format = (t) => esc(t)
-    .replace(/```[a-z]*\n?([\s\S]*?)```/g, (_, code) => `<pre>${code.replace(/\n$/, "")}</pre>`)
-    .replace(/`([^`\n]+)`/g, "<code>$1</code>")
-    .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
+  // Light formatting for replies: code blocks, `code`, **bold**, and node names (图2, 视频1…) that
+  // jump to the node when clicked. Code blocks keep node names as plain text (they are prompts).
+  const NODE_NAME = /(图|视频|文字|音频)(\d{1,3})/g;
+  const format = (t) => {
+    const blocks = [];
+    const body = esc(t)
+      .replace(/```[a-z]*\n?([\s\S]*?)```/g, (_, code) => `\u0000${blocks.push(`<pre>${code.replace(/\n$/, "")}</pre>`) - 1}\u0000`)
+      .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
+      .replace(NODE_NAME, (name) => `<button type="button" class="lw-as-ref" data-ref="${name}">${name}</button>`);
+    return body.replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[Number(i)]);
+  };
   const time = (ms) => { const d = new Date(ms); const same = new Date().toDateString() === d.toDateString(); return (same ? "" : `${d.getMonth() + 1}月${d.getDate()}日 `) + d.toTimeString().slice(0, 5); };
   const store = {
     get(k, f) { try { return JSON.parse(localStorage.getItem(k)) ?? f; } catch (_) { return f; } },
@@ -496,7 +511,47 @@
   let chatKey = ""; // which project's history `chat` belongs to
   let running = null; // AbortController while a reply is on its way
   const newChat = () => ({ id: `c${Date.now().toString(36)}`, title: "", updatedAt: Date.now(), messages: [] });
-  const loadChats = () => { chatKey = historyKey(); const list = store.get(chatKey, []); chat = list[0]?.messages?.length ? list[0] : newChat(); };
+  const loadChats = () => { chatKey = historyKey(); const list = store.get(chatKey, []); chat = list[0]?.messages?.length ? list[0] : newChat(); folderSync(chatKey); };
+
+  // ---------- chats in the project folder (老屋Agent对话.json, next to 生成图/上传图), so they follow
+  // the project to another browser or computer. Merged with this browser's copy by chat id (newer
+  // wins); deleted chats are remembered so a merge never brings them back.
+  const FOLDER_FILE = "老屋Agent对话.json";
+  const deletedKey = (key) => `lw-agent-deleted:${key.replace(/^lw-agent-chats:/, "")}`;
+  const mergeChats = (a, b, deleted) => {
+    const byId = new Map();
+    for (const c of [...a, ...b]) if (c?.id && !deleted.has(c.id) && (!byId.has(c.id) || (c.updatedAt || 0) > (byId.get(c.id).updatedAt || 0))) byId.set(c.id, c);
+    return [...byId.values()].sort((x, y) => (y.updatedAt || 0) - (x.updatedAt || 0)).slice(0, 50);
+  };
+  const readFolder = async () => { try { const raw = await canvasApi()?.readFile?.(FOLDER_FILE); const j = raw ? JSON.parse(raw) : null; return { chats: Array.isArray(j?.chats) ? j.chats : [], deleted: Array.isArray(j?.deleted) ? j.deleted : [] }; } catch (_) { return { chats: [], deleted: [] }; } };
+  let folderTimer = null, folderKey = "";
+  // The project folder is attached a moment after the address changes: wait for it (up to ~8 s).
+  async function folderSync(key, tries = 0) {
+    const api = canvasApi();
+    if (key !== chatKey) return;
+    if (!api?.folder?.()) { if (tries < 16) setTimeout(() => folderSync(key, tries + 1), 500); return; }
+    folderKey = key;
+    const file = await readFolder();
+    if (key !== chatKey) return;
+    const deleted = new Set([...store.get(deletedKey(key), []), ...file.deleted]);
+    store.set(deletedKey(key), [...deleted].slice(-200));
+    const merged = mergeChats(store.get(key, []), file.chats, deleted);
+    store.set(key, merged);
+    if (!chat.messages.length && merged[0]) { chat = merged[0]; renderMessages(); }
+    if (!histEl.hidden) renderHistory();
+    writeFolderSoon();
+  }
+  function writeFolderSoon() {
+    clearTimeout(folderTimer);
+    folderTimer = setTimeout(async () => {
+      const key = chatKey, api = canvasApi();
+      if (key !== folderKey || !api?.folder?.()) return;
+      const file = await readFolder();
+      const deleted = new Set([...store.get(deletedKey(key), []), ...file.deleted]);
+      const merged = mergeChats(store.get(key, []), file.chats, deleted);
+      try { await api.writeFile(FOLDER_FILE, JSON.stringify({ version: 1, chats: merged, deleted: [...deleted].slice(-200) })); } catch (_) {}
+    }, 800);
+  }
   // Saved without pictures/videos or the per-turn canvas notes (too big for this browser storage).
   // Always merged into what is stored right now, so a stale list in memory can never overwrite
   // earlier chats (the panel starts before a project is open). When storage is full, the oldest
@@ -508,6 +563,7 @@
     const slim = { ...chat, messages: chat.messages.map(({ media, context, ...m }) => m) };
     let list = [slim, ...store.get(chatKey, []).filter((c) => c.id !== chat.id)].slice(0, 50);
     while (!store.set(chatKey, list) && list.length > 1) list = list.slice(0, -1);
+    writeFolderSoon();
   };
 
   // ---------- panel
@@ -658,7 +714,7 @@
     if (act === "send") { if (running) running.abort(); else send(input.value); return; }
     if (act === "new") { if (running) return; histEl.hidden = true; $('[data-act="history"]').setAttribute("aria-pressed", "false"); chat = newChat(); renderMessages(); input.focus(); return; }
     if (act === "history") { const open = histEl.hidden; histEl.hidden = !open; t.setAttribute("aria-pressed", String(open)); if (open) renderHistory(); return; }
-    if (t.dataset.del) { event.stopPropagation(); store.set(chatKey, store.get(chatKey, []).filter((c) => c.id !== t.dataset.del)); if (chat.id === t.dataset.del) chat = newChat(); renderHistory(); renderMessages(); return; }
+    if (t.dataset.del) { event.stopPropagation(); store.set(chatKey, store.get(chatKey, []).filter((c) => c.id !== t.dataset.del)); store.set(deletedKey(chatKey), [...store.get(deletedKey(chatKey), []), t.dataset.del].slice(-200)); writeFolderSoon(); if (chat.id === t.dataset.del) chat = newChat(); renderHistory(); renderMessages(); return; }
     if (t.dataset.open) { if (running) return; chat = store.get(chatKey, []).find((c) => c.id === t.dataset.open) || chat; histEl.hidden = true; $('[data-act="history"]').setAttribute("aria-pressed", "false"); renderMessages(); return; }
     if (t.dataset.model) { model = MODELS.find((m) => m.id === t.dataset.model) || model; store.set("lw-agent-model", model.id); renderModel(); menuEl.hidden = true; return; }
     if (t.dataset.suggest) { send(t.dataset.suggest); return; }
@@ -671,6 +727,7 @@
       if (t.dataset.cancel) card.state = "cancel"; else startCard(card);
       saveChats(); renderMessages(); return;
     }
+    if (t.dataset.ref) { const n = findNode(t.dataset.ref); if (n) { canvasApi()?.select([n.id]); canvasApi()?.focus(n.id); } else t.classList.add("is-missing"); return; }
     if (t.dataset.drop) { if (t.dataset.drop === "*") refs().forEach((n) => dropped.add(n.id)); else dropped.add(t.dataset.drop); renderRefs(); }
   });
   input.addEventListener("keydown", (event) => {
@@ -689,6 +746,37 @@
   // Opening another project (the address changes without always firing hashchange) shows its own chats.
   const sync = () => { panel.style.display = inCanvas() ? "" : "none"; if (!running && chatKey && chatKey !== historyKey()) { loadChats(); renderMessages(); histEl.hidden = true; } };
   new MutationObserver(sync).observe(document.body, { childList: true, subtree: true });
+
+  // Node names on the canvas while the panel is open: a small 图1 / 视频2 tag at each node's top
+  // right, so people can see what to call a node. Redrawn every frame (cheap: one div per node).
+  const tags = document.createElement("div");
+  tags.className = "lw-as-tags";
+  document.body.append(tags);
+  const tagEls = new Map();
+  const drawTags = () => {
+    requestAnimationFrame(drawTags);
+    const api = canvasApi(), view = api?.viewport?.(), host = document.querySelector(".laowu-canvas-viewport");
+    const show = !!(api && view && host && panel.style.display !== "none" && !panel.classList.contains("is-closed"));
+    tags.hidden = !show;
+    if (!show) return;
+    const box = host.getBoundingClientRect();
+    const seen = new Set();
+    const counts = {};
+    for (const n of api.nodes()) {
+      if (!KIND[n.type]) continue;
+      counts[n.type] = (counts[n.type] || 0) + 1;
+      const name = KIND[n.type][0] + counts[n.type];
+      const x = box.left + view.x + (n.position.x + n.width) * view.k, y = box.top + view.y + n.position.y * view.k;
+      let el = tagEls.get(n.id);
+      if (!el) { el = document.createElement("span"); el.className = "lw-as-tag"; tags.append(el); tagEls.set(n.id, el); }
+      if (el.textContent !== name) el.textContent = name;
+      el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-100%, -50%)`;
+      el.hidden = x < box.left || y < box.top || x > box.right + 40 || y > box.bottom;
+      seen.add(n.id);
+    }
+    for (const [id, el] of tagEls) if (!seen.has(id)) { el.remove(); tagEls.delete(id); }
+  };
+  requestAnimationFrame(drawTags);
 
   loadChats();
   renderModel();
