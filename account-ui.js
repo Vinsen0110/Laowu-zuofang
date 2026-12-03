@@ -89,7 +89,9 @@
 .lw-acct-site b{color:var(--a-text);font-variant-numeric:tabular-nums}
 .lw-acct-site.is-low b{color:var(--a-err)}
 @media(max-width:640px){.lw-acct-chip .lw-acct-sites{display:none}}
-.lw-acct{display:flex;flex-direction:column;align-items:flex-start}
+.lw-acct{display:flex;flex-direction:column;align-items:flex-start;width:max-content;pointer-events:none}
+/* 2026-12-04: the box used to stretch across the whole top of the canvas and swallow clicks there; only its contents take clicks now. */
+.lw-acct>*{pointer-events:auto}
 .lw-acct-who{min-width:0;flex:1}
 .lw-acct-rename{margin-left:4px;font-size:11px;font-weight:500}
 .lw-acct-name-form{display:flex;gap:6px;margin-bottom:2px}
