@@ -111,7 +111,7 @@
 .lw-as-history .row:hover .del{opacity:1}
 .lw-as-history .del:hover{background:var(--as-hover);color:var(--as-err)}
 .lw-as-history .none{padding:24px 8px;text-align:center;color:var(--as-muted)}
-.lw-as-foot{padding:10px 12px 12px;border-top:1px solid var(--as-line)}
+.lw-as-foot{padding:10px 10px 10px;border-top:1px solid var(--as-line)}
 .lw-as-ctx{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px;font-size:11.5px;color:var(--as-muted)}
 .lw-as-chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 8px 0 3px;border-radius:6px;background:var(--as-accent-soft);color:var(--as-accent);font-size:11.5px;font-weight:600}
 .lw-as-chip img,.lw-as-chip video,.lw-as-chip .ph{width:20px;height:20px;border-radius:4px;object-fit:cover;background:var(--as-line);display:grid;place-items:center}
@@ -166,7 +166,11 @@
 .lw-as-toggle i::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#fff;transition:transform .15s}
 .lw-as-toggle.is-on i{background:var(--as-ink)}
 .lw-as-toggle.is-on i::after{transform:translateX(11px)}
-.lw-as-tip{margin-top:6px;text-align:center;font-size:11px;color:var(--as-muted)}
+.lw-as-edge{position:fixed;top:50%;right:0;z-index:2147482400;display:grid;place-items:center;width:30px;height:44px;padding:0 0 0 2px;border:1px solid var(--lw-cool-gray-180);border-right:0;border-radius:10px 0 0 10px;background:var(--lw-white);color:var(--lw-slate-cool-500);box-shadow:0 4px 14px rgb(15 23 42 / .10);cursor:pointer;transform:translateY(-50%);transition:width .15s,color .15s,opacity .2s}
+.lw-as-edge:hover{width:36px;color:var(--lw-ink-cool-900)}
+.lw-as-edge[hidden]{display:none}
+.dark .lw-as-edge{border-color:var(--lw-ink-cool-700);background:var(--lw-ink-cool-850);color:var(--lw-cool-gray-350);box-shadow:0 4px 14px rgb(0 0 0 / .4)}
+.dark .lw-as-edge:hover{color:var(--lw-cool-gray-60)}
 .dark .lw-as img.is-invert{filter:invert(1)}
 @keyframes lw-as-spin{to{transform:rotate(360deg)}}
 @keyframes lw-as-blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
@@ -588,7 +592,6 @@
       <button type="button" class="lw-as-send" title="发送（Enter）" data-act="send">${I.send}</button>
     </div>
   </div>
-  <p class="lw-as-tip">每次生成前都会先问你，显示预计扣费 · Enter 发送</p>
 </div>`;
   document.body.append(panel);
   const $ = (s) => panel.querySelector(s);
@@ -719,7 +722,7 @@
     if (t.dataset.model) { model = MODELS.find((m) => m.id === t.dataset.model) || model; store.set("lw-agent-model", model.id); renderModel(); menuEl.hidden = true; return; }
     if (t.dataset.suggest) { send(t.dataset.suggest); return; }
     if (t.dataset.copy) { navigator.clipboard?.writeText(chat.messages[Number(t.dataset.copy)]?.text || ""); t.textContent = "已复制"; return; }
-    if (act === "auto") { autoRun = !autoRun; t.classList.toggle("is-on", autoRun); $(".lw-as-tip").textContent = autoRun ? "自动执行已打开：Agent 会直接生成，不再逐次询问" : "每次生成前都会先问你，显示预计扣费 · Enter 发送"; return; }
+    if (act === "auto") { autoRun = !autoRun; t.classList.toggle("is-on", autoRun); return; }
     if (t.dataset.confirm || t.dataset.cancel) {
       const [mi, ci] = (t.dataset.confirm || t.dataset.cancel).split(":").map(Number);
       const card = chat.messages[mi]?.confirms?.[ci];
@@ -739,13 +742,25 @@
   // Keep canvas shortcuts and zoom from reacting while typing in the panel.
   ["keydown", "wheel", "pointerdown", "mousedown"].forEach((type) => panel.addEventListener(type, (event) => event.stopPropagation()));
 
-  // Opened and closed from the 老屋 Agent button in the canvas's left toolbar.
+  // Opened from a small tab stuck to the canvas's right edge; closing the panel brings the tab back.
+  const edge = document.createElement("button");
+  edge.type = "button";
+  edge.className = "lw-as-edge";
+  edge.title = "老屋 Agent";
+  edge.setAttribute("aria-label", "打开老屋 Agent");
+  edge.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/><path d="M12 8.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg>';
+  document.body.append(edge);
+  const syncEdge = () => { edge.hidden = panel.style.display === "none" || !panel.classList.contains("is-closed"); };
+  new MutationObserver(syncEdge).observe(panel, { attributes: true, attributeFilter: ["class", "style"] });
+  edge.addEventListener("click", () => globalThis.__lwToggleAssistant());
+  ["pointerdown", "mousedown", "wheel"].forEach((type) => edge.addEventListener(type, (event) => event.stopPropagation()));
   globalThis.__lwToggleAssistant = () => { panel.classList.toggle("is-closed"); if (!panel.classList.contains("is-closed")) input.focus(); };
   // Only inside an open canvas: not on the login page or the project picker.
   const inCanvas = () => !!document.querySelector(".laowu-canvas-viewport") && !document.querySelector(".lw-gate");
   // Opening another project (the address changes without always firing hashchange) shows its own chats.
   const sync = () => { panel.style.display = inCanvas() ? "" : "none"; if (!running && chatKey && chatKey !== historyKey()) { loadChats(); renderMessages(); histEl.hidden = true; } };
   new MutationObserver(sync).observe(document.body, { childList: true, subtree: true });
+  sync(); syncEdge();
 
   // Node names on the canvas while the panel is open: a small 图1 / 视频2 tag at each node's top
   // right, so people can see what to call a node. Redrawn every frame (cheap: one div per node).
