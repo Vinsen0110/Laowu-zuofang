@@ -559,39 +559,89 @@ test("MiniMax H3-Max is charged per second plus each image beyond the free two",
     assert.match((await ledger(db, user.id, 1))[0].note, /MiniMax-H3-Max 1080p 8秒 \+2张图$/);
 });
 
-test("老屋 Agent 对所有用户开放且 5 个对话模型暂免费，画布文本与未定价生图仍按原规则拦截", async () => {
+test("老屋 Agent 与 Mart 文本按当次实际 token 成本 2 倍扣费（0 余额拦截、最低 ฿0.01、失败不扣、管理员免费）", async () => {
     const assistantSource = readFileSync(new URL("../canvas-assistant.js", import.meta.url), "utf8");
     assert.ok(!assistantSource.includes('has("assistant")'), "canvas-assistant.js should not gate behind ?assistant");
 
     await register(db, { email: "free-agent@test.com", password: "password123" });
-    const { token: freeToken } = await login(db, { email: "free-agent@test.com", password: "password123" });
-    const freeUser = await userFromSession(db, freeToken);
-    assert.equal(freeUser.role, "user");
-    assert.equal(freeUser.balanceMilli, 0);
+    const { token: userToken } = await login(db, { email: "free-agent@test.com", password: "password123" });
+    const zeroUser = await userFromSession(db, userToken);
+    assert.equal(zeroUser.role, "user");
+    assert.equal(zeroUser.balanceMilli, 0);
 
     const seen = [];
-    const freeCalls = [
+    const billedCalls = [
         ["https://api.apimart.ai/v1/responses", { model: "gpt-6.2-sol", input: [] }],
         ["https://api.apimart.ai/v1/chat/completions", { model: "deepseek-v4.1-flash", messages: [], stream: false }],
         ["https://api.apimart.ai/v1beta/models/gemini-4-hydrogen:generateContent", { contents: [] }],
         ["https://api.apimart.ai/v1beta/models/gemini-4-argon:generateContent", { contents: [] }],
         ["https://api.apimart.ai/v1beta/models/gemini-3.8-flash:generateContent", { contents: [] }],
+        ["https://api.apimart.ai/v1/chat/completions", { model: "gemini-3.8-flash", messages: [] }],
     ];
-    for (const [target, body] of freeCalls) {
-        const res = await relay(db, freeUser, relayRequest(target, { body }), { fetchImpl: upstream(200, seen) });
-        assert.equal(res.status, 200, target);
+    for (const [target, body] of billedCalls) {
+        await assert.rejects(
+            relay(db, zeroUser, relayRequest(target, { body }), { fetchImpl: upstream(200, seen) }),
+            /余额不足/,
+            `0-balance user blocked for ${target}`,
+        );
     }
-    assert.equal(seen.length, 5);
-    assert.equal((await userFromSession(db, freeToken)).balanceMilli, 0);
-
-    // Canvas text node (/v1/chat/completions with gemini-3.8-flash) still charges catalog price; unpriced image models stay gated.
     await assert.rejects(
-        relay(db, freeUser, relayRequest("https://api.apimart.ai/v1/chat/completions", { body: { model: "gemini-3.8-flash", messages: [] } }), { fetchImpl: upstream(200, seen) }),
-        /余额不足/,
-    );
-    await assert.rejects(
-        relay(db, freeUser, relayRequest(GEN_URL, { body: { model: "unpriced-model" } }), { fetchImpl: upstream(200, seen) }),
+        relay(db, zeroUser, relayRequest(GEN_URL, { body: { model: "unpriced-model" } }), { fetchImpl: upstream(200, seen) }),
         /还没开放余额生成/,
     );
-    assert.equal(seen.length, 5);
+    assert.equal(seen.length, 0, "blocked calls must never reach upstream");
+
+    // Top up and verify: small call charges MIN_TEXT_CHARGE_MILLI (10 = ฿0.01); larger usage scales 2x with cache discount; error charges 0.
+    await adjustBalance(db, zeroUser.id, 1500, { kind: "admin", note: "test" });
+    const funded = await userFromSession(db, userToken);
+    const tinyRes = await relay(db, funded, relayRequest("https://api.apimart.ai/v1/responses", { body: { model: "gpt-6.2-sol", input: [] } }), {
+        fetchImpl: async () => new Response(JSON.stringify({ output: [{ type: "message", content: [{ text: "ok" }] }], usage: { input_tokens: 100, output_tokens: 20 } }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+        }),
+    });
+    assert.equal(tinyRes.status, 200);
+    assert.equal((await userFromSession(db, userToken)).balanceMilli, 1490);
+
+    const { computeTextUsageMilli } = await import("../account/relay.js");
+    const usageSample = { inputTokens: 50000, cachedTokens: 10000, outputTokens: 2000 };
+    const expectedLarge = computeTextUsageMilli("apimart", "gemini-4-hydrogen", usageSample);
+    assert.equal(expectedLarge, 813);
+
+    const bigRes = await relay(db, await userFromSession(db, userToken), relayRequest("https://api.apimart.ai/v1beta/models/gemini-4-hydrogen:generateContent", { body: { contents: [] } }), {
+        fetchImpl: async () => new Response(JSON.stringify({
+            candidates: [{ content: { parts: [{ text: "done" }] } }],
+            usageMetadata: { promptTokenCount: 50000, cachedContentTokenCount: 10000, candidatesTokenCount: 1800, thoughtsTokenCount: 200 },
+        }), { status: 200, headers: { "Content-Type": "application/json" } }),
+    });
+    assert.equal(bigRes.status, 200);
+    assert.equal((await userFromSession(db, userToken)).balanceMilli, 1490 - expectedLarge);
+
+    // Streaming Chat Completions injects stream_options.include_usage and charges 2x from SSE usage chunk.
+    const capturedBodies = [];
+    const sseRes = await relay(db, await userFromSession(db, userToken), relayRequest("https://api.apimart.ai/v1/chat/completions", { body: { model: "gemini-3.8-flash", messages: [{ role: "user", content: "hi" }], stream: true } }), {
+        fetchImpl: async (_url, init) => {
+            capturedBodies.push(JSON.parse(new TextDecoder().decode(init.body)));
+            const bodyText = 'data: {"choices":[{"delta":{"content":"hello"}}]}\n\ndata: {"choices":[],"usage":{"prompt_tokens":200,"completion_tokens":50}}\n\ndata: [DONE]\n\n';
+            return new Response(bodyText, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+        },
+    });
+    assert.equal(sseRes.status, 200);
+    await sseRes.text();
+    assert.equal(capturedBodies[0]?.stream_options?.include_usage, true);
+    assert.equal((await userFromSession(db, userToken)).balanceMilli, 1490 - expectedLarge - 10);
+
+    // Upstream 500 error charges 0.
+    const errRes = await relay(db, await userFromSession(db, userToken), relayRequest("https://api.apimart.ai/v1/chat/completions", { body: { model: "deepseek-v4.1-flash", messages: [], stream: false } }), {
+        fetchImpl: async () => new Response(JSON.stringify({ error: { message: "boom" } }), { status: 500, headers: { "Content-Type": "application/json" } }),
+    });
+    assert.equal(errRes.status, 500);
+    assert.equal((await userFromSession(db, userToken)).balanceMilli, 1490 - expectedLarge - 10);
+
+    // Admin is never charged even with 0 user balance.
+    const adminRes = await relay(db, { id: 999, role: "admin", balanceMilli: 0 }, relayRequest("https://api.apimart.ai/v1/responses", { body: { model: "gpt-6.2-sol", input: [] } }), {
+        fetchImpl: upstream(200, seen),
+    });
+    assert.equal(adminRes.status, 200);
+    assert.equal(seen.length, 1);
 });

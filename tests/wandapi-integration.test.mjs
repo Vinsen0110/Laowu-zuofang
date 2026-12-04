@@ -84,19 +84,21 @@ test("canvas-assistant excludes 3.8 Flash on Wand and defaults to Mart via globa
     assert.match(assistant, /SUPPLIER\s*=.*wandapi/i);
 });
 
-test("relay allows Wand's 4 Agent endpoints for 0-balance users, rejects 3.8 Flash on Wand, and charges :streamGenerateContent", async () => {
+test("relay bills Wand's 4 text/Agent endpoints at 2x token cost (blocking 0-balance) and rejects 3.8 Flash", async () => {
     const db = await openMemoryDatabase();
     try {
         await saveChannel(db, { id: "wandapi", apiKey: "sk-wand-site" });
-        await savePrice(db, { channel: "wandapi", model: "gemini-4-hydrogen", spec: "", price: "0.02" });
         await register(db, { email: "wand-user@test.com", password: "password123" });
         const { token } = await login(db, { email: "wand-user@test.com", password: "password123" });
-        const user = await userFromSession(db, token);
+        const zeroUser = await userFromSession(db, token);
 
         const seen = [];
         const okUpstream = async (target, init) => {
             seen.push({ target: String(target), auth: init.headers.get("authorization") });
-            return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "Content-Type": "application/json" } });
+            return new Response(JSON.stringify({ ok: true, usage: { input_tokens: 1000, output_tokens: 100 } }), {
+                status: 200,
+                headers: { "Content-Type": "application/json" },
+            });
         };
         const makeReq = (target, body) => new Request(
             `http://127.0.0.1:4173/api/account/relay?url=${encodeURIComponent(target)}`,
@@ -107,44 +109,52 @@ test("relay allows Wand's 4 Agent endpoints for 0-balance users, rejects 3.8 Fla
             },
         );
 
-        const freeCalls = [
+        const wandCalls = [
             ["https://wandapi.ai/v1/responses", { model: "gpt-6.2-sol", input: [] }],
             ["https://wandapi.ai/v1/responses", { model: "deepseek-flash", input: [] }],
             ["https://wandapi.ai/v1beta/models/gemini-4-hydrogen:generateContent", { contents: [] }],
             ["https://wandapi.ai/v1beta/models/gemini-4-argon:generateContent", { contents: [] }],
+            ["https://wandapi.ai/v1beta/models/gemini-4-hydrogen:streamGenerateContent?alt=sse", { contents: [] }],
         ];
-        for (const [target, body] of freeCalls) {
-            const res = await relay(db, user, makeReq(target, body), { fetchImpl: okUpstream });
-            assert.equal(res.status, 200, target);
+        for (const [target, body] of wandCalls) {
+            await assert.rejects(
+                relay(db, zeroUser, makeReq(target, body), { fetchImpl: okUpstream }),
+                /余额不足/,
+                `0-balance blocked: ${target}`,
+            );
         }
-        assert.equal(seen.length, 4);
-        assert.ok(seen.every((s) => s.auth === "Bearer sk-wand-site"));
+        assert.equal(seen.length, 0);
 
-        // 3.8 Flash is removed from Wand: unpriced and rejected.
+        // 3.8 Flash is removed from Wand: unpriced and rejected even for funded users.
+        await adjustBalance(db, zeroUser.id, 500, { kind: "admin", note: "test" });
+        const funded = await userFromSession(db, token);
         await assert.rejects(
-            relay(db, user, makeReq("https://wandapi.ai/v1beta/models/gemini-3.8-flash:generateContent", { contents: [] }), { fetchImpl: okUpstream }),
+            relay(db, funded, makeReq("https://wandapi.ai/v1beta/models/gemini-3.8-flash:generateContent", { contents: [] }), { fetchImpl: okUpstream }),
             /还没开放余额生成/,
         );
 
-        // Canvas text node (:streamGenerateContent on gemini-4-hydrogen) requires balance and charges catalog price (¥0.02 = 20 milli).
-        await assert.rejects(
-            relay(db, user, makeReq("https://wandapi.ai/v1beta/models/gemini-4-hydrogen:streamGenerateContent?alt=sse", { contents: [] }), { fetchImpl: okUpstream }),
-            /余额不足/,
-        );
-        await adjustBalance(db, user.id, 100, { kind: "admin", note: "test" });
-        const paidRes = await relay(
+        // Funded calls succeed and charge minimum ฿0.01 (10 milli) on small usage, or 2x stream usage.
+        const resJson = await relay(db, funded, makeReq("https://wandapi.ai/v1/responses", { model: "deepseek-flash", input: [] }), { fetchImpl: okUpstream });
+        assert.equal(resJson.status, 200);
+        assert.equal(seen[0].auth, "Bearer sk-wand-site");
+        assert.equal((await userFromSession(db, token)).balanceMilli, 490);
+
+        const streamRes = await relay(
             db,
             await userFromSession(db, token),
             makeReq("https://wandapi.ai/v1beta/models/gemini-4-hydrogen:streamGenerateContent?alt=sse", { contents: [] }),
             {
-                fetchImpl: async () => new Response('data: {"candidates":[{"content":{"parts":[{"text":"hi"}]}}]}\n\n', {
-                    status: 200,
-                    headers: { "Content-Type": "text/event-stream" },
-                }),
+                fetchImpl: async () => new Response(
+                    'data: {"candidates":[{"content":{"parts":[{"text":"hi"}]}}]}\n\n'
+                    + 'data: {"candidates":[{"content":{"parts":[{"text":"!"}]}}],"usageMetadata":{"promptTokenCount":40000,"candidatesTokenCount":3000}}\n\n',
+                    { status: 200, headers: { "Content-Type": "text/event-stream" } },
+                ),
             },
         );
-        assert.equal(paidRes.status, 200);
-        assert.equal((await userFromSession(db, token)).balanceMilli, 80);
+        assert.equal(streamRes.status, 200);
+        await streamRes.text();
+        // Wand Hydrogen: (40000 * 1.8 + 3000 * 9.0) / 1e6 = 0.099 -> 2x = 198 milli.
+        assert.equal((await userFromSession(db, token)).balanceMilli, 490 - 198);
         await new Promise((r) => setTimeout(r, 50));
     } finally {
         await db.close();

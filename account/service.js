@@ -256,6 +256,29 @@ export async function adjustBalance(db, userId, deltaMilli, { kind, note = "", r
     return Number(rows[0].balance_milli);
 }
 
+// Deduct up to the desired post-call usage amount without ever taking balance negative.
+export async function chargeUpToBalance(db, userId, amountMilli, { kind = "usage", note = "", ref = "" } = {}) {
+    const wanted = Math.trunc(Number(amountMilli));
+    if (!Number.isFinite(wanted) || wanted <= 0) return 0;
+    const rows = await db.query(
+        `WITH cur AS (
+            SELECT id, LEAST(balance_milli, $2::bigint) AS take
+            FROM lw_users WHERE id = $1 AND balance_milli > 0 FOR UPDATE
+         ), u AS (
+            UPDATE lw_users SET balance_milli = lw_users.balance_milli - cur.take
+            FROM cur WHERE lw_users.id = cur.id AND cur.take > 0
+            RETURNING lw_users.id, lw_users.balance_milli, cur.take
+         ), l AS (
+            INSERT INTO lw_ledger (user_id, delta_milli, balance_after, kind, note, ref)
+            SELECT id, -take, balance_milli, $3, $4, $5 FROM u
+            RETURNING id
+         )
+         SELECT take FROM u`,
+        [userId, wanted, kind, String(note).slice(0, 200), ref],
+    );
+    return rows[0] ? Number(rows[0].take) : 0;
+}
+
 export async function ledger(db, userId, limit = 30) {
     const rows = await db.query(
         `SELECT id, delta_milli, balance_after, kind, note, created_at

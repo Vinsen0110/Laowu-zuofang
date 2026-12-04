@@ -13,7 +13,7 @@ import { describeRequest, isVideoModel } from "./describe.js";
 import { CHANNEL_LABELS, rewriteUrls, scrubText, unmaskTarget, verifyImageToken } from "./mask.js";
 import { dropUnusedSignatures, getCos, largestStrings, moveInlineImagesToCos, parseGeminiAnswer } from "./cos.js";
 import { deliveryCos } from "./tudou-cos.js";
-import { AccountError, adjustBalance, milliToYuan } from "./service.js";
+import { AccountError, adjustBalance, chargeUpToBalance, milliToYuan } from "./service.js";
 import { findTaskId, recordTask, settleTask, taskOutcome } from "./tasks.js";
 import { inlineTudouGeminiReferences, isTudouGeminiImageTarget } from "../tudou-reference-images.js";
 
@@ -36,22 +36,97 @@ export const ADMIN_ONLY_MODELS = {
     apimart: new Set(["gpt-image-2.6-flare", "gpt-image-2.6-sunburst"]),
 };
 export const isAdminOnlyModel = (channel, model) => Boolean(ADMIN_ONLY_MODELS[channel]?.has(model));
-// 老屋 Agent chat models on WandAPI and Mart: free for all logged-in users while chat billing is off.
-// Keeps canvas text-node requests (/v1/chat/completions or :streamGenerateContent with gemini-3.8-flash) priced normally.
-const FREE_AGENT_GEMINI = new Set(["gemini-4-hydrogen", "gemini-4-argon", "gemini-3.8-flash"]);
-const FREE_AGENT_WAND_GEMINI = new Set(["gemini-4-hydrogen", "gemini-4-argon"]);
-export function isFreeAgentChat(channel, target, model) {
+// Text and 老屋 Agent requests are billed at 2x actual upstream token cost (CNY per 1M tokens).
+export const TEXT_PRICE_MULTIPLIER = 2;
+export const MIN_TEXT_CHARGE_MILLI = 10; // minimum ฿0.01 per successful text/Agent call
+const TEXT_USD_TO_CNY = 6.7;
+const TEXT_RATES_CNY_PER_M = {
+    apimart: {
+        "gpt-6.2-sol": [1.6 * TEXT_USD_TO_CNY, 0.08 * TEXT_USD_TO_CNY, 8.0 * TEXT_USD_TO_CNY],
+        "gemini-4-hydrogen": [1.2 * TEXT_USD_TO_CNY, 0.06 * TEXT_USD_TO_CNY, 6.0 * TEXT_USD_TO_CNY],
+        "gemini-4-argon": [1.6 * TEXT_USD_TO_CNY, 0.08 * TEXT_USD_TO_CNY, 8.0 * TEXT_USD_TO_CNY],
+        "gemini-3.8-flash": [0.6 * TEXT_USD_TO_CNY, 0.06 * TEXT_USD_TO_CNY, 3.0 * TEXT_USD_TO_CNY],
+        "deepseek-v4.1-flash": [0.23 * TEXT_USD_TO_CNY, 0.005 * TEXT_USD_TO_CNY, 0.91 * TEXT_USD_TO_CNY],
+    },
+    wandapi: {
+        "gpt-6.2-sol": [0.8, 0.04, 4.0],
+        "gemini-4-hydrogen": [1.8, 0.09, 9.0],
+        "gemini-4-argon": [4.8, 0.24, 24.0],
+        "deepseek-flash": [0.6, 0.012, 2.4],
+    },
+};
+
+export function isUsageBilledText(channel, target, model) {
     const p = target?.pathname || "";
     if (channel === "wandapi") {
         if (model === "gpt-6.2-sol" || model === "deepseek-flash") return p === "/v1/responses";
-        if (model === "gemini-4-argon" && p === `/v1beta/models/${model}:streamGenerateContent`) return true;
-        return FREE_AGENT_WAND_GEMINI.has(model) && p === `/v1beta/models/${model}:generateContent`;
+        if (model === "gemini-4-hydrogen" || model === "gemini-4-argon") {
+            return p === `/v1beta/models/${model}:generateContent` || p === `/v1beta/models/${model}:streamGenerateContent`;
+        }
+        return false;
     }
     if (channel !== "apimart") return false;
-    if (model === "gpt-6.2-sol") return p === "/v1/responses";
-    if (model === "deepseek-v4.1-flash") return p === "/v1/chat/completions";
-    if ((model === "gemini-4-hydrogen" || model === "gemini-4-argon") && p === `/v1beta/models/${model}:streamGenerateContent`) return true;
-    return FREE_AGENT_GEMINI.has(model) && p === `/v1beta/models/${model}:generateContent`;
+    if (model === "gpt-6.2-sol") return p === "/v1/responses" || p === "/v1/chat/completions";
+    if (model === "deepseek-v4.1-flash") return p === "/v1/chat/completions" || p === "/v1/responses";
+    if (model === "gemini-4-hydrogen" || model === "gemini-4-argon" || model === "gemini-3.8-flash") {
+        return p === "/v1/chat/completions"
+            || p === `/v1beta/models/${model}:generateContent`
+            || p === `/v1beta/models/${model}:streamGenerateContent`;
+    }
+    return false;
+}
+
+export function extractTokenUsage(data) {
+    if (!data || typeof data !== "object") return null;
+    if (data.usageMetadata && typeof data.usageMetadata === "object") {
+        const u = data.usageMetadata;
+        if (u.promptTokenCount != null || u.candidatesTokenCount != null || u.thoughtsTokenCount != null) {
+            return {
+                inputTokens: Number(u.promptTokenCount) || 0,
+                cachedTokens: Number(u.cachedContentTokenCount) || 0,
+                outputTokens: (Number(u.candidatesTokenCount) || 0) + (Number(u.thoughtsTokenCount) || 0),
+            };
+        }
+    }
+    const u = data.response?.usage || data.usage;
+    if (!u || typeof u !== "object") return null;
+    if (u.input_tokens != null || u.output_tokens != null) {
+        return {
+            inputTokens: Number(u.input_tokens) || 0,
+            cachedTokens: Number(u.input_tokens_details?.cached_tokens) || 0,
+            outputTokens: Number(u.output_tokens) || 0,
+        };
+    }
+    if (u.prompt_tokens != null || u.completion_tokens != null) {
+        return {
+            inputTokens: Number(u.prompt_tokens) || 0,
+            cachedTokens: Number(u.prompt_tokens_details?.cached_tokens ?? u.prompt_cache_hit_tokens) || 0,
+            outputTokens: Number(u.completion_tokens) || 0,
+        };
+    }
+    return null;
+}
+
+export function computeTextUsageMilli(channel, model, usage) {
+    const rate = TEXT_RATES_CNY_PER_M[channel]?.[model];
+    if (!rate) return MIN_TEXT_CHARGE_MILLI;
+    const inputTokens = Math.max(0, Number(usage?.inputTokens) || 0);
+    const cachedTokens = Math.max(0, Math.min(inputTokens, Number(usage?.cachedTokens) || 0));
+    const outputTokens = Math.max(0, Number(usage?.outputTokens) || 0);
+    const uncachedTokens = inputTokens - cachedTokens;
+    let [inRate, cacheRate, outRate] = rate;
+    if (model === "gpt-6.2-sol" && inputTokens > 272_000) {
+        if (channel === "wandapi") {
+            inRate *= 2;
+            cacheRate *= 2;
+            outRate *= 1.5;
+        } else {
+            inRate *= 2;
+            outRate *= 2;
+        }
+    }
+    const costYuan = (uncachedTokens * inRate + cachedTokens * cacheRate + outputTokens * outRate) / 1_000_000;
+    return Math.max(MIN_TEXT_CHARGE_MILLI, Math.ceil(costYuan * TEXT_PRICE_MULTIPLIER * 1000));
 }
 // Channels only the admin may use (none for now: 土豆 is open to users, called from their browser).
 export const ADMIN_ONLY_CHANNELS = new Set();
@@ -279,7 +354,56 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
             }
         }
     }
+function streamEventOutputChars(obj) {
+    if (!obj || typeof obj !== "object") return 0;
+    let total = 0;
+    const parts = obj.candidates?.[0]?.content?.parts;
+    if (Array.isArray(parts)) {
+        for (const p of parts) total += String(p?.text || "").length + (p?.functionCall ? 16 : 0);
+    }
+    const delta = obj.choices?.[0]?.delta;
+    if (delta) total += String(delta.content || "").length + (delta.tool_calls?.length ? 16 : 0);
+    if (typeof obj.delta === "string") total += obj.delta.length;
+    if (typeof obj.output_text === "string") total += obj.output_text.length;
+    return total;
+}
+
+function settleTextStream(upstream, settle) {
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let lastUsage = null;
+    let outChars = 0;
+    const scanLine = (line) => {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) return;
+        const raw = trimmed.slice(5).trim();
+        if (!raw || raw === "[DONE]") return;
+        try {
+            const obj = JSON.parse(raw);
+            const usage = extractTokenUsage(obj);
+            if (usage) lastUsage = usage;
+            outChars += streamEventOutputChars(obj);
+        } catch { /* ignore partial/non-JSON SSE frames */ }
+    };
+    const watch = new TransformStream({
+        transform(chunk, controller) {
+            buffer += decoder.decode(chunk, { stream: true });
+            const lines = buffer.split(/\r?\n/);
+            buffer = lines.pop() ?? "";
+            for (const line of lines) scanLine(line);
+            controller.enqueue(chunk);
+        },
+        async flush() {
+            buffer += decoder.decode();
+            if (buffer) scanLine(buffer);
+            await settle(lastUsage, outChars);
+        },
+    });
+    return new Response(upstream.body.pipeThrough(watch), { status: upstream.status, headers: copyHeaders(upstream) });
+}
+
     let charge = null;
+    let usageBill = null;
     if (method === "POST" && !FREE_PATH.test(target.pathname)) {
         let payload = null;
         const type = request.headers.get("content-type") || "";
@@ -299,23 +423,42 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
         if (!isAdmin && isAdminOnlyModel(channel, model)) {
             throw new AccountError(403, "admin_only", "官方模式仅管理员可用，请切换到固定模式");
         }
-        // The owner's own generations (and 老屋 Agent chat models while free) are not charged.
-        const unit = isAdmin || isFreeAgentChat(channel, target, model) ? 0 : model ? await findPrice(db, channel, model, spec) : null;
-        if (unit == null) {
-            const label = [CHANNEL_LABELS[channel] || channel, model || "?", spec].filter(Boolean).join(" / ");
-            throw new AccountError(402, "not_priced", `这个模型还没开放余额生成（${label}），请联系管理员定价`);
-        }
-        const imageUnit = !extraImages || isAdmin ? 0 : await findPrice(db, channel, model, "image");
-        if (imageUnit == null) {
-            throw new AccountError(402, "not_priced", `这个模型的参考图还没定价（${CHANNEL_LABELS[channel] || channel} / ${model} / 每张图），请联系管理员定价`);
-        }
-        const amount = unit * count + imageUnit * extraImages;
-        const ref = `relay:${randomBytes(6).toString("hex")}`;
-        const note = `${channel} ${model}${spec ? ` ${spec}` : ""}${per ? ` ${count}${per}` : count > 1 ? ` ×${count}` : ""}${extraImages ? ` +${extraImages}张图` : ""}`;
-        if (amount > 0) {
-            const balance = await adjustBalance(db, user.id, -amount, { kind: "usage", note, ref });
-            if (balance === null) throw new AccountError(402, "insufficient", "余额不足，请先兑换充值");
-            charge = { amount, note, ref };
+        const usageText = isUsageBilledText(channel, target, model);
+        if (usageText && !isAdmin) {
+            if (!(Number(user.balanceMilli) >= MIN_TEXT_CHARGE_MILLI)) {
+                throw new AccountError(402, "insufficient", "余额不足，请先兑换充值");
+            }
+            if (/\/chat\/completions$/.test(target.pathname) && payload && payload.stream !== false) {
+                body = new TextEncoder().encode(JSON.stringify({
+                    ...payload,
+                    stream_options: { ...(payload.stream_options || {}), include_usage: true },
+                }));
+            }
+            usageBill = {
+                channel,
+                model,
+                ref: `relay:${randomBytes(6).toString("hex")}`,
+                reqBytes: body ? body.byteLength : 0,
+            };
+        } else {
+            // The owner's own generations are not charged.
+            const unit = isAdmin ? 0 : model ? await findPrice(db, channel, model, spec) : null;
+            if (unit == null) {
+                const label = [CHANNEL_LABELS[channel] || channel, model || "?", spec].filter(Boolean).join(" / ");
+                throw new AccountError(402, "not_priced", `这个模型还没开放余额生成（${label}），请联系管理员定价`);
+            }
+            const imageUnit = !extraImages || isAdmin ? 0 : await findPrice(db, channel, model, "image");
+            if (imageUnit == null) {
+                throw new AccountError(402, "not_priced", `这个模型的参考图还没定价（${CHANNEL_LABELS[channel] || channel} / ${model} / 每张图），请联系管理员定价`);
+            }
+            const amount = unit * count + imageUnit * extraImages;
+            const ref = `relay:${randomBytes(6).toString("hex")}`;
+            const note = `${channel} ${model}${spec ? ` ${spec}` : ""}${per ? ` ${count}${per}` : count > 1 ? ` ×${count}` : ""}${extraImages ? ` +${extraImages}张图` : ""}`;
+            if (amount > 0) {
+                const balance = await adjustBalance(db, user.id, -amount, { kind: "usage", note, ref });
+                if (balance === null) throw new AccountError(402, "insufficient", "余额不足，请先兑换充值");
+                charge = { amount, note, ref };
+            }
         }
     }
 
@@ -369,6 +512,41 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
     // After a charged generation, check that site's balance (throttled) and email the admin if low.
     if (charge && upstream.status < 300) background(checkLowBalances(db, { ids: [channel] }));
     if (user.role === "admin") return passThrough(upstream);
+
+    if (usageBill && upstream.status < 300) {
+        const settleUsage = async (usage, sawOutput) => {
+            if (!usage && !(sawOutput > 0)) return 0;
+            const effective = usage || {
+                inputTokens: Math.ceil(usageBill.reqBytes / 4),
+                cachedTokens: 0,
+                outputTokens: Math.ceil(sawOutput / 2.5),
+            };
+            const milli = computeTextUsageMilli(usageBill.channel, usageBill.model, effective);
+            const taken = await chargeUpToBalance(db, user.id, milli, {
+                kind: "usage",
+                note: `${usageBill.channel} ${usageBill.model} 文本`,
+                ref: usageBill.ref,
+            }).catch((error) => {
+                console.error("Relay text charge failed:", usageBill.ref, error);
+                return 0;
+            });
+            if (taken > 0) background(checkLowBalances(db, { ids: [channel] }));
+            return taken;
+        };
+        const resType = upstream.headers.get("content-type") || "";
+        if (upstream.body && (resType.includes("stream") || /:streamGenerateContent$/.test(target.pathname))) {
+            return settleTextStream(upstream, settleUsage);
+        }
+        return forUser(upstream, request, async (data) => {
+            if (data?.error) return;
+            const u = extractTokenUsage(data);
+            if (/:generateContent$/.test(target.pathname) && Array.isArray(data?.candidates)) {
+                const hasParts = data.candidates.some((c) => Array.isArray(c?.content?.parts) && c.content.parts.some((p) => p?.text || p?.functionCall));
+                if (!hasParts && !(u?.outputTokens > 0)) return;
+            }
+            await settleUsage(u, 1);
+        }, () => 0, { rewrite: false });
+    }
 
     // Async tasks: remember charged submissions, settle them when a status check comes back.
     const isChat = /\/chat\/completions$/.test(target.pathname);

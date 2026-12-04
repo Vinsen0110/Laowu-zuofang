@@ -543,6 +543,8 @@ button.lw-gate-face:hover{transform:scale(1.04)}
     globalThis.__lwPrices = null;
     globalThis.__lwTudouKey = "";
     if (user) {
+      // Refresh channel visibility when role switches between guest/user/admin.
+      loadDisabledSites();
       // 土豆 is called straight from this browser with the site key (no relay, no COS).
       api("/tudou-key").then((k) => { globalThis.__lwTudouKey = k.apiKey || ""; }).catch(() => {});
     }
@@ -566,7 +568,7 @@ button.lw-gate-face:hover{transform:scale(1.04)}
   ];
   const pendingSites = new Set();
   let balanceRefreshTimer = null;
-  window.addEventListener("lw-balance-changed", (event) => {
+  function onBalanceChanged(event) {
     if (!user) return;
     if (user.role === "admin") {
       let host = "";
@@ -581,7 +583,9 @@ button.lw-gate-face:hover{transform:scale(1.04)}
       pendingSites.clear();
       sites.forEach(refreshSiteBalance);
     }, 1500);
-  });
+  }
+  window.addEventListener("lw-balance-changed", onBalanceChanged);
+  window.addEventListener("laowu-balance-changed", onBalanceChanged);
 
   // The relay reports money it gave back (failed generation); say so and show the new balance.
   let refundNoteTimer = null;
@@ -892,6 +896,8 @@ button.lw-gate-face:hover{transform:scale(1.04)}
   // ---------- start screen card ----------
   let entry = null;
   let entryRedeemOpen = false;
+  let lastEntryHtml = "";
+  let pressedEntryAct = "";
 
   function entryView() {
     if (!loaded) {
@@ -1010,13 +1016,16 @@ button.lw-gate-face:hover{transform:scale(1.04)}
     document.documentElement.classList.toggle("lw-start", Boolean(workspace));
     const gated = Boolean(workspace);
     if (!gated && gate) { gate.remove(); gate = null; }
-    if (!workspace) { entry = null; return; }
+    if (!workspace) { entry = null; lastEntryHtml = ""; pressedEntryAct = ""; return; }
     const target = gated ? gateSide() : workspace;
     let created = false;
     if (!entry) {
       created = true;
       entry = document.createElement("div");
       entry.className = "lw-entry-acct";
+      entry.addEventListener("pointerdown", (e) => {
+        pressedEntryAct = e.target.closest("[data-act]")?.dataset.act || "";
+      });
       entry.addEventListener("click", onClick);
       entry.addEventListener("submit", onSubmit);
     }
@@ -1028,7 +1037,14 @@ button.lw-gate-face:hover{transform:scale(1.04)}
     const projectBusy = Boolean(screen.querySelector(".startup-entry-primary.ant-btn-loading"));
     const projectState = `${projectBusy}|${projectError}`;
     if (projectState !== lastProjectState) { lastProjectState = projectState; force = true; }
-    if (force || created) paint(entry, entryView());
+    if (force || created) {
+      const nextHtml = entryView();
+      const stableWelcome = Boolean(user && gate && !entryRedeemOpen && !created);
+      if (!stableWelcome || nextHtml.replace(" is-entering", "") !== lastEntryHtml.replace(" is-entering", "")) {
+        lastEntryHtml = nextHtml;
+        paint(entry, nextHtml);
+      }
+    }
   }
 
   const TRANSIENT = '.canvas-image-viewer, .ant-modal-wrap, .laowu-canvas-viewport > .origin-top-left, [data-notification-index], [class*="notification"], [role="alert"], [role="status"], .lw-refund-note';
@@ -1145,7 +1161,10 @@ button.lw-gate-face:hover{transform:scale(1.04)}
   }
 
   async function onClick(event) {
-    const el = event.target.closest("[data-act]");
+    const fallbackAct = pressedEntryAct;
+    pressedEntryAct = "";
+    const el = event.target.closest("[data-act]")
+      || (fallbackAct && entry && entry.contains(event.target) ? entry.querySelector(`[data-act="${fallbackAct}"]`) : null);
     if (!el) return;
     const act = el.dataset.act;
     if (act === "toggle") setOpen(!open);

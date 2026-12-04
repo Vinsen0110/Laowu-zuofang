@@ -118,6 +118,8 @@
 .lw-as-ctx .hint{display:flex;align-items:center;gap:6px}
 .lw-as-ctx .clear{margin-left:auto;padding:0;border:0;background:none;font-size:11.5px;color:var(--as-muted)}
 .lw-as-ctx .clear:hover{color:var(--as-ink)}
+.lw-as-longtip{margin-bottom:8px;padding:6px 10px;border:1px solid var(--as-line);border-radius:9px;background:var(--as-soft);color:var(--as-muted);font-size:11.5px;line-height:1.4}
+.lw-as-longtip[hidden]{display:none}
 .lw-as-box{border:1px solid var(--as-line);border-radius:14px;background:var(--as-bg);transition:border-color .12s}
 .lw-as-box:focus-within{border-color:var(--as-ink)}
 .lw-as-box textarea{display:block;width:100%;min-height:64px;max-height:180px;padding:10px 12px 4px;border:0;outline:none;resize:none;background:transparent;font:inherit;color:inherit}
@@ -600,6 +602,7 @@
 <div class="lw-as-body"><div data-msgs></div></div><div class="lw-as-history" hidden></div>
 <div class="lw-as-foot">
   <div class="lw-as-ctx" data-refs></div>
+  <div class="lw-as-longtip" data-longtip hidden>对话已较长，点右上角 <b>+</b> 新开对话更省算力</div>
   <div class="lw-as-box">
     <textarea rows="2" placeholder="告诉老屋 Agent 你想怎么做，例如：把选中的视频反推成提示词"></textarea>
     <div class="lw-as-bar">
@@ -611,7 +614,7 @@
 </div>`;
   document.body.append(panel);
   const $ = (s) => panel.querySelector(s);
-  const msgsEl = $("[data-msgs]"), bodyEl = $(".lw-as-body"), histEl = $(".lw-as-history"), refsEl = $("[data-refs]");
+  const msgsEl = $("[data-msgs]"), bodyEl = $(".lw-as-body"), histEl = $(".lw-as-history"), refsEl = $("[data-refs]"), longTipEl = $("[data-longtip]");
   const input = $("textarea"), sendBtn = $('[data-act="send"]'), menuEl = $(".lw-as-menu");
 
   const modelIcon = (m) => `<img src="${m.icon}" alt=""${m.invert ? ' class="is-invert"' : ""}>`;
@@ -633,14 +636,18 @@
   const SUGGEST = ["把引用的视频反推成提示词", "分析这张图的构图和光线", "帮我写 3 个不同风格的生图提示词"];
   const stepHtml = (s) => `<li><span class="${s.state === "run" ? "s-run" : s.state === "err" ? "s-err" : "s-ok"}">${s.state === "run" ? I.run : s.state === "err" ? I.bad : I.ok}</span><span class="s-name">${esc(s.name)}</span>${s.meta ? `<span class="s-meta">${esc(s.meta)}</span>` : ""}</li>`;
   const renderMessages = () => {
+    if (longTipEl) longTipEl.hidden = chat.messages.length < 16;
     if (!chat.messages.length) {
       msgsEl.innerHTML = `<div class="lw-as-empty"><img src="./kitty.png" alt=""><b>有什么要我做的？</b><span>在画布上框选图片或视频，再告诉我要做什么</span><div class="lw-as-suggest">${SUGGEST.map((t) => `<button type="button" data-suggest="${esc(t)}">${t}</button>`).join("")}</div></div>`;
       return;
     }
+    const isAdmin = globalThis.__lwIsAdmin === true;
     msgsEl.innerHTML = chat.messages.map((m, i) => {
       if (m.role === "user") return `<div class="lw-as-msg lw-as-user">${m.refs?.length ? `<div class="lw-as-attach">${m.refs.map((r) => `<span class="lw-as-chip">${r.kind === "video" ? I.video : r.kind === "text" ? I.text : I.image}${esc(r.label)}</span>`).join("")}</div>` : ""}<div class="lw-as-bubble">${esc(m.text)}</div></div>`;
       const who = MODELS.find((x) => x.id === m.model) || model;
-      return `<div class="lw-as-msg lw-as-bot"><div class="lw-as-who">${modelIcon(who)}${who.name}</div>${m.steps?.length ? `<ul class="lw-as-steps">${m.steps.map(stepHtml).join("")}</ul>` : ""}${m.pending ? `<span class="lw-as-typing"><i></i><i></i><i></i></span>` : ""}${m.error ? `<div class="lw-as-error">${esc(m.error)}</div>` : ""}${m.text ? `<div class="lw-as-text">${format(m.text)}</div>` : ""}${(m.confirms || []).map((c, ci) => confirmHtml(c, i, ci)).join("")}${m.usage ? `<div class="lw-as-meta"><span>输入 ${m.usage.input ?? "?"}${m.usage.cached ? `（缓存 ${m.usage.cached}）` : ""} · 输出 ${m.usage.output ?? "?"} token</span>${m.text ? `<button type="button" data-copy="${i}">复制</button>` : ""}</div>` : ""}</div>`;
+      const usageText = isAdmin && m.usage ? `输入 ${m.usage.input ?? "?"}${m.usage.cached ? `（缓存 ${m.usage.cached}）` : ""} · 输出 ${m.usage.output ?? "?"} token` : "";
+      const metaHtml = (usageText || m.text) ? `<div class="lw-as-meta"><span>${usageText}</span>${m.text ? `<button type="button" data-copy="${i}">复制</button>` : ""}</div>` : "";
+      return `<div class="lw-as-msg lw-as-bot"><div class="lw-as-who">${modelIcon(who)}${who.name}</div>${m.steps?.length ? `<ul class="lw-as-steps">${m.steps.map(stepHtml).join("")}</ul>` : ""}${m.pending ? `<span class="lw-as-typing"><i></i><i></i><i></i></span>` : ""}${m.error ? `<div class="lw-as-error">${esc(m.error)}</div>` : ""}${m.text ? `<div class="lw-as-text">${format(m.text)}</div>` : ""}${(m.confirms || []).map((c, ci) => confirmHtml(c, i, ci)).join("")}${metaHtml}</div>`;
     }).join("");
     bodyEl.scrollTop = bodyEl.scrollHeight;
   };
