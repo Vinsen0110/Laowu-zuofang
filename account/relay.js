@@ -26,7 +26,8 @@ const HOSTS = [
     [/^api\.ai-tudou\.net$/, "tudou"],
     [/^api\.apimart\.ai$/, "apimart"],
     [/^grsaiapi\.com$/, "grsai"],
-    [/^(?:www|llm)\.runninghub\.ai$/, "runninghub"],
+    [/^www\.runninghub\.ai$/, "runninghub"],
+    [/^wandapi\.ai$/, "wandapi"],
 ];
 
 // GPT Image official (usage-billed) models are for admins only. Names repeat across channels
@@ -35,14 +36,21 @@ export const ADMIN_ONLY_MODELS = {
     apimart: new Set(["gpt-image-2.6-flare", "gpt-image-2.6-sunburst"]),
 };
 export const isAdminOnlyModel = (channel, model) => Boolean(ADMIN_ONLY_MODELS[channel]?.has(model));
-// 老屋 Agent chat models on Mart: free for all logged-in users while chat billing is off.
-// Keeps canvas text-node requests (/v1/chat/completions with gemini-3.8-flash) priced normally.
+// 老屋 Agent chat models on WandAPI and Mart: free for all logged-in users while chat billing is off.
+// Keeps canvas text-node requests (/v1/chat/completions or :streamGenerateContent with gemini-3.8-flash) priced normally.
 const FREE_AGENT_GEMINI = new Set(["gemini-4-hydrogen", "gemini-4-argon", "gemini-3.8-flash"]);
+const FREE_AGENT_WAND_GEMINI = new Set(["gemini-4-hydrogen", "gemini-4-argon"]);
 export function isFreeAgentChat(channel, target, model) {
-    if (channel !== "apimart") return false;
     const p = target?.pathname || "";
+    if (channel === "wandapi") {
+        if (model === "gpt-6.2-sol" || model === "deepseek-flash") return p === "/v1/responses";
+        if (model === "gemini-4-argon" && p === `/v1beta/models/${model}:streamGenerateContent`) return true;
+        return FREE_AGENT_WAND_GEMINI.has(model) && p === `/v1beta/models/${model}:generateContent`;
+    }
+    if (channel !== "apimart") return false;
     if (model === "gpt-6.2-sol") return p === "/v1/responses";
     if (model === "deepseek-v4.1-flash") return p === "/v1/chat/completions";
+    if ((model === "gemini-4-hydrogen" || model === "gemini-4-argon") && p === `/v1beta/models/${model}:streamGenerateContent`) return true;
     return FREE_AGENT_GEMINI.has(model) && p === `/v1beta/models/${model}:generateContent`;
 }
 // Channels only the admin may use (none for now: 土豆 is open to users, called from their browser).

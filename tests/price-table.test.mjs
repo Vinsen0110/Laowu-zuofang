@@ -10,7 +10,7 @@ test("canvas price table is loaded as a local module and keeps provider currency
   assert.match(html, /canvas-price-table\.js/);
   assert.match(script, /const DEFAULT_FX_RATE = 6\.7/);
   assert.match(script, /FX_STORAGE_KEY/);
-  assert.match(script, /runninghub: "RH", apimart: "Mart", tudou: "Tudou", grsai: "Grsai" }/);
+  assert.match(script, /runninghub: "RH", apimart: "Mart", tudou: "Tudou", grsai: "Grsai", wandapi: "Wand" }/);
   assert.match(script, /\["runninghub", "apimart"\]\.includes\(provider\) \? "USD" : "CNY"/);
   assert.doesNotMatch(script, /DEFAULT_ROWS/);
   assert.match(script, /模型价格（人民币）/);

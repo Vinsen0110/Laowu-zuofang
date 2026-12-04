@@ -11,6 +11,7 @@ const STATUS_REQUEST = {
     apimart: (id) => ({ url: `https://api.apimart.ai/v1/tasks/${encodeURIComponent(id)}?language=zh` }),
     grsai: (id) => ({ url: `https://grsaiapi.com/v1/api/result?id=${encodeURIComponent(id)}` }),
     runninghub: (id) => ({ url: "https://www.runninghub.ai/openapi/v2/query", method: "POST", body: JSON.stringify({ taskId: id }) }),
+    wandapi: (id) => ({ url: `https://wandapi.ai/v1/videos/${encodeURIComponent(id)}` }),
 };
 
 export async function sweepTasks(db, { fetchImpl = fetch, minAgeMs = 3 * 60_000, giveUpMs = 30 * 60_000, timeoutMs = 15_000 } = {}) {

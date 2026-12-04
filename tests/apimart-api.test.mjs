@@ -376,11 +376,11 @@ test("APIMart token and user balances use their documented endpoints", async () 
     assert.equal(calls[0].init.headers.Authorization, "Bearer apimart-key");
 });
 
-test("compiled app keeps APIMart isolated from the four existing sites", () => {
+test("compiled app keeps APIMart isolated from the existing sites", () => {
     assert.match(bundle, /provider:"apimart",models:APIMART_SITE_MODELS/);
     assert.match(
         bundle,
-        /e\?\.provider==="apimart"\?"apimart":""/,
+        /e\?\.provider==="apimart"\?"apimart":e\?\.provider==="wandapi"\?"wandapi":""/,
         "APIMart must survive provider normalization",
     );
     assert.match(bundle, /apiKey:u\?\.apiKey\|\|"",apiKeys:u\?\.apiKeys,activeKeyId:u\?\.activeKeyId,apiFormat:"openai",provider:"apimart"/);
@@ -389,7 +389,7 @@ test("compiled app keeps APIMart isolated from the four existing sites", () => {
     assert.match(bundle, /u=isApiMartSite\(e\)\|\|isApiMartSite\(r\).*u\?apiMartImagePrice\(e\)/);
     assert.match(bundle, /isApiMartSite\(K\).*fetchApiMartTokenBalance\(K\)/);
     assert.match(bundle, /isApiMartSite\(le\).*fetchApiMartUserBalance\(le\)/);
-    assert.deepEqual(APIMART_TEXT_MODELS, ["gemini-3.8-flash"]);
+    assert.deepEqual(APIMART_TEXT_MODELS, ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-4-argon", "gpt-6.2-sol", "deepseek-v4.1-flash"]);
 });
 
 test("APIMart settings share multi-key controls without a billing panel", () => {

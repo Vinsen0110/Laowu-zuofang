@@ -23,8 +23,8 @@ test("site displays known providers first without mutating stored channels", () 
         { id: "apimart", name: "Mart" },
     ];
 
-    // 渠道 1-4: Tudou, Mart, RH, Grsai (sites with their own upload first)
-    assert.deepEqual(SITE_DISPLAY_ORDER, ["tudou", "apimart", "runninghub", "grsai"]);
+    // 渠道 1-5: Tudou, Mart, RH, Grsai, WandAPI
+    assert.deepEqual(SITE_DISPLAY_ORDER, ["tudou", "apimart", "runninghub", "grsai", "wandapi"]);
     assert.deepEqual(orderSiteChannels(channels).map(({ name }) => name), ["Tudou", "Mart", "RH", "Grsai", "Custom"]);
     assert.deepEqual(channels.map(({ name }) => name), ["Custom", "Tudou", "RH", "Grsai", "Mart"]);
     assert.deepEqual(
@@ -76,7 +76,7 @@ test("Mart 2.1 stays beside the existing Mart model without reordering other pro
 test("all site and ratio selectors use the shared display order", () => {
     assert.match(bundle, /from"\.\.\/display-order\.js(?:\?v=[^"]+)?"/);
     assert.match(bundle, /orderSiteChannels\(a\.channels\)\.map/);
-    assert.match(bundle, /orderSiteChannels\(siteConfig\.channels\|\|\[\]\)\.map/);
+    assert.match(bundle, /orderSiteChannels\(siteConfig\.channels\|\|\[\]\)\.filter\(f=>siteImageModelNames\(f\.id\)\.length\)\.map/);
     assert.match(bundle, /orderModelReferences\(Array\.from\(new Set/);
     assert.match(bundle, /orderModelReferences\(\(CS\(e,lwCap\)\|\|\[\]\)\.filter\(mke\)\)/);
     assert.match(bundle, /ratioPresets=orderRatioPresets\(isGptImageModel\?/);

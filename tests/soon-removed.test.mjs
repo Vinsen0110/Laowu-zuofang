@@ -35,10 +35,10 @@ test("no running file mentions Soon or its hosts", async () => {
     }
 });
 
-test("server and admin only know the four remaining channels", async () => {
-    assert.deepEqual(CHANNELS.map((c) => c.id), ["tudou", "apimart", "runninghub", "grsai"]);
-    assert.deepEqual(SITE_DISPLAY_ORDER, ["tudou", "apimart", "runninghub", "grsai"]);
-    assert.deepEqual(CHANNEL_LABELS, { tudou: "渠道 1", apimart: "渠道 2", runninghub: "渠道 3", grsai: "渠道 4" });
+test("server and admin only know the remaining channels (no Soon)", async () => {
+    assert.deepEqual(CHANNELS.map((c) => c.id), ["tudou", "apimart", "runninghub", "grsai", "wandapi"]);
+    assert.deepEqual(SITE_DISPLAY_ORDER, ["tudou", "apimart", "runninghub", "grsai", "wandapi"]);
+    assert.deepEqual(CHANNEL_LABELS, { tudou: "渠道 1", apimart: "渠道 2", runninghub: "渠道 3", grsai: "渠道 4", wandapi: "渠道 5" });
     assert.deepEqual(SITE_CHANNEL_LABELS, CHANNEL_LABELS);
     assert.equal(priceCatalog().some((r) => r.channel === "soon"), false, "no Soon rows in the admin price catalog");
     for (const host of ["api.soonstudio.ai", "api-hk.soonstudio.ai", "api-us.soonstudio.ai"]) {
@@ -68,7 +68,7 @@ test("Soon data already in the database stays stored but is hidden from the admi
 
 test("admin page lists no Soon section and no Soon wording", async () => {
     const admin = await read("admin.html");
-    assert.match(admin, /const COLS = \["tudou", "apimart", "runninghub", "grsai"\];/);
+    assert.match(admin, /const COLS = \["tudou", "apimart", "runninghub", "grsai", "wandapi"\];/);
     assert.match(admin, /其他平台和土豆 GPT 的结果图始终由浏览器从平台下载/);
 });
 

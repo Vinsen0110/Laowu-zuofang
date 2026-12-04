@@ -11,7 +11,8 @@ import { CHANNEL_LABELS as MASK_LABELS, scrubText } from "../account/mask.js";
 import { channelForUrl } from "../account/relay.js";
 import { APIMART_ORIGIN, APIMART_SITE_ID } from "../apimart-api.js";
 import { GRSAI_ORIGIN, GRSAI_SITE_ID } from "../grsai-api.js";
-import { RUNNINGHUB_LLM_ORIGIN, RUNNINGHUB_ORIGIN, RUNNINGHUB_SITE_ID } from "../runninghub-api.js";
+import { RUNNINGHUB_ORIGIN, RUNNINGHUB_SITE_ID } from "../runninghub-api.js";
+import { WANDAPI_ORIGIN, WANDAPI_SITE_ID } from "../wandapi-api.js";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 const [adminHtml, indexHtml, themeCss, priceTable, accountUi, alerts, sweeper, seedPrices, bundle] = await Promise.all([
@@ -26,7 +27,8 @@ const ORIGINS = {
     tudou: ["https://api.ai-tudou.net"],
     apimart: [APIMART_ORIGIN],
     grsai: [GRSAI_ORIGIN],
-    runninghub: [RUNNINGHUB_ORIGIN, RUNNINGHUB_LLM_ORIGIN],
+    runninghub: [RUNNINGHUB_ORIGIN],
+    wandapi: [WANDAPI_ORIGIN],
 };
 
 // Pulls `name = [ ... ]` or `name = { ... }` (one line, maybe after `x ||`) out of a source file and evaluates it.
@@ -114,5 +116,5 @@ test("starting prices, site colours and the canvas cover every channel", () => {
         assert.ok(indexHtml.includes(`[data-site="${id}"]`), `index.html 缺少 [data-site="${id}"] 站点色`);
         assert.ok(bundle.includes(`provider==="${id}"`), `打包文件没识别 provider ${id}`);
     }
-    assert.deepEqual([APIMART_SITE_ID, GRSAI_SITE_ID, RUNNINGHUB_SITE_ID].sort(), IDS.filter((id) => id !== "tudou").sort());
+    assert.deepEqual([APIMART_SITE_ID, GRSAI_SITE_ID, RUNNINGHUB_SITE_ID, WANDAPI_SITE_ID].sort(), IDS.filter((id) => id !== "tudou").sort());
 });

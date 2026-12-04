@@ -425,6 +425,7 @@
   --lw-site-apimart: var(--lw-sky-500);     /* 站点色：APIMart（黑暗模式相同） */
   --lw-site-other: var(--lw-brand-violet-hex); /* 站点色：其他站点（黑暗模式相同） */
   --lw-site-grsai: var(--lw-brand-violet-hex); /* 站点色：Grsai（黑暗模式相同） */
+  --lw-site-wandapi: #4f46e5;                /* 站点色：WandAPI（黑暗模式相同） */
   --lw-connection-line: var(--lw-warm-gray-400); /* 节点连线（黑暗模式相同） */
   --lw-connection-flow: var(--lw-pink-300); /* 节点连线流动动画（黑暗模式相同） */
   --lw-connection-draft: var(--lw-slate-500); /* 正在拖出的连线（黑暗模式相同） */
@@ -955,4 +956,162 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .lw-vv { animation: none; }
+}
+
+/* ---------- 反推双语提示词分栏与同步 ---------- */
+.lw-bilingual {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lw-bilingual-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lw-bilingual-hd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+}
+.lw-bilingual-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--lw-slate-cool-500);
+  letter-spacing: .01em;
+}
+.dark .lw-bilingual-tag {
+  color: var(--lw-cool-gray-350);
+}
+.lw-bilingual-state {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 0 6px;
+  border-radius: 5px;
+  line-height: 18px;
+}
+.lw-bilingual-state.is-dirty {
+  background: var(--lw-brand-blue-50);
+  color: var(--lw-brand-blue-500);
+}
+.lw-bilingual-state.is-sync {
+  background: var(--lw-cool-gray-80);
+  color: var(--lw-slate-cool-500);
+}
+.lw-bilingual-state.is-done {
+  background: var(--lw-cool-gray-80);
+  color: var(--lw-ink-cool-900);
+}
+.dark .lw-bilingual-state.is-dirty {
+  background: rgb(var(--lw-brand-blue-500-rgb, 45 107 245) / .18);
+  color: var(--lw-brand-blue-300);
+}
+.dark .lw-bilingual-state.is-sync,
+.dark .lw-bilingual-state.is-done {
+  background: var(--lw-ink-cool-700);
+  color: var(--lw-cool-gray-60);
+}
+.lw-bilingual-copy {
+  margin-left: auto;
+  padding: 0 6px;
+  height: 20px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--lw-slate-cool-500);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.lw-bilingual-copy:hover {
+  background: var(--lw-cool-gray-80);
+  color: var(--lw-ink-cool-900);
+}
+.dark .lw-bilingual-copy {
+  color: var(--lw-cool-gray-350);
+}
+.dark .lw-bilingual-copy:hover {
+  background: var(--lw-ink-cool-700);
+  color: var(--lw-cool-gray-60);
+}
+.lw-bilingual-edit {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: var(--canvas-reverse-text, inherit);
+  font: inherit;
+  font-size: 14px;
+  line-height: 26px;
+  user-select: text;
+}
+.lw-bilingual-sep {
+  height: 1px;
+  background: var(--lw-cool-gray-180);
+}
+.dark .lw-bilingual-sep {
+  background: var(--lw-ink-cool-700);
+}
+.lw-bilingual-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--lw-cool-gray-180);
+  border-radius: 6px;
+  background: var(--lw-white);
+  color: var(--lw-ink-cool-900);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.lw-bilingual-sync:hover {
+  background: var(--lw-cool-gray-60);
+}
+.lw-bilingual-sync.is-dirty {
+  border-color: var(--lw-brand-blue-500);
+  background: var(--lw-brand-blue-500);
+  color: var(--lw-white);
+}
+.lw-bilingual-sync.is-dirty:hover {
+  opacity: .92;
+}
+.dark .lw-bilingual-sync {
+  border-color: var(--lw-ink-cool-700);
+  background: var(--lw-ink-cool-850);
+  color: var(--lw-cool-gray-60);
+}
+.dark .lw-bilingual-sync:hover {
+  background: var(--lw-ink-cool-700);
+}
+.dark .lw-bilingual-sync.is-dirty {
+  border-color: var(--lw-brand-blue-400);
+  background: var(--lw-brand-blue-500);
+  color: var(--lw-white);
+}
+.lw-bilingual-spin {
+  animation: lw-bilingual-spin .9s linear infinite;
+}
+@keyframes lw-bilingual-spin {
+  to { transform: rotate(360deg); }
+}
+.lw-bilingual-err {
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: var(--lw-red-tint-50);
+  color: var(--lw-red-wine-700);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.dark .lw-bilingual-err {
+  background: var(--lw-red-wine-950);
+  color: var(--lw-red-tint-300);
 }
