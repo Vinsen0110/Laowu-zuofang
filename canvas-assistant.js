@@ -5,10 +5,9 @@
 // videos only to Gemini — for GPT / DeepSeek a Gemini 3.8 Flash first watches the video and its
 // description is passed on. Chats are kept per project in this browser.
 // Not yet: creating nodes, connecting them, starting generations (steps 2–3).
-// Only appears with ?assistant in the address.
+// Enabled for all logged-in users on the canvas.
 (function () {
   "use strict";
-  if (!new URLSearchParams(location.search).has("assistant")) return;
 
   const API = "https://api.apimart.ai";
   const AUTH = { Authorization: "Bearer lw-balance", "Content-Type": "application/json" };

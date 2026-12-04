@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { saveChannel, savePrice, savePrices } from "../account/channels.js";
@@ -556,4 +557,41 @@ test("MiniMax H3-Max is charged per second plus each image beyond the free two",
     assert.equal(ok.status, 200);
     assert.equal(before - await balance(), 9000); // 8 s × ¥1 + 2 extra images × ¥0.5
     assert.match((await ledger(db, user.id, 1))[0].note, /MiniMax-H3-Max 1080p 8秒 \+2张图$/);
+});
+
+test("老屋 Agent 对所有用户开放且 5 个对话模型暂免费，画布文本与未定价生图仍按原规则拦截", async () => {
+    const assistantSource = readFileSync(new URL("../canvas-assistant.js", import.meta.url), "utf8");
+    assert.ok(!assistantSource.includes('has("assistant")'), "canvas-assistant.js should not gate behind ?assistant");
+
+    await register(db, { email: "free-agent@test.com", password: "password123" });
+    const { token: freeToken } = await login(db, { email: "free-agent@test.com", password: "password123" });
+    const freeUser = await userFromSession(db, freeToken);
+    assert.equal(freeUser.role, "user");
+    assert.equal(freeUser.balanceMilli, 0);
+
+    const seen = [];
+    const freeCalls = [
+        ["https://api.apimart.ai/v1/responses", { model: "gpt-6.2-sol", input: [] }],
+        ["https://api.apimart.ai/v1/chat/completions", { model: "deepseek-v4.1-flash", messages: [], stream: false }],
+        ["https://api.apimart.ai/v1beta/models/gemini-4-hydrogen:generateContent", { contents: [] }],
+        ["https://api.apimart.ai/v1beta/models/gemini-4-argon:generateContent", { contents: [] }],
+        ["https://api.apimart.ai/v1beta/models/gemini-3.8-flash:generateContent", { contents: [] }],
+    ];
+    for (const [target, body] of freeCalls) {
+        const res = await relay(db, freeUser, relayRequest(target, { body }), { fetchImpl: upstream(200, seen) });
+        assert.equal(res.status, 200, target);
+    }
+    assert.equal(seen.length, 5);
+    assert.equal((await userFromSession(db, freeToken)).balanceMilli, 0);
+
+    // Canvas text node (/v1/chat/completions with gemini-3.8-flash) still charges catalog price; unpriced image models stay gated.
+    await assert.rejects(
+        relay(db, freeUser, relayRequest("https://api.apimart.ai/v1/chat/completions", { body: { model: "gemini-3.8-flash", messages: [] } }), { fetchImpl: upstream(200, seen) }),
+        /余额不足/,
+    );
+    await assert.rejects(
+        relay(db, freeUser, relayRequest(GEN_URL, { body: { model: "unpriced-model" } }), { fetchImpl: upstream(200, seen) }),
+        /还没开放余额生成/,
+    );
+    assert.equal(seen.length, 5);
 });
