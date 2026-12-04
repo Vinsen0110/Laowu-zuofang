@@ -35,6 +35,16 @@ export const ADMIN_ONLY_MODELS = {
     apimart: new Set(["gpt-image-2.6-flare", "gpt-image-2.6-sunburst"]),
 };
 export const isAdminOnlyModel = (channel, model) => Boolean(ADMIN_ONLY_MODELS[channel]?.has(model));
+// 老屋 Agent chat models on Mart: free for all logged-in users while chat billing is off.
+// Keeps canvas text-node requests (/v1/chat/completions with gemini-3.8-flash) priced normally.
+const FREE_AGENT_GEMINI = new Set(["gemini-4-hydrogen", "gemini-4-argon", "gemini-3.8-flash"]);
+export function isFreeAgentChat(channel, target, model) {
+    if (channel !== "apimart") return false;
+    const p = target?.pathname || "";
+    if (model === "gpt-6.2-sol") return p === "/v1/responses";
+    if (model === "deepseek-v4.1-flash") return p === "/v1/chat/completions";
+    return FREE_AGENT_GEMINI.has(model) && p === `/v1beta/models/${model}:generateContent`;
+}
 // Channels only the admin may use (none for now: 土豆 is open to users, called from their browser).
 export const ADMIN_ONLY_CHANNELS = new Set();
 
@@ -281,8 +291,8 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
         if (!isAdmin && isAdminOnlyModel(channel, model)) {
             throw new AccountError(403, "admin_only", "官方模式仅管理员可用，请切换到固定模式");
         }
-        // The owner's own generations are not charged.
-        const unit = isAdmin ? 0 : model ? await findPrice(db, channel, model, spec) : null;
+        // The owner's own generations (and 老屋 Agent chat models while free) are not charged.
+        const unit = isAdmin || isFreeAgentChat(channel, target, model) ? 0 : model ? await findPrice(db, channel, model, spec) : null;
         if (unit == null) {
             const label = [CHANNEL_LABELS[channel] || channel, model || "?", spec].filter(Boolean).join(" / ");
             throw new AccountError(402, "not_priced", `这个模型还没开放余额生成（${label}），请联系管理员定价`);
