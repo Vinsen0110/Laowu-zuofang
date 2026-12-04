@@ -404,3 +404,51 @@ test("an image generated on the removed Soon site regenerates on the active site
     const other = scope.Q0(config("tudou"), { ...node, metadata: { model: "missing-site::nano-banana-pro", content: "blob:generated" } }, "image");
     assert.equal(scope.xxe(other, other.model), false);
 });
+
+test("generated image nodes on disabled sites fall back to an active visible image site instead of emptying the picker", () => {
+    const disabled = new Set(["tudou", "grsai"]);
+    const isSiteVisible = id => !disabled.has(String(id || ""));
+    const scope = runtime({
+        siteVisible: isSiteVisible,
+        orderSiteChannels: list => list.filter(ch => isSiteVisible(ch?.id)),
+    });
+    const tudouNode = { ...node, metadata: { model: "tudou::nano-banana-pro", quality: "2k", size: "1:1", content: "blob:generated" } };
+    const defaults = config("apimart");
+    for (const name of ["vke", "cPe", "Q0"]) {
+        const restored = scope[name](defaults, plain(tudouNode), "image");
+        assert.equal(restored.activeSiteId, "apimart", `${name} moves to active visible site`);
+        assert.equal(restored.model, "apimart::nano-banana-pro", `${name} selects active site model`);
+        const visibleRefs = (restored.imageModels || []).filter(ref => {
+            const sep = ref.indexOf("::");
+            return sep < 0 || isSiteVisible(ref.slice(0, sep));
+        });
+        assert.ok(visibleRefs.length > 0, `${name} keeps visible image models non-empty`);
+    }
+    const grsaiImage = scope.imageNodeConfig(defaults, { model: "grsai::nano-banana-pro", content: "blob:generated" });
+    assert.equal(grsaiImage.activeSiteId, "apimart");
+    assert.equal(grsaiImage.model, "apimart::nano-banana-pro");
+});
+
+test("imageNodeConfig falls back to the first visible image site when activeSiteId is disabled or text-only", () => {
+    const disabled = new Set(["tudou", "grsai"]);
+    const textOnlyChannels = [
+        ...channels,
+        { id: "wandapi", name: "Wand", provider: "wandapi", baseUrl: "https://wandapi.ai", apiKey: "wand-latest", models: ["gemini-4-hydrogen"] },
+    ];
+    const isSiteVisible = id => !disabled.has(String(id || ""));
+    const scope = runtime({
+        siteVisible: isSiteVisible,
+        orderSiteChannels: list => list.filter(ch => isSiteVisible(ch?.id)),
+        siteImageModelNames: id => textOnlyChannels.find(site => site.id === id && site.id !== "wandapi")?.models || [],
+    });
+
+    for (const badActive of ["tudou", "wandapi"]) {
+        const badConfig = { ...config("apimart"), channels: textOnlyChannels, activeSiteId: badActive, model: `${badActive}::nano-banana-pro`, imageModel: `${badActive}::nano-banana-pro` };
+        const emptyMeta = scope.imageNodeConfig(badConfig, {});
+        assert.equal(emptyMeta.activeSiteId, "default", `${badActive} empty metadata falls back to first visible image site`);
+        assert.ok(emptyMeta.imageModels.length > 0);
+        const withSaved = scope.imageNodeConfig(badConfig, { model: "tudou::nano-banana-pro", content: "blob:generated" });
+        assert.equal(withSaved.activeSiteId, "default", `${badActive} disabled saved node falls back to first visible image site`);
+        assert.equal(withSaved.model, "default::nano-banana-pro");
+    }
+});

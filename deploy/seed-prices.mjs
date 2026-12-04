@@ -23,7 +23,8 @@ const plan = {
         "视频 · Muse Video · 720p（每秒）": 0.04,
     },
     grsai: { "Nano Banana 2.1": all(0.25), "Nano Banana Pro": all(0.35), "GPT Image 2 VIP": 0.4 },
-    runninghub: { "Nano Banana Pro": R(0.7, 0.7, 0.8), "文本 · Gemini 3.8 Flash": 0.02 },
+    runninghub: { "Nano Banana Pro": R(0.7, 0.7, 0.8) },
+    wandapi: { "文本 · Gemini 4 Hydrogen": 0.02 },
 };
 // GPT Image 2.6 (土豆 and Mart) has no seeded price yet: set it in the admin price table.
 // Video (per second) not listed above starts at about twice the upstream cost, rounded up to ¥0.05.

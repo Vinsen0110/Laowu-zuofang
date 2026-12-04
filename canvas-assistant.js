@@ -1,23 +1,21 @@
-// 老屋 Agent — right-side chat panel for the canvas (step 1: real conversations).
-// Talks to five Mart models through the balance relay (index.html reroutes "Bearer lw-balance"
-// requests to /api/account/relay, which uses the site key; the admin is not charged, others are
-// refused until chat is priced). It sees the nodes selected on the canvas: pictures go to every model,
-// videos only to Gemini — for GPT / DeepSeek a Gemini 3.8 Flash first watches the video and its
-// description is passed on. Chats are kept per project in this browser.
-// Not yet: creating nodes, connecting them, starting generations (steps 2–3).
+// 老屋 Agent — right-side chat panel for the canvas.
+// Talks to five models through the balance relay (WandAPI by default, or Mart when
+// the global text site is set to Mart; index.html reroutes "Bearer lw-balance" requests
+// to /api/account/relay). Pictures go to every model, videos only to Gemini — for
+// GPT / DeepSeek a Gemini 3.8 Flash first watches the video and its description is passed on.
+// Chats are kept per project in this browser and in the project folder.
 // Enabled for all logged-in users on the canvas.
 (function () {
   "use strict";
 
-  const API = "https://api.apimart.ai";
   const AUTH = { Authorization: "Bearer lw-balance", "Content-Type": "application/json" };
   const VIDEO_HELPER = "gemini-3.8-flash";
   const MODELS = [
     { id: "gpt-6.2-sol", name: "GPT-6.2 Sol", brand: "OpenAI", icon: "./icons/openai.svg", invert: true, api: "responses", video: false, note: "看图 · 视频交给 Gemini 先看" },
     { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen", brand: "Google", icon: "./icons/gemini.svg", api: "gemini", video: true, note: "看图和视频" },
     { id: "gemini-4-argon", name: "Gemini 4 Argon", brand: "Google", icon: "./icons/gemini.svg", api: "gemini", video: true, note: "看图和视频" },
-    { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash", brand: "Google", icon: "./icons/gemini.svg", api: "gemini", video: true, note: "看图和视频 · 快、便宜（默认）" },
-    { id: "deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash", brand: "DeepSeek", icon: "./icons/deepseek.svg", api: "chat", video: false, note: "看图 · 视频交给 Gemini · 22–8 点半价" },
+    { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash", brand: "Google", icon: "./icons/gemini.svg", api: "gemini", video: true, note: "看图和视频 · 快、便宜" },
+    { id: "deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash", brand: "DeepSeek", icon: "./icons/deepseek.svg", api: "chat", video: false, note: "看图 · 视频交给 Gemini 先看" },
   ];
   const BRANDS = ["Google", "OpenAI", "DeepSeek"];
   const MAX_VIDEO_BYTES = 18 * 1024 * 1024;
@@ -261,14 +259,26 @@
   // ---------- the three request formats
   // Conversation: [{ role: "user" | "assistant", text, media: [{ kind: "image" | "video", mime, data }] }]
   // Errors from the model service can name the supplier or its addresses: users see a plain message.
-  const SUPPLIER = /apimart|getapib|runninghub|ai-?tudou|tudou|grsai|fastai|openai\.com|googleapis|deepseek\.com|https?:\/\/|api[ _-]?key|sk-[a-z0-9]/i;
+  const SUPPLIER = /apimart|getapib|runninghub|ai-?tudou|tudou|grsai|wandapi|fastai|openai\.com|googleapis|deepseek\.com|https?:\/\/|api[ _-]?key|sk-[a-z0-9]/i;
   const publicError = (message) => {
     const text = String(message || "").trim();
     if (!text) return "出错了，请稍后再试";
     return SUPPLIER.test(text) ? "服务暂时出错，请稍后再试" : text.slice(0, 200);
   };
-  async function post(path, body, signal) {
-    const r = await fetch(API + path, { method: "POST", headers: AUTH, body: JSON.stringify(body), signal });
+  const agentSite = () => (canvasApi()?.textSite?.() === "wandapi" ? "wandapi" : "apimart");
+  const availableModels = () => (agentSite() === "wandapi" ? MODELS.filter((m) => m.id !== "gemini-3.8-flash") : MODELS);
+  const defaultAgentModel = () => {
+    const list = availableModels();
+    return list.find((m) => m.id === (agentSite() === "wandapi" ? "gemini-4-hydrogen" : "gemini-3.8-flash")) || list[0];
+  };
+  const agentRoute = (model) => {
+    const site = agentSite();
+    if (site === "apimart") return { site, origin: "https://api.apimart.ai", modelId: model.id, api: model.api };
+    const isDeepSeek = model.id === "deepseek-v4.1-flash";
+    return { site: "wandapi", origin: "https://wandapi.ai", modelId: isDeepSeek ? "deepseek-flash" : model.id, api: isDeepSeek ? "responses" : model.api };
+  };
+  async function post(origin, path, body, signal) {
+    const r = await fetch(origin + path, { method: "POST", headers: AUTH, body: JSON.stringify(body), signal });
     const raw = await r.text();
     let j = {}; try { j = JSON.parse(raw); } catch (_) {}
     if (!r.ok) throw new Error(j.error?.message || j.message || `请求失败（${r.status}）`);
@@ -295,13 +305,14 @@
       from: { type: "string", description: "参考节点名" }, to: { type: "string", description: "生成节点名" } }, required: ["from", "to"] } },
   ];
   function makeSession(model, convo, system, tools) {
+    const route = agentRoute(model);
     const sum = { input: 0, cached: 0, output: 0 };
     const add = (i, c, o) => { sum.input += i || 0; sum.cached += c || 0; sum.output += o || 0; };
-    if (model.api === "gemini") {
+    if (route.api === "gemini") {
       const contents = convo.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [...(m.media || []).map((p) => ({ inlineData: { mimeType: p.mime, data: p.data } })), { text: m.text || "（见附件）" }] }));
       return { usage: sum,
         async step(signal) {
-          const j = await post(`/v1beta/models/${model.id}:generateContent`, { systemInstruction: { parts: [{ text: system }] }, contents, ...(tools ? { tools: [{ functionDeclarations: tools }] } : {}) }, signal);
+          const j = await post(route.origin, `/v1beta/models/${route.modelId}:generateContent`, { systemInstruction: { parts: [{ text: system }] }, contents, ...(tools ? { tools: [{ functionDeclarations: tools }] } : {}) }, signal);
           const parts = j.candidates?.[0]?.content?.parts || [];
           contents.push({ role: "model", parts });
           const u = j.usageMetadata || {}; add(u.promptTokenCount, u.cachedContentTokenCount, (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0));
@@ -313,13 +324,13 @@
         results(list) { contents.push({ role: "user", parts: list.map((r) => ({ functionResponse: { name: r.name, ...(r.id && !r.id.startsWith("g") ? { id: r.id } : {}), response: { result: r.output } } })) }); },
       };
     }
-    if (model.api === "responses") {
+    if (route.api === "responses") {
       const input = [{ role: "system", content: [{ type: "input_text", text: system }] }, ...convo.map((m) => m.role === "assistant"
         ? { role: "assistant", content: [{ type: "output_text", text: m.text }] }
         : { role: "user", content: [...(m.media || []).map((p) => ({ type: "input_image", image_url: `data:${p.mime};base64,${p.data}` })), { type: "input_text", text: m.text || "（见附件）" }] })];
       return { usage: sum,
         async step(signal) {
-          const j = await post("/v1/responses", { model: model.id, input, prompt_cache_options: { ttl: "30m" }, ...(tools ? { tools: tools.map((t) => ({ type: "function", ...t })) } : {}) }, signal);
+          const j = await post(route.origin, "/v1/responses", { model: route.modelId, input, ...(route.site === "apimart" ? { prompt_cache_options: { ttl: "30m" } } : {}), ...(tools ? { tools: tools.map((t) => ({ type: "function", ...t })) } : {}) }, signal);
           const out = j.output || [];
           input.push(...out);
           const u = j.usage || {}; add(u.input_tokens, u.input_tokens_details?.cached_tokens, u.output_tokens);
@@ -336,7 +347,7 @@
       : { role: "user", content: m.media?.length ? [...m.media.map((p) => ({ type: "image_url", image_url: { url: `data:${p.mime};base64,${p.data}` } })), { type: "text", text: m.text || "（见附件）" }] : m.text })];
     return { usage: sum,
       async step(signal) {
-        const j = await post("/v1/chat/completions", { model: model.id, messages, stream: false, ...(tools ? { tools: tools.map((t) => ({ type: "function", function: t })) } : {}) }, signal);
+        const j = await post(route.origin, "/v1/chat/completions", { model: route.modelId, messages, stream: false, ...(tools ? { tools: tools.map((t) => ({ type: "function", function: t })) } : {}) }, signal);
         const msg = j.choices?.[0]?.message || {};
         messages.push({ role: "assistant", content: msg.content || "", ...(msg.tool_calls?.length ? { tool_calls: msg.tool_calls } : {}) });
         const u = j.usage || {}; add(u.prompt_tokens, u.prompt_tokens_details?.cached_tokens ?? u.prompt_cache_hit_tokens, u.completion_tokens);
@@ -509,7 +520,13 @@
   }
 
   // ---------- state
-  let model = MODELS.find((m) => m.id === store.get("lw-agent-model", "")) || MODELS.find((m) => m.id === "gemini-3.8-flash");
+  let model = MODELS.find((m) => m.id === store.get("lw-agent-model", "")) || defaultAgentModel();
+  const syncModel = () => {
+    const list = availableModels();
+    if (!list.includes(model)) model = defaultAgentModel();
+    return model;
+  };
+  syncModel();
   let chat = null;
   let chatKey = ""; // which project's history `chat` belongs to
   let running = null; // AbortController while a reply is on its way
@@ -599,8 +616,13 @@
 
   const modelIcon = (m) => `<img src="${m.icon}" alt=""${m.invert ? ' class="is-invert"' : ""}>`;
   const renderModel = () => {
-    $(".lw-as-model-btn").innerHTML = `${modelIcon(model)}${model.name}${I.chev}`;
-    menuEl.innerHTML = BRANDS.map((brand) => `<h6>${brand}</h6>${MODELS.filter((m) => m.brand === brand).map((m) => `<button type="button" role="menuitemradio" aria-checked="${m === model}" data-model="${m.id}">${modelIcon(m)}<span><b>${m.name}</b><small>${m.note}</small></span>${m === model ? `<span class="check">${I.check}</span>` : ""}</button>`).join("")}`).join("");
+    const active = syncModel();
+    const list = availableModels();
+    $(".lw-as-model-btn").innerHTML = `${modelIcon(active)}${active.name}${I.chev}`;
+    menuEl.innerHTML = BRANDS.map((brand) => {
+      const items = list.filter((m) => m.brand === brand);
+      return items.length ? `<h6>${brand}</h6>${items.map((m) => `<button type="button" role="menuitemradio" aria-checked="${m === active}" data-model="${m.id}">${modelIcon(m)}<span><b>${m.name}</b><small>${m.note}</small></span>${m === active ? `<span class="check">${I.check}</span>` : ""}</button>`).join("")}` : "";
+    }).join("");
   };
   const renderRefs = () => {
     const list = refs();
@@ -636,8 +658,9 @@
     const list = refs();
     if (running || (!text && !list.length)) return;
     if (chatKey !== historyKey()) loadChats();
+    const active = syncModel();
     const user = { role: "user", text, refs: list.map((n) => ({ id: n.id, kind: n.type, label: nodeLabel(n) })) };
-    const reply = { role: "assistant", model: model.id, steps: [], pending: true, text: "" };
+    const reply = { role: "assistant", model: active.id, steps: [], pending: true, text: "" };
     currentReply = reply;
     chat.messages.push(user, reply);
     input.value = "";
@@ -662,22 +685,23 @@
           let part;
           try { part = await videoPart(src, ctl.signal); s.state = "ok"; s.meta = `${(part.data.length * 0.75 / 1048576).toFixed(1)} MB`; }
           catch (e) { if (ctl.signal.aborted) throw e; s.state = "err"; s.meta = e.message; notes.push(`${label} 读取失败`); continue; }
-          if (model.video) { user.media.push({ kind: "video", ...part }); notes.push(`${label} 是附带的视频${prompt}`); continue; }
-          // GPT / DeepSeek cannot watch videos: Gemini 3.8 Flash watches it and describes it.
-          const helper = MODELS.find((m) => m.id === VIDEO_HELPER);
-          const w = step(`Gemini 3.8 Flash 观看 ${label}`, "这个模型不能直接看视频");
+          if (active.video) { user.media.push({ kind: "video", ...part }); notes.push(`${label} 是附带的视频${prompt}`); continue; }
+          // GPT / DeepSeek cannot watch videos: Gemini watches it and describes it.
+          const helperId = agentSite() === "wandapi" ? "gemini-4-hydrogen" : VIDEO_HELPER;
+          const helper = MODELS.find((m) => m.id === helperId) || active;
+          const w = step(`${helper.name} 观看 ${label}`, "这个模型不能直接看视频");
           const seen = await callModel(helper, [{ role: "user", text: `请详细描述这段视频，供另一个 AI 使用：按时间顺序写出画面、主体、动作、镜头运动、光线色调、风格和声音，最后给出一段可直接用于生成类似视频的中文提示词。用户的要求是：${text || "反推提示词"}`, media: [part] }], ctl.signal, "你是视频分析助手，只输出对视频的客观描述和提示词。");
           w.state = "ok";
-          notes.push(`${label} 是一段视频（由 Gemini 3.8 Flash 观看后转述）：\n${seen.text}`);
+          notes.push(`${label} 是一段视频（由 ${helper.name} 观看后转述）：\n${seen.text}`);
         } else {
           notes.push(`${label} 是${(KIND[n.type] || KIND.image)[0]}节点，暂时不能读取内容`);
         }
       }
       user.context = [notes.length ? `【用户引用了画布上的节点】\n${notes.join("\n")}` : "", canvasSummary()].filter(Boolean).join("\n\n");
       const convo = chat.messages.filter((m) => m !== reply).map((m) => ({ role: m.role, text: m.role === "user" ? [m === user ? m.context : "", m.text].filter(Boolean).join("\n\n") : m.text, media: m === user ? m.media : [] }));
-      const session = makeSession(model, convo, SYSTEM, TOOL_DEFS);
+      const session = makeSession(active, convo, SYSTEM, TOOL_DEFS);
       for (let round = 0; round < 8; round++) {
-        const think = step(`${model.name} 思考中`);
+        const think = step(`${active.name} 思考中`);
         const out = await session.step(ctl.signal);
         reply.steps.splice(reply.steps.indexOf(think), 1);
         if (out.text) reply.text = out.text;
@@ -712,13 +736,13 @@
     if (!t) return;
     const act = t.dataset.act;
     if (act === "close") { panel.classList.add("is-closed"); return; }
-    if (act === "model") { menuEl.hidden = !menuEl.hidden; return; }
+    if (act === "model") { if (menuEl.hidden) renderModel(); menuEl.hidden = !menuEl.hidden; return; }
     if (act === "send") { if (running) running.abort(); else send(input.value); return; }
     if (act === "new") { if (running) return; histEl.hidden = true; $('[data-act="history"]').setAttribute("aria-pressed", "false"); chat = newChat(); renderMessages(); input.focus(); return; }
     if (act === "history") { const open = histEl.hidden; histEl.hidden = !open; t.setAttribute("aria-pressed", String(open)); if (open) renderHistory(); return; }
     if (t.dataset.del) { event.stopPropagation(); store.set(chatKey, store.get(chatKey, []).filter((c) => c.id !== t.dataset.del)); store.set(deletedKey(chatKey), [...store.get(deletedKey(chatKey), []), t.dataset.del].slice(-200)); writeFolderSoon(); if (chat.id === t.dataset.del) chat = newChat(); renderHistory(); renderMessages(); return; }
     if (t.dataset.open) { if (running) return; chat = store.get(chatKey, []).find((c) => c.id === t.dataset.open) || chat; histEl.hidden = true; $('[data-act="history"]').setAttribute("aria-pressed", "false"); renderMessages(); return; }
-    if (t.dataset.model) { model = MODELS.find((m) => m.id === t.dataset.model) || model; store.set("lw-agent-model", model.id); renderModel(); menuEl.hidden = true; return; }
+    if (t.dataset.model) { model = availableModels().find((m) => m.id === t.dataset.model) || syncModel(); store.set("lw-agent-model", model.id); renderModel(); menuEl.hidden = true; return; }
     if (t.dataset.suggest) { send(t.dataset.suggest); return; }
     if (t.dataset.copy) { navigator.clipboard?.writeText(chat.messages[Number(t.dataset.copy)]?.text || ""); t.textContent = "已复制"; return; }
     if (act === "auto") { autoRun = !autoRun; t.classList.toggle("is-on", autoRun); return; }
@@ -757,7 +781,13 @@
   // Only inside an open canvas: not on the login page or the project picker.
   const inCanvas = () => !!document.querySelector(".laowu-canvas-viewport") && !document.querySelector(".lw-gate");
   // Opening another project (the address changes without always firing hashchange) shows its own chats.
-  const sync = () => { panel.style.display = inCanvas() ? "" : "none"; if (!running && chatKey && chatKey !== historyKey()) { loadChats(); renderMessages(); histEl.hidden = true; } };
+  let lastAgentSite = "";
+  const sync = () => {
+    panel.style.display = inCanvas() ? "" : "none";
+    const site = agentSite();
+    if (site !== lastAgentSite) { lastAgentSite = site; renderModel(); }
+    if (!running && chatKey && chatKey !== historyKey()) { loadChats(); renderMessages(); histEl.hidden = true; }
+  };
   new MutationObserver(sync).observe(document.body, { childList: true, subtree: true });
   sync(); syncEdge();
 

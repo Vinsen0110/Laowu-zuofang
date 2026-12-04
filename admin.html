@@ -565,8 +565,8 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
   let drawerIsNew = false;
   const adj = { amount: "", note: "" };
 
-  const COLS = ["tudou", "apimart", "runninghub", "grsai"];
-  const CHANNEL_NAME = { tudou: "渠道 1", apimart: "渠道 2", runninghub: "渠道 3", grsai: "渠道 4" };
+  const COLS = ["tudou", "apimart", "runninghub", "grsai", "wandapi"];
+  const CHANNEL_NAME = { tudou: "渠道 1", apimart: "渠道 2", runninghub: "渠道 3", grsai: "渠道 4", wandapi: "渠道 5" };
   const RES = ["1k", "2k", "4k"];
   const chName = (id) => channels.find((c) => c.id === id)?.name || id;
   const displayName = (u) => u.customName || u.username.split("@")[0];

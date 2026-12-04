@@ -369,7 +369,7 @@ button.lw-gate-face:hover{transform:scale(1.04)}
     }
   };
 
-  const SITE_SHORT = { tudou: "土豆", apimart: "Mart", grsai: "Grsai", runninghub: "RH" };
+  const SITE_SHORT = { tudou: "土豆", apimart: "Mart", grsai: "Grsai", runninghub: "RH", wandapi: "Wand" };
 
   // GPT Image 2.6 "official" mode (Mart) is admin-only. The app bundle reads this flag
   // and the shared option list; the server refuses official requests from users.
@@ -458,8 +458,9 @@ button.lw-gate-face:hover{transform:scale(1.04)}
   }
 
   // A channel switched off on the admin page drops out of the balance list too.
+  // Text-only Wand is hidden from the top-left canvas balance list (only image sites show there).
   function shownBalances() {
-    return (siteBalances || []).filter((b) => !globalThis.__lwDisabledSites?.has(b.id));
+    return (siteBalances || []).filter((b) => b.id !== "wandapi" && !globalThis.__lwDisabledSites?.has(b.id));
   }
 
   function siteBalancesInline() {
@@ -561,7 +562,7 @@ button.lw-gate-face:hover{transform:scale(1.04)}
   // only the site that was just used.
   const SITE_BY_HOST = [
     [/(^|\.)ai-tudou\.net$/, "tudou"], [/(^|\.)apimart\.ai$/, "apimart"], [/(^|\.)grsaiapi\.com$/, "grsai"],
-    [/(^|\.)runninghub\.ai$/, "runninghub"],
+    [/(^|\.)runninghub\.ai$/, "runninghub"], [/(^|\.)wandapi\.ai$/, "wandapi"],
   ];
   const pendingSites = new Set();
   let balanceRefreshTimer = null;

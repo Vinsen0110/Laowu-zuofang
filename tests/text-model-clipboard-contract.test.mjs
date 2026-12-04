@@ -8,25 +8,21 @@ import { usesCloudinaryReferenceHost } from "../cloudinary-reference-upload.js";
 
 const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta.url), "utf8");
 
-test("settings expose an independent global text site and model", () => {
+test("settings expose an independent global text site selector without a global text model dropdown", () => {
     assert.match(bundle, /className:"generation-settings-sections"/);
     assert.match(bundle, /children:"生图模型设置"/);
     assert.match(bundle, /children:"文本模型设置"/);
     assert.match(bundle, /label:"\\u9ED8\\u8BA4\\u6587\\u672C\\u8BF7\\u6C42\\u7AD9\\u70B9"/);
-    assert.match(bundle, /label:"\\u9ED8\\u8BA4\\u6587\\u672C\\u6A21\\u578B（\\u5168\\u5C40）"/);
-    assert.match(
-        bundle,
-        /value:normalizeTextConfig\(a\)\.textModel,capability:"text"/,
-    );
+    assert.doesNotMatch(bundle, /\\u9ED8\\u8BA4\\u6587\\u672C\\u6A21\\u578B（\\u5168\\u5C40）/);
     // Switched-off sites are left out of the text site list.
     assert.match(
         bundle,
         /options:\(a\.channels\|\|\[\]\)\.filter\(\$=>siteTextModelNames\(\$\.id\)\.length&&siteVisible\(\$\.id\)\)/,
     );
-    assert.match(bundle, /onChange:\$=>h\(\{textModel:\$\}\)/);
+    assert.match(bundle, /onChange:\$=>h\(\{textSiteId:\$,textModel:defaultTextModelRef\(\$\)\}\)/);
 });
 
-test("Tudou, RH, and Mart text generation use Chat Completions messages", async () => {
+test("Tudou and Mart text generation use Chat Completions messages (RH LLM removed)", async () => {
     const start = bundle.indexOf("function chatCompletionMessages");
     const end = bundle.indexOf("function SA", start);
     assert.ok(start >= 0 && end > start, "Chat Completions adapter should exist");
@@ -38,8 +34,6 @@ test("Tudou, RH, and Mart text generation use Chat Completions messages", async 
         "Gy",
         "xA",
         "isTudouSite",
-        "isRunningHubSite",
-        "RUNNINGHUB_LLM_ORIGIN",
         "wA",
         "aW",
         "AL",
@@ -57,8 +51,6 @@ test("Tudou, RH, and Mart text generation use Chat Completions messages", async 
         (baseUrl, path) => `${baseUrl.replace(/\/$/, "")}/v1${path}`,
         (_config, path) => `https://www.vinsen.top/api/tudou/v1${path}`,
         (config) => config.provider === "tudou",
-        (config) => config.provider === "runninghub",
-        "https://llm.runninghub.ai",
         () => ({ Authorization: "Bearer test-key", "Content-Type": "application/json" }),
         async () => "request failed",
         (payload) => {
@@ -116,22 +108,6 @@ test("Tudou, RH, and Mart text generation use Chat Completions messages", async 
 
     await request(
         {
-            provider: "runninghub",
-            baseUrl: "https://www.runninghub.ai",
-            apiKey: "test-key",
-            model: "google/gemini-3.8-flash",
-        },
-        [{ role: "user", content: "生成一段文字" }],
-    );
-    assert.equal(requests.length, 3);
-    assert.equal(requests[2].url, "https://llm.runninghub.ai/v1/chat/completions");
-    const runningHubBody = JSON.parse(requests[2].init.body);
-    assert.equal(runningHubBody.model, "google/gemini-3.8-flash");
-    assert.deepEqual(runningHubBody.messages, [{ role: "user", content: "生成一段文字" }]);
-    assert.equal(runningHubBody.stream, false);
-
-    await request(
-        {
             provider: "apimart",
             baseUrl: "https://api.apimart.ai",
             apiKey: "test-key",
@@ -139,22 +115,70 @@ test("Tudou, RH, and Mart text generation use Chat Completions messages", async 
         },
         [{ role: "user", content: "生成一段文字" }],
     );
-    assert.equal(requests.length, 4);
-    assert.equal(requests[3].url, "https://api.apimart.ai/v1/chat/completions");
-    const apiMartBody = JSON.parse(requests[3].init.body);
+    assert.equal(requests.length, 3);
+    assert.equal(requests[2].url, "https://api.apimart.ai/v1/chat/completions");
+    const apiMartBody = JSON.parse(requests[2].init.body);
     assert.equal(apiMartBody.model, "gemini-3.8-flash");
     assert.deepEqual(apiMartBody.messages, [{ role: "user", content: "生成一段文字" }]);
     assert.equal(apiMartBody.stream, false);
 });
 
-test("text routing has no Responses endpoint", () => {
+test("text routing supports Responses for GPT-6.2 Sol / Wand DeepSeek, Gemini native, and Chat Completions with no RH LLM", () => {
+    assert.match(bundle, /await requestResponses\(o,tW\(o,t\),n,r\)/);
     assert.match(bundle, /await requestChatCompletions\(o,tW\(o,t\),n,r\)/);
-    assert.match(bundle, /o\.apiFormat==="gemini"&&!isTudouSite\(o\)/);
-    assert.match(bundle, /isTudouSite\(e\)\?xA\(e,"\/chat\/completions"\):isRunningHubSite\(e\)\?Gy\(RUNNINGHUB_LLM_ORIGIN,"\/chat\/completions"\):Gy\(e\.baseUrl,"\/chat\/completions"\)/);
+    assert.match(bundle, /\(o\.apiFormat==="gemini"&&!isTudouSite\(o\)\)\|\|\(isApiMartSite\(o\)&&\(o\.model==="gemini-4-hydrogen"\|\|o\.model==="gemini-4-argon"\)\)/);
+    assert.match(bundle, /isTudouSite\(e\)\?xA\(e,"\/chat\/completions"\):Gy\(e\.baseUrl,"\/chat\/completions"\)/);
+    assert.doesNotMatch(bundle, /RUNNINGHUB_LLM_ORIGIN/);
     assert.doesNotMatch(bundle, /if\(isRunningHubSite\(o\)\)throw new Error/);
     assert.doesNotMatch(bundle, /if\(isRunningHubSite\(i\)\)throw new Error/);
     assert.doesNotMatch(bundle, /xA\(e,"\/responses"\)/);
-    assert.doesNotMatch(bundle, /fetch\([^)]*"\/responses"/);
+});
+
+test("requestResponses formats multimodal input and extracts output text", async () => {
+    const start = bundle.indexOf("async function requestResponses");
+    const end = bundle.indexOf("function SA(", start);
+    assert.ok(start >= 0 && end > start, "requestResponses should exist");
+
+    const requests = [];
+    const fn = new Function(
+        "fetch", "Gy", "wA", "aW", "AL", "PL", "nW", "chatCompletionMessages", "prepareTextChatMessages",
+        `${bundle.slice(start, end)};return requestResponses;`,
+    );
+    const req = fn(
+        async (url, init) => {
+            requests.push({ url, init });
+            return new Response(JSON.stringify({ output_text: "同步后的英文" }), { status: 200, headers: { "Content-Type": "application/json" } });
+        },
+        (baseUrl, path) => `${baseUrl.replace(/\/$/, "")}/v1${path}`,
+        () => ({ Authorization: "Bearer test-key", "Content-Type": "application/json" }),
+        async () => "request failed",
+        () => {},
+        (payload) => ({ content: payload.output_text || "", toolCalls: [] }),
+        (msgs) => msgs.map((m) => ({ role: m.role, content: Array.isArray(m.content) ? m.content.map((p) => p.type === "text" ? { type: "input_text", text: p.text } : { type: "input_image", image_url: p.image_url.url }) : m.content })),
+        (msgs) => msgs,
+        async (msgs) => msgs,
+    );
+
+    const progress = [];
+    const res = await req(
+        { baseUrl: "https://wandapi.ai", apiKey: "test-key", model: "deepseek-flash" },
+        [{ role: "user", content: [{ type: "text", text: "看图" }, { type: "image_url", image_url: { url: "data:image/png;base64,AA==" } }] }],
+        (v) => progress.push(v),
+    );
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, "https://wandapi.ai/v1/responses");
+    const body = JSON.parse(requests[0].init.body);
+    assert.equal(body.model, "deepseek-flash");
+    assert.equal(body.stream, false);
+    assert.deepEqual(body.input, [{
+        role: "user",
+        content: [
+            { type: "input_text", text: "看图" },
+            { type: "input_image", image_url: "data:image/png;base64,AA==" },
+        ],
+    }]);
+    assert.equal(res.content, "同步后的英文");
+    assert.deepEqual(progress, ["同步后的英文"]);
 });
 
 test("oversized Tudou text requests no longer tell web users to switch apps", () => {
@@ -203,14 +227,18 @@ test("Tudou proxy forwards Chat Completions unchanged", async () => {
     }
 });
 
-test("text requests use the global text route independently of the active image site", () => {
+test("text requests use the global text site while honoring valid node model selections", () => {
     assert.match(
         bundle,
         /model:n==="image"\|\|n==="text"\?ODe\(e,n,t\?\.metadata\?\.model\|\|r\)/,
     );
     assert.match(
         bundle,
-        /function ODe\(e,t,n\)\{if\(t==="text"\)return textRequestConfig\(e\)\.textModel\|\|"";/,
+        /function ODe\(e,t,n\)\{if\(t==="text"\)return textRequestConfig\(e,n\)\.textModel\|\|"";/,
+    );
+    assert.match(
+        bundle,
+        /function textRequestConfig\(e,preferred\)\{[^}]*allowed\.includes\(pick\)\?pick:""/,
     );
     assert.doesNotMatch(
         bundle,
@@ -297,8 +325,8 @@ test("pasted canvas nodes refresh the synchronous copy snapshot", () => {
     assert.match(bundle.slice(start, end), /return _\(tt=>\{const le=\[\.\.\.tt,\.\.\.Mt\];return vn\.current=le,le\}\)/);
 });
 
-test("existing users move to RH for text once (generation defaults version 3)", () => {
-    assert.match(bundle, /lwTextDefaults=Number\(r\.generationDefaultsVersion\|\|0\)<3\?\{\.\.\.a,channels:l,textSiteId:DP,textModel:""\}:\{\.\.\.a,channels:l\}/);
-    assert.match(bundle, /textSiteId:textSiteChannel\(lwTextDefaults\)\?\.id\|\|DP,textModel:normalizeTextConfig\(lwTextDefaults\)\.textModel/);
-    assert.match(bundle, /generationDefaultsVersion:3,grsaiTotalBalanceToken/);
+test("existing users move to Mart for text once (generation defaults version 5)", () => {
+    assert.match(bundle, /lwTextDefaults=Number\(r\.generationDefaultsVersion\|\|0\)<5\?\{\.\.\.a,channels:l,textSiteId:APIMART_SITE_ID,textModel:""\}:\{\.\.\.a,channels:l\}/);
+    assert.match(bundle, /textSiteId:textSiteChannel\(lwTextDefaults\)\?\.id\|\|APIMART_SITE_ID,textModel:normalizeTextConfig\(lwTextDefaults\)\.textModel/);
+    assert.match(bundle, /generationDefaultsVersion:5,grsaiTotalBalanceToken/);
 });

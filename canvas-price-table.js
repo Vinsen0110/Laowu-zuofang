@@ -175,9 +175,9 @@
     // Admins see provider names and upstream costs; users see numbered channels and selling prices.
     const isAdmin = globalThis.__lwIsAdmin === true;
     const names = isAdmin
-      ? { runninghub: "RH", apimart: "Mart", tudou: "Tudou", grsai: "Grsai" }
-      : { tudou: "渠道 1", apimart: "渠道 2", runninghub: "渠道 3", grsai: "渠道 4" };
-    const order = ["tudou", "apimart", "runninghub", "grsai"];
+      ? { runninghub: "RH", apimart: "Mart", tudou: "Tudou", grsai: "Grsai", wandapi: "Wand" }
+      : { tudou: "渠道 1", apimart: "渠道 2", runninghub: "渠道 3", grsai: "渠道 4", wandapi: "渠道 5" };
+    const order = ["tudou", "apimart", "runninghub", "grsai", "wandapi"];
     const resolutions = ["1k", "2k", "4k"];
     channels.slice().sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider)).forEach((channel) => {
       const provider = channel.provider;
@@ -320,13 +320,13 @@
     groups.forEach((siteRows, site) => {
       const group = document.createElement("div");
       group.className = "canvas-price-table-group";
-      const providerClass = { runninghub: "rh", apimart: "mart", tudou: "tudou", grsai: "grsai" };
+      const providerClass = { runninghub: "rh", apimart: "mart", tudou: "tudou", grsai: "grsai", wandapi: "wandapi" };
       group.classList.add(`provider-${providerClass[siteRows[0]?.providerId] || site.toLowerCase()}`);
       const groupHead = document.createElement("div");
       groupHead.className = "canvas-price-table-group-head";
       const siteName = document.createElement("span");
-      const advantages = { RH: "快速稳定", Mart: "价格便宜", Tudou: "经济实惠", Grsai: "备选一" };
-      const notes = { tudou: "推荐 · 性价比高", apimart: "便宜", grsai: "备用", runninghub: "最稳定 · 价格较高" };
+      const advantages = { RH: "快速稳定", Mart: "价格便宜", Tudou: "经济实惠", Grsai: "备选一", Wand: "文本 / Agent" };
+      const notes = { tudou: "推荐 · 性价比高", apimart: "便宜", grsai: "备用", runninghub: "最稳定 · 价格较高", wandapi: "文本 / Agent" };
       const note = isAdmin ? advantages[site] : notes[siteRows[0]?.providerId];
       siteName.textContent = note ? `${site} · ${note}` : site;
       const count = document.createElement("span");

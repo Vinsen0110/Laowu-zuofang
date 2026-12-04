@@ -1,10 +1,11 @@
-// Upstream channels (the 4 platforms) and their balances, for the admin page.
+// Upstream channels (the 5 platforms) and their balances, for the admin page.
 // API keys live on the server only: in the database (set from the admin page)
 // or in environment variables LW_KEY_<CHANNEL>, which take priority.
 
 import { APIMART_IMAGE_MODELS, APIMART_TEXT_MODELS, APIMART_VIDEO_MODELS, fetchApiMartTokenBalance, fetchApiMartUserBalance } from "../apimart-api.js";
 import { GRSAI_IMAGE_MODELS, fetchGrsaiAccountCredits, fetchGrsaiApiKeyCredits } from "../grsai-api.js";
-import { RUNNINGHUB_IMAGE_MODELS, RUNNINGHUB_TEXT_MODELS, fetchRunningHubAccount } from "../runninghub-api.js";
+import { RUNNINGHUB_IMAGE_MODELS, fetchRunningHubAccount } from "../runninghub-api.js";
+import { WANDAPI_TEXT_MODELS, fetchWandApiAccount } from "../wandapi-api.js";
 import { AccountError, milliToYuan, yuanToMilli } from "./service.js";
 
 const TUDOU_ORIGIN = "https://api.ai-tudou.net";
@@ -12,14 +13,15 @@ const TUDOU_ORIGIN = "https://api.ai-tudou.net";
 export const CHANNELS = [
     { id: "tudou", name: "土豆", unit: "$", topupUrl: "https://api.ai-tudou.net/wallet", models: ["nano-banana-2.1", "nano-banana-pro", "gpt-image-2.6", "gemini-3.8-flash"] },
     { id: "apimart", name: "APIMart", unit: "$", topupUrl: "https://apimart.ai/zh/billing", models: [...APIMART_IMAGE_MODELS, ...APIMART_TEXT_MODELS, ...APIMART_VIDEO_MODELS] },
-    { id: "runninghub", name: "RunningHub", unit: "$", topupUrl: "https://www.runninghub.ai/vip-rights/4", models: [...RUNNINGHUB_IMAGE_MODELS, ...RUNNINGHUB_TEXT_MODELS] },
+    { id: "runninghub", name: "RunningHub", unit: "$", topupUrl: "https://www.runninghub.ai/vip-rights/4", models: [...RUNNINGHUB_IMAGE_MODELS] },
     { id: "grsai", name: "Grsai", unit: "$", topupUrl: "https://grsai.com/zh/dashboard/billing", models: [...GRSAI_IMAGE_MODELS], extraKey: "账户 Token（查账户总余额用，可选）" },
+    { id: "wandapi", name: "Wand", unit: "¥", topupUrl: "https://wandapi.ai/zh/console/billing", models: [...WANDAPI_TEXT_MODELS] },
 ];
 
 const CHANNEL_IDS = new Set(CHANNELS.map((c) => c.id));
 
 // What users see in the canvas for each site (see display-order.js).
-export const CHANNEL_LABELS = { tudou: "渠道 1", apimart: "渠道 2", runninghub: "渠道 3", grsai: "渠道 4" };
+export const CHANNEL_LABELS = { tudou: "渠道 1", apimart: "渠道 2", runninghub: "渠道 3", grsai: "渠道 4", wandapi: "渠道 5" };
 
 export const CHANNEL_SCHEMA = `
 CREATE TABLE IF NOT EXISTS lw_channels (
@@ -187,6 +189,10 @@ async function queryBalance(id, cfg, fetchImpl, signal) {
         const raw = Number(data?.total_available ?? data?.quota);
         if (!Number.isFinite(raw)) throw new Error("土豆余额接口没有返回可用额度");
         return { balance: raw / 5e5, detail: "令牌额度" };
+    }
+    if (id === "wandapi") {
+        const data = await fetchWandApiAccount(config, { fetchImpl, signal });
+        return { balance: data.remaining, detail: "可用余额" };
     }
     throw new Error("这个渠道暂不支持自动查询余额");
 }
