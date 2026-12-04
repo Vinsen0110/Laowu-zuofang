@@ -339,7 +339,7 @@ async function serveStatic(request, response, requestUrl) {
     }
 
     const relativePath = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
-    if (/^(?:\.|node_modules\/|tests\/|deploy\/|\.local-data)/.test(relativePath) || relativePath.includes("/.")) {
+    if (/^(?:\.|node_modules\/|tests\/|deploy\/|account\/(?!describe\.js$)|account$|api(?:\/|$)|docs(?:\/|$)|local-preview-server\.mjs$|package(?:-lock)?\.json$|HANDOFF\.md$|README\.md$|vercel\.json$|\.local-data)/.test(relativePath) || relativePath.includes("/.")) {
         sendJson(response, 404, "Not found");
         return;
     }

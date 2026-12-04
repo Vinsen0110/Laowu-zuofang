@@ -970,10 +970,22 @@
   gap: 4px;
 }
 .lw-bilingual-hd {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 22px;
+  min-height: 26px;
+}
+.lw-bilingual-actions {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+[data-node-id] div:has(> [aria-label="反推分析结果"] > .lw-bilingual) > .border-b {
+  display: none;
 }
 .lw-bilingual-tag {
   font-size: 11.5px;
@@ -1096,6 +1108,36 @@
   border-color: var(--lw-brand-blue-400);
   background: var(--lw-brand-blue-500);
   color: var(--lw-white);
+}
+.lw-bilingual-gen {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--lw-cool-gray-180);
+  border-radius: 6px;
+  background: var(--lw-white);
+  color: var(--lw-ink-cool-900);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.lw-bilingual-gen:hover {
+  border-color: var(--lw-brand-blue-500);
+  background: var(--lw-brand-blue-50);
+  color: var(--lw-brand-blue-500);
+}
+.dark .lw-bilingual-gen {
+  border-color: var(--lw-ink-cool-700);
+  background: var(--lw-ink-cool-850);
+  color: var(--lw-cool-gray-60);
+}
+.dark .lw-bilingual-gen:hover {
+  border-color: var(--lw-brand-blue-400);
+  background: rgb(var(--lw-brand-blue-500-rgb, 45 107 245) / .18);
+  color: var(--lw-brand-blue-300);
 }
 .lw-bilingual-spin {
   animation: lw-bilingual-spin .9s linear infinite;

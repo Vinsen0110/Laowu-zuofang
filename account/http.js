@@ -196,7 +196,12 @@ export async function handleAccountRequest(request, { db: injectedDb } = {}) {
         // for everyone. Only ids, nothing secret.
         if (path === "/sites" && method === "GET") {
             const configs = await Promise.all(CHANNELS.map((c) => channelConfig(db, c.id)));
-            return json(200, { disabled: CHANNELS.filter((c, i) => !configs[i].enabled).map((c) => c.id) });
+            const anyKeyed = configs.some((c) => Boolean(c.apiKey));
+            const viewer = token ? await userFromSession(db, token) : null;
+            const hideUnkeyed = anyKeyed && viewer?.role !== "admin";
+            return json(200, {
+                disabled: CHANNELS.filter((c, i) => !configs[i].enabled || (hideUnkeyed && !configs[i].apiKey)).map((c) => c.id),
+            });
         }
 
         // ---- signed in ----

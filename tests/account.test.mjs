@@ -347,17 +347,27 @@ test("土豆 reference upload: signed-in only, image bytes passed on with the si
     }
 });
 
-test("/sites tells every visitor which channels the admin switched off", async () => {
-    const { saveChannel } = await import("../account/channels.js");
-    await saveChannel(db, { id: "grsai", enabled: false });
+test("/sites tells every visitor which channels the admin switched off (and hides unkeyed channels for non-admins)", async () => {
+    const { CHANNELS, channelConfig, saveChannel } = await import("../account/channels.js");
+    const prev = await Promise.all(CHANNELS.map(async (c) => ({ id: c.id, ...(await channelConfig(db, c.id)) })));
+    const bossCookie = cookieOf(await call("/login", { method: "POST", body: { email: "boss@test.com", password: "password123" } }));
     try {
+        for (const c of CHANNELS) await saveChannel(db, { id: c.id, apiKey: "", enabled: c.id !== "grsai" });
         const res = await call("/sites");
         assert.equal(res.status, 200);
         assert.deepEqual(await res.json(), { disabled: ["grsai"] });
+
+        // Once one channel has an API key, unkeyed channels are hidden from guests/users, but visible to admins.
+        await saveChannel(db, { id: "apimart", enabled: true, apiKey: "sk-mart-key" });
+        const guest = await (await call("/sites")).json();
+        assert.ok(guest.disabled.includes("wandapi") && guest.disabled.includes("grsai"));
+        assert.ok(!guest.disabled.includes("apimart"));
+
+        const adminRes = await (await call("/sites", { cookie: bossCookie })).json();
+        assert.deepEqual(adminRes, { disabled: ["grsai"] });
     } finally {
-        await saveChannel(db, { id: "grsai", enabled: true });
+        for (const c of prev) await saveChannel(db, { id: c.id, apiKey: c.apiKey, enabled: c.enabled });
     }
-    assert.deepEqual(await (await call("/sites")).json(), { disabled: [] });
 });
 
 test("channel alert thresholds can be decimals like 0.5", async () => {

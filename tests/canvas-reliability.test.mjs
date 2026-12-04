@@ -178,7 +178,7 @@ test("a submitted video task is remembered on the node and picked up again after
 
 test("finished videos show a hover bar with only Capture frame, Download and Save to assets", () => {
     assert.match(bundle, /y\.jsx\(Sze,\{node:pc\|\|mn\|\|pv\?\.type===Ne\.Video&&!pv\.metadata\?\.content\?null:pv,/);
-    assert.match(bundle, /:J\?\[\.\.\.ye,\.\.\.Re\]\.filter\(je=>je\.id==="captureFrame"\|\|je\.id==="download"\|\|je\.id==="saveAsset"\)/);
+    assert.match(bundle, /:J\?\[\.\.\.ye,\.\.\.Re\]\.filter\(je=>je\.id==="captureFrame"\|\|je\.id==="download"\|\|je\.id==="saveAsset"\|\|je\.id==="continueVideo"\)/);
     // 2026-12-03 截取帧：当前画面变成视频右边的新图片节点（和保存涂鸦一样）。
     assert.match(bundle, /onCaptureFrame:O=>\{lwCaptureFrame\(O\)\}/);
     assert.match(bundle, /lwCaptureFrame=c\.useCallback\(async O=>\{if\(!O\?\.metadata\?\.content\)return;try\{const K=await lwGrabVideoFrame\(O\)/);
