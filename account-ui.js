@@ -762,6 +762,7 @@ button.lw-gate-face:hover{transform:scale(1.04)}
     camera: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3Z"/><circle cx="12" cy="13" r="3"/></svg>',
     image: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>',
     reset: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+    snow: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M4.2 6.5l15.6 9M4.2 17.5l15.6-9"/><path d="m9.5 3.5 2.5 2 2.5-2M9.5 20.5l2.5-2 2.5 2"/></svg>',
     ext: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>',
   };
 
@@ -856,6 +857,7 @@ button.lw-gate-face:hover{transform:scale(1.04)}
         <button type="button" class="lw-am-item" data-act="avatar-pick">${ICON.image}更换头像</button>
         ${user.avatar ? `<button type="button" class="lw-am-item" data-act="avatar-reset">${ICON.reset}恢复默认头像</button>` : ""}
         ${isAdmin ? `<a class="lw-am-item" href="/admin.html" target="_blank" rel="noopener">${ICON.admin}管理后台<span class="lw-am-kbd">${ICON.ext}</span></a>` : ""}
+        ${window.lwSnow ? `<button type="button" class="lw-am-item" data-act="snow">${ICON.snow}画布飘雪<span class="lw-am-kbd">${window.lwSnow.canvasOn() ? "开" : "关"}</span></button>` : ""}
         <a class="lw-am-item" href="./proxy-help.html" target="_blank" rel="noopener">${ICON.ext}开着代理出图慢？看设置方法</a>
         <button type="button" class="lw-am-item is-danger" data-act="logout">${ICON.out}退出登录</button>
       </div>`;
