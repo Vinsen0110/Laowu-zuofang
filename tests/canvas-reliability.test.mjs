@@ -239,6 +239,56 @@ test("the health recorder reports a page that never closed, and is loaded on the
     assert.equal(store.has("lw-health:other-tab"), true);
 });
 
+test("the health recorder reports a real freeze but not a computer that was asleep", () => {
+    // 2026-12-06: most "stall" reports were laptops waking from sleep (wall clock jumps, performance.now() does not).
+    function run(steps) {
+        let wall = 1_000_000;
+        let mono = 0;
+        let tick = null;
+        const sent = [];
+        const scope = {
+            localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+            performance: { now: () => mono }, location: { pathname: "/" }, navigator: { userAgent: "test" },
+            Date: { now: () => wall }, Math, JSON, String, Number, Set, Array,
+            Object: { keys: () => [], entries: Object.entries },
+            document: { querySelector: () => null, querySelectorAll: () => [], visibilityState: "visible", addEventListener: () => {} },
+            window: { addEventListener: () => {} }, globalThis: {}, ErrorEvent: class {},
+            setInterval: (fn, ms) => { if (ms === 5_000) tick = fn; return 0; },
+            fetch: (url, init) => { sent.push(JSON.parse(init.body)); return Promise.resolve(); },
+        };
+        vm.runInNewContext(health, scope);
+        for (const [wallStep, monoStep] of steps) { wall += wallStep; mono += monoStep; tick(); }
+        return sent.filter((b) => b.kind === "stall");
+    }
+    assert.equal(run([[5_000, 5_000], [600_000, 5_000], [5_000, 5_000]]).length, 0);
+    const frozen = run([[5_000, 5_000], [40_000, 40_000]]);
+    assert.equal(frozen.length, 1);
+    assert.equal(frozen[0].lateSeconds, 35);
+});
+
+test("picture / video writes to browser storage retry a momentary failure and report a final one", async () => {
+    // 2026-12-06: the health log caught "Failed to write blobs (IOError)" once; it is usually momentary.
+    const reports = [];
+    const scope = { globalThis: { __lwHealthReport: (kind, data) => reports.push({ kind, ...data }) }, setTimeout: (fn) => fn(), String };
+    const wrap = vm.runInNewContext(`${block("function lwRetryStorageWrites(", "async function fetchImageBlobWithProgress(")};lwRetryStorageWrites`, scope);
+    const ioError = Object.assign(new Error("Failed to write blobs (IOError)"), { name: "UnknownError" });
+    const store = (failures, error = ioError) => { let calls = 0; return { get calls() { return calls; }, setItem: async () => { calls += 1; if (calls <= failures) throw error; return "ok"; } }; };
+
+    const flaky = wrap(store(2), "image_files");
+    assert.equal(await flaky.setItem("k", { size: 5 }), "ok");
+    assert.equal(flaky.calls, 3);
+    assert.equal(reports.length, 0);
+
+    const full = wrap(store(9, Object.assign(new Error("quota"), { name: "QuotaExceededError" })), "image_files");
+    await assert.rejects(full.setItem("k", {}), /quota/);
+    assert.equal(full.calls, 1);
+
+    const broken = wrap(store(9), "media_files");
+    await assert.rejects(broken.setItem("k", { size: 7 }), /IOError/);
+    assert.equal(broken.calls, 3);
+    assert.deepEqual(reports, [{ kind: "storage-write", store: "media_files", message: "Failed to write blobs (IOError)", bytes: 7 }]);
+});
+
 test("the admin Generate button shows RH / Mart cost in yuan, like the price table", () => {
     const scope = { globalThis: { __lwIsAdmin: true }, localStorage: { getItem: () => null }, Number,
         bd: (t) => t, isApiMartSite: (c) => c.provider === "apimart", isRunningHubSite: (c) => c.provider === "runninghub" };

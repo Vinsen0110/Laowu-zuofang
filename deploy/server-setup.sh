@@ -37,7 +37,7 @@ if ! command -v caddy >/dev/null; then
 fi
 
 id -u "$APP_USER" >/dev/null 2>&1 || useradd --system --create-home --home-dir /srv/laowu --shell /usr/sbin/nologin "$APP_USER"
-mkdir -p /srv/laowu/backups /etc/laowu
+mkdir -p /etc/laowu
 chown -R "$APP_USER:$APP_USER" /srv/laowu
 
 # Database and secrets (generated once, kept on re-runs).
@@ -94,12 +94,13 @@ systemctl reload caddy || systemctl restart caddy
 # Every 5 minutes: settle generation tasks whose page was closed (refunds failed or stuck ones).
 cat > /etc/cron.d/laowu <<'CRON'
 SHELL=/bin/bash
-15 3 * * * postgres pg_dump -Fc laowu > /srv/laowu/backups/laowu-$(date +\%F).dump && find /srv/laowu/backups -name 'laowu-*.dump' -mtime +14 -delete
+15 3 * * * postgres (pg_dump -Fc laowu > /var/backups/laowu/laowu-$(date +\%F).dump && find /var/backups/laowu -name 'laowu-*.dump' -mtime +14 -delete) || logger -t laowu-backup "pg_dump failed"
 20 3 * * * laowu cd /srv/laowu/app && set -a && . /etc/laowu/laowu.env && node deploy/mail-backup.mjs >/dev/null
 */5 * * * * laowu cd /srv/laowu/app && set -a && . /etc/laowu/laowu.env && node deploy/sweep-tasks.mjs 2>&1 | logger -t laowu-sweep
 0 9 * * * laowu curl -fsS http://127.0.0.1:4173/api/account/cron/balances >/dev/null
 CRON
-chown postgres:postgres /srv/laowu/backups
+# postgres cannot enter /srv/laowu (750, owned by laowu), so dumps live outside it.
+install -d -o postgres -g postgres -m 700 /var/backups/laowu
 timedatectl set-timezone Asia/Shanghai || true
 
 echo "Done. Sites: $DOMAINS"

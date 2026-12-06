@@ -122,21 +122,43 @@
   });
 
   // Main thread frozen (a timer 5 s apart comes back more than 20 s late while the page is in front).
-  let lastTick = Date.now();
+  // 2026-12-06: most stalls in the log were the computer sleeping (lid closed), not the page.
+  // During sleep the wall clock runs on but performance.now() stands still, so a sleep shows
+  // up as a large gap between the two; only count the time performance.now() also saw. Ticks
+  // right after the page was hidden or frozen by the browser are skipped too.
+  const monoNow = () => (typeof performance.now === "function" ? performance.now() : Date.now());
+  let lastWall = Date.now();
+  let lastMono = monoNow();
+  let pausedSinceTick = false;
   let stallReported = false;
+  const markPaused = () => { pausedSinceTick = true; };
+  document.addEventListener("visibilitychange", markPaused);
   setInterval(() => {
-    const now = Date.now();
-    const late = now - lastTick - 5_000;
-    lastTick = now;
-    if (late > 20_000 && document.visibilityState === "visible" && !stallReported) {
+    const wall = Date.now();
+    const mono = monoNow();
+    const lateWall = wall - lastWall - 5_000;
+    const late = mono - lastMono - 5_000;
+    lastWall = wall;
+    lastMono = mono;
+    const skip = pausedSinceTick || lateWall - late > 10_000;
+    pausedSinceTick = false;
+    if (!skip && late > 20_000 && document.visibilityState === "visible" && !stallReported) {
       stallReported = true;
-      send("stall", { lateSeconds: Math.round(late / 1000), snap: snapshot() });
+      send("stall", { lateSeconds: Math.round(late / 1000), wallLateSeconds: Math.round(lateWall / 1000), snap: snapshot() });
     }
   }, 5_000);
 
+  // The canvas reports failed picture / video saves into browser storage here (at most 5 per page).
+  let reports = 0;
+  globalThis.__lwHealthReport = (kind, data) => {
+    if (reports >= 5) return;
+    reports += 1;
+    send(kind, { ...data, snap: snapshot() });
+  };
+
   window.addEventListener("pagehide", () => storage.set(PREFIX + sid, { t: Date.now(), clean: true }));
-  document.addEventListener("freeze", () => beat({ frozen: true }));
-  document.addEventListener("resume", () => beat());
+  document.addEventListener("freeze", () => { markPaused(); beat({ frozen: true }); });
+  document.addEventListener("resume", () => { markPaused(); beat(); });
 
   reportUncleanExits();
   beat();

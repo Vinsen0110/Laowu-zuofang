@@ -7,7 +7,8 @@ import { AccountError } from "./service.js";
 export const CLIENT_LOG_MAX_BYTES = 8 * 1024;
 const PER_HOUR = 30;
 // "video-download": a finished Mart video the server would not fetch (host not on the list).
-const KINDS = new Set(["error", "rejection", "memory", "unclean-exit", "stall", "video-download"]);
+// "storage-write" / "image-cache": a picture or video that could not be kept in browser storage.
+const KINDS = new Set(["error", "rejection", "memory", "unclean-exit", "stall", "video-download", "storage-write", "image-cache"]);
 const recent = new Map();
 
 // Keeps only plain short values: no nested objects beyond one level, strings cut to 600 chars.
