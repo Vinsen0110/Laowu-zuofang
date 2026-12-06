@@ -390,7 +390,7 @@
   --lw-preset-active-bg: var(--lw-pink-tint-50); /* 预设词：已选择时按钮背景、菜单选中项背景 */
   --lw-preset-active-text: var(--lw-pink-600-hex); /* 预设词：已选择时按钮文字、菜单选中项文字 */
   --lw-preset-active-border: var(--lw-pink-300); /* 预设词：已选择时按钮描边 */
-  --lw-preset-idle-bg: var(--lw-stone-50);  /* 预设词：未选择时按钮背景 */
+  --lw-preset-idle-bg: transparent;  /* 预设词：未选择时按钮背景 */
   --lw-preset-idle-text: var(--lw-stone-500); /* 预设词：未选择时按钮文字 */
   --lw-reverse-btn-bg: var(--color-emerald-50); /* 反推「生成」按钮背景 */
   --lw-reverse-btn-hover-bg: var(--color-emerald-100); /* 反推「生成」按钮悬停背景 */
@@ -497,7 +497,7 @@
   --lw-preset-active-bg: color-mix(in oklab, var(--color-pink-500) 18%, transparent); /* 预设词：已选择时按钮背景、菜单选中项背景 */
   --lw-preset-active-text: var(--lw-pink-300); /* 预设词：已选择时按钮文字、菜单选中项文字 */
   --lw-preset-active-border: rgb(var(--lw-pink-400-rgb) / 0.72); /* 预设词：已选择时按钮描边 */
-  --lw-preset-idle-bg: var(--lw-stone-800); /* 预设词：未选择时按钮背景 */
+  --lw-preset-idle-bg: transparent; /* 预设词：未选择时按钮背景 */
   --lw-preset-idle-text: var(--lw-stone-200); /* 预设词：未选择时按钮文字 */
   --lw-reverse-btn-bg: color-mix(in oklab, var(--lw-emerald-400) 14%, transparent); /* 反推「生成」按钮背景 */
   --lw-reverse-btn-hover-bg: color-mix(in oklab, var(--lw-emerald-400) 22%, transparent); /* 反推「生成」按钮悬停背景 */
@@ -1157,3 +1157,32 @@
   background: var(--lw-red-wine-950);
   color: var(--lw-red-tint-300);
 }
+
+/* 2026-12-06 生成按钮跟随节点颜色：生图粉、视频蓝、文本绿（和节点光晕同色），文字「生成」。 */
+.lw-gen-btn.ant-btn,.lw-gen-btn.ant-btn:not(:disabled):hover,.lw-gen-btn.ant-btn:not(:disabled):active{border:0 !important;color:var(--lw-white) !important;box-shadow:none !important}
+.lw-gen-image.ant-btn{background:var(--lw-node-image-gen) !important}
+.lw-gen-video.ant-btn{background:var(--lw-node-video) !important}
+.lw-gen-text.ant-btn{background:var(--lw-node-text) !important}
+.lw-gen-btn.ant-btn:not(:disabled):hover{filter:brightness(.94)}
+.lw-gen-btn.ant-btn:disabled{opacity:.42;cursor:not-allowed}
+.lw-gen-price{background:rgb(var(--lw-white-rgb) / .24);color:var(--lw-white)}
+
+/* 2026-12-06 预设词按钮平时无底色（和左右选项一致），悬停才出浅灰底。 */
+.canvas-prompt-preset-select:not(:disabled):hover{background:var(--lw-theme-toolbar-active-bg) !important}
+
+/* 2026-12-06 设置页 S1：左侧分组标题、外观/账户页的行、开关和分段按钮。 */
+.lw-cfg-group{margin:14px 12px 4px;font-size:11.5px;font-weight:600;letter-spacing:.04em;color:var(--lw-stone-500)}
+.lw-cfg-group:first-child{margin-top:4px}
+.lw-cfg-rows{border:1px solid var(--lw-theme-toolbar-border);border-radius:12px;overflow:hidden}
+.lw-cfg-row{display:flex;align-items:center;gap:16px;padding:14px 16px}
+.lw-cfg-row+.lw-cfg-row{border-top:1px solid var(--lw-theme-toolbar-border)}
+.lw-cfg-row-text{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}
+.lw-cfg-row-text b{font-size:14px;font-weight:600}
+.lw-cfg-row-text span{font-size:12.5px;color:var(--lw-stone-500)}
+.lw-cfg-switch{position:relative;flex:none;width:38px;height:22px;border:0;border-radius:999px;background:var(--lw-stone-300);cursor:pointer;transition:background .15s}
+.lw-cfg-switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--lw-white);box-shadow:0 1px 2px rgb(var(--lw-black-rgb) / .2);transition:left .15s}
+.lw-cfg-switch.is-on{background:var(--lw-brand-blue-500)}
+.lw-cfg-switch.is-on::after{left:19px}
+.lw-cfg-seg{display:inline-flex;flex:none;padding:3px;border-radius:10px;background:var(--lw-theme-toolbar-active-bg)}
+.lw-cfg-seg button{height:28px;padding:0 14px;border:0;border-radius:8px;background:none;color:var(--lw-stone-500);font:inherit;font-size:13px;cursor:pointer}
+.lw-cfg-seg button[aria-pressed="true"]{background:var(--lw-theme-toolbar-panel);color:inherit;font-weight:600;box-shadow:0 1px 2px rgb(var(--lw-black-rgb) / .08)}
