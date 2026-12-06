@@ -56,6 +56,9 @@
 .lw-l2-on .lw-acct{left:auto !important;top:14px !important;right:var(--l2-acct-right,14px) !important}
 .lw-l2-on .lw-acct-chip{height:46px;border-radius:14px}
 .lw-l2-on .lw-acct-panel{left:auto !important;right:0 !important;top:54px !important}
+/* Agent 面板从右上那一排下面开始，那一排不用让位；打开时管理员的渠道余额卡片先收起来 */
+.lw-l2-on .lw-as{top:72px !important}
+.lw-l2-agent .lw-acct-sitestack{visibility:hidden !important}
 .lw-l2-on .canvas-balance-stack{top:68px !important;left:auto !important;right:var(--l2-acct-right,14px) !important}
 @media (max-width:760px){.lw-l2-dock button{width:44px}.lw-l2-name b{max-width:120px}}
 `;
@@ -250,11 +253,12 @@
     if (k) { const pct = `${Math.round(k * 100)}%`; if (ui.pct.textContent !== pct) ui.pct.textContent = pct; }
     ui.map.classList.toggle("is-on", !!oldButton((l) => l === "关闭小地图"));
 
-    // 右上：Agent 面板打开时整排往左让开；从右往左依次是 头像、Agent/设置、站点·价格表
+    // 右上：从右往左依次是 头像、Agent/设置、站点·价格表；位置固定，Agent 面板在它们下面打开
     const panel = document.querySelector(".lw-as");
     const agentOpen = !!panel && panel.style.display !== "none" && !panel.classList.contains("is-closed");
     ui.agent.classList.toggle("is-on", agentOpen);
-    const base = agentOpen ? Math.round(window.innerWidth - panel.getBoundingClientRect().left) + 12 : 14;
+    document.documentElement.classList.toggle("lw-l2-agent", agentOpen);
+    const base = 14;
     document.documentElement.style.setProperty("--l2-acct-right", `${base}px`);
     const acct = document.querySelector(".lw-acct");
     const acctW = acct ? Math.round(acct.getBoundingClientRect().width) : 0;
