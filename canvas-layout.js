@@ -54,6 +54,8 @@
 .lw-l2-on .lw-l2-sitebar button[aria-label="打开模型价格表"]{display:inline-flex !important;flex-direction:row !important;align-items:center !important;width:auto !important;padding:0 10px !important;gap:6px;border-radius:9px !important;color:var(--l2-ink) !important}
 .lw-l2-on .lw-l2-sitebar button[aria-label="打开模型价格表"]::after{content:"价格表";font-size:13px;font-weight:600}
 .lw-l2-on .lw-acct{left:auto !important;top:14px !important;right:var(--l2-acct-right,14px) !important}
+.lw-l2-on .lw-acct{display:flex !important;flex-direction:column;align-items:flex-end}
+.lw-l2-on .lw-acct-sitestack{align-items:flex-end !important}
 .lw-l2-on .lw-acct-chip{height:46px;border-radius:14px}
 .lw-l2-on .lw-acct-panel{left:auto !important;right:0 !important;top:54px !important}
 /* Agent 面板从右上那一排下面开始，那一排不用让位；打开时管理员的渠道余额卡片先收起来 */
@@ -214,19 +216,19 @@
   // 原状态条：小地图按钮和缩放比例已经在左下缩放条里，这里藏起来；多出来的分隔线也藏掉。
   function tidySiteBar(shell) {
     const kids = [...shell.children];
+    const isSep = (el) => el.classList.contains("w-px") || el.classList.contains("canvas-price-table-divider");
     for (const el of kids) {
       const label = el.getAttribute?.("aria-label") || "";
-      const isZoomText = !label && /^\s*\d+%\s*$/.test(el.textContent || "");
+      const isZoomText = !label && !isSep(el) && /^\s*\d+%\s*$/.test(el.textContent || "");
       if (/小地图$/.test(label) || isZoomText) el.setAttribute("data-l2-off", "");
     }
-    let prevSep = true;
-    const visible = kids.filter((el) => !el.hasAttribute("data-l2-off") || el.classList.contains("w-px"));
-    visible.forEach((el, i) => {
-      if (!el.classList.contains("w-px")) { prevSep = false; return; }
-      const nextReal = visible.slice(i + 1).find((x) => !x.classList.contains("w-px"));
-      const off = prevSep || !nextReal;
-      el.toggleAttribute("data-l2-off", off);
-      if (!off) prevSep = true;
+    // 分隔线只留在两个看得见的按钮之间
+    const shown = kids.filter((el) => isSep(el) || !el.hasAttribute("data-l2-off"));
+    shown.forEach((el, i) => {
+      if (!isSep(el)) return;
+      const prev = shown.slice(0, i).reverse().find((x) => !isSep(x) || !x.hasAttribute("data-l2-off"));
+      const next = shown.slice(i + 1).find((x) => !isSep(x));
+      el.toggleAttribute("data-l2-off", !prev || isSep(prev) || !next);
     });
   }
 
@@ -260,8 +262,9 @@
     document.documentElement.classList.toggle("lw-l2-agent", agentOpen);
     const base = 14;
     document.documentElement.style.setProperty("--l2-acct-right", `${base}px`);
-    const acct = document.querySelector(".lw-acct");
-    const acctW = acct ? Math.round(acct.getBoundingClientRect().width) : 0;
+    // 只按头像按钮本身的宽度排（下面的余额卡片可能更宽，不能算进去，否则这一排会离右边一大截）
+    const chip = document.querySelector('.lw-acct button[data-act="toggle"]') || document.querySelector(".lw-acct");
+    const acctW = chip ? Math.round(chip.getBoundingClientRect().width) : 0;
     const rightPos = base + (acctW ? acctW + 8 : 0);
     ui.right.style.right = `${rightPos}px`;
     const shell = document.querySelector(".canvas-price-table-shell");
