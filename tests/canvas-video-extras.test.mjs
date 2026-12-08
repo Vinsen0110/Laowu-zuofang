@@ -14,7 +14,7 @@ test("opening a project creates the video folders too", () => {
 });
 
 test("a finished video the browser cannot download is fetched through our server", () => {
-    assert.match(bundle, /const i=await lwFetchVideoViaServer\(e,l\.signal\);if\(i\)return await \$W\(i\),\{blob:i\}/);
+    assert.match(bundle, /const i=await lwFetchVideoViaServer\(e,l\.signal\);if\(i\)return await \$W\(i\),\{blob:i,lwRemoteUrl:e\}/);
     assert.match(bundle, /return\/\^https\?:\/\.test\(t\.content\)\?await lwFetchVideoViaServer\(t\.content\):null\}/, "saving the project retries the same way");
     assert.match(server, /requestUrl\.pathname === "\/api\/apimart-video"\) \{\n\s+await proxyApiMartVideo\(request, response, requestUrl\);/);
     assert.deepEqual(cleanClientLog({ kind: "video-download", host: "x.example", status: 502 }), { kind: "video-download", host: "x.example", status: 502 });
@@ -61,4 +61,47 @@ test("a stalled video download no longer leaves the node generating", async (t) 
     await new Promise(setImmediate);
     await new Promise(setImmediate);
     assert.equal(second.blob, blob);
+});
+
+// 2026-12-08：Mart 已出好视频（task_01M9A83W…），画布 15:18:49 收到「完成」后一直转圈 100 多分钟，
+// 服务器没收到任何下载转发。拿到视频后读宽高（等 loadedmetadata）和存进浏览器都没有时限；
+// 标签页在后台时 Chrome 可能不加载视频。现在读宽高 10 秒、存储 30 秒，超时就用默认尺寸 / 链接显示。
+test("a finished video is shown even if reading its size or saving it hangs", async (t) => {
+    const fn = (name, next) => {
+        let start = bundle.indexOf(`function ${name}(`);
+        if (bundle.slice(start - 6, start) === "async ") start -= 6;
+        return bundle.slice(start, bundle.indexOf(next, start));
+    };
+    assert.match(bundle, /const i=await Ln\.get\(e,\{responseType:"blob",signal:r\.signal,onDownloadProgress:a\}\);return await \$W\(i\.data\),\{blob:i\.data,lwRemoteUrl:e\}/);
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    // A video element that never reports anything.
+    const silent = { createElement: () => ({}) };
+    const readSize = new Function("document", `${fn("z$e", "function k$e(")}; return z$e;`)(silent);
+    let size;
+    readSize("blob:x").then((r) => { size = r; });
+    t.mock.timers.tick(10_000);
+    await new Promise(setImmediate);
+    assert.deepEqual(size, { width: 1280, height: 720, durationMs: undefined });
+    const readLength = new Function("document", `${fn("k$e", "const L$e=")}; return k$e;`)(silent);
+    let length;
+    readLength("blob:x").then((r) => { length = r; });
+    t.mock.timers.tick(10_000);
+    await new Promise(setImmediate);
+    assert.deepEqual(length, { durationMs: undefined });
+    // Saving into browser storage never finishes: shown from its link after 30 s, and reported.
+    const reports = [];
+    const save = new Function("Ks", "lwReportVideoDownload", "URL", `${fn("gM", "async function lTe(")}; return gM;`)(
+        () => new Promise(() => {}), (...a) => reports.push(a), { createObjectURL: () => "blob:mem" });
+    const blob = new Blob(["v"], { type: "video/mp4" });
+    let shown;
+    save({ blob, lwRemoteUrl: "https://upload.getapib.org/v.mp4", lwTaskId: "task_1" }).then((r) => { shown = r; });
+    await new Promise(setImmediate);
+    t.mock.timers.tick(30_000);
+    await new Promise(setImmediate);
+    assert.deepEqual(shown, { url: "https://upload.getapib.org/v.mp4", storageKey: "", bytes: 1, mimeType: "video/mp4", lwTaskId: "task_1" });
+    assert.deepEqual(reports, [["https://upload.getapib.org/v.mp4", "save-timeout"]]);
+    // Saving works: the stored copy is used as before.
+    const quick = new Function("Ks", "lwReportVideoDownload", "URL", `${fn("gM", "async function lTe(")}; return gM;`)(
+        async () => ({ url: "blob:saved", storageKey: "video:1" }), () => {}, {});
+    assert.deepEqual(await quick({ blob, lwTaskId: "task_1" }), { url: "blob:saved", storageKey: "video:1", lwTaskId: "task_1" });
 });
