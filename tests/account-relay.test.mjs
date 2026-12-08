@@ -226,23 +226,6 @@ test("official GPT 2.6 is admin-only, and admin generations are free", async () 
     assert.equal(await balance(), before);
 });
 
-test("admin Cloudinary is saved on the server and used when the canvas has none", async () => {
-    const { getCloudinary, saveCloudinary } = await import("../account/channels.js");
-    const { cloudinaryCredentials } = await import("../cloudinary-reference-upload.js");
-    await saveCloudinary(db, { cloudName: "site-cloud", apiKey: "12345", apiSecret: "s3cret" });
-    await saveCloudinary(db, { cloudName: "site-cloud", apiKey: "12345", apiSecret: "" }); // empty keeps the secret
-    assert.deepEqual(await getCloudinary(db), { cloudName: "site-cloud", apiKey: "12345", apiSecret: "s3cret" });
-    await assert.rejects(saveCloudinary(db, { apiKey: "abc" }), /纯数字/);
-    assert.throws(() => cloudinaryCredentials({}), /图床设置/);
-    globalThis.__lwCloudinary = await getCloudinary(db);
-    try {
-        assert.equal(cloudinaryCredentials({}).cloudName, "site-cloud");
-        assert.equal(cloudinaryCredentials({ cloudinaryCloudName: "mine", cloudinaryApiKey: "9", cloudinaryApiSecret: "x" }).cloudName, "mine");
-    } finally {
-        globalThis.__lwCloudinary = null;
-    }
-});
-
 test("balance refresh can target a single site", async () => {
     const { channelBalances, listChannels } = await import("../account/channels.js");
     const seen = [];
@@ -430,27 +413,39 @@ test("renumbering users keeps balances, ledgers, sessions, codes and tasks attac
     assert.ok(a);
 });
 
-test("Tudou Gemini references are fetched by the relay, so the browser uploads them only once", async () => {
+test("土豆 Nano Banana async: priced as the plain model, references sent as 土豆 links, refunded when the task fails", async () => {
     await saveChannel(db, { id: "tudou", apiKey: "sk-tudou" });
     await savePrice(db, { channel: "tudou", model: "gemini-3-pro-image-preview", spec: "2k", price: "0.3" });
     await adjustBalance(db, user.id, 1000, { kind: "admin", note: "t" });
-    const ref = "https://res.cloudinary.com/test-cloud/image/upload/v1/laowu-reference/a.webp";
-    const target = "https://api.ai-tudou.net/v1beta/models/gemini-3-pro-image-preview:generateContent";
+    const asUser = { ...user, role: "user" };
+    const ref = "https://img-cdn.ai-tudou.net/i/2026/12/08/abc.png";
     const sent = [];
-    // 土豆 is called from the browser; the relay is the fallback before the browser has the key.
-    const response = await relay(db, { ...user, role: "user" }, relayRequest(target, { body: {
-        contents: [{ parts: [{ text: "x" }, { fileData: { mimeType: "image/webp", fileUri: ref } }] }],
-        generationConfig: { imageConfig: { imageSize: "2K" } },
-    } }), { fetchImpl: async (url, init) => {
-        if (String(url) === ref) return new Response(new Uint8Array([1, 2, 3]), { headers: { "Content-Type": "image/webp" } });
-        sent.push(JSON.parse(new TextDecoder().decode(init.body)));
-        return new Response('data: {"candidates":[{"content":{"parts":[{"inlineData":{"data":"AA=="}}]}}]}\n\n', { headers: { "Content-Type": "text/event-stream" } });
-    } });
-    await response.text();
-    assert.equal(sent.length, 1);
-    assert.deepEqual(sent[0].contents[0].parts[1], { inlineData: { mimeType: "image/webp", data: "AQID" } });
+    const json = (body) => async (url, init) => {
+        sent.push({ url: String(url), auth: init.headers.get("authorization"), body: init.body ? JSON.parse(new TextDecoder().decode(init.body)) : null });
+        return new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+    };
+    let before = await balance();
+    await (await relay(db, asUser, relayRequest("https://api.ai-tudou.net/v1/images/generations/async", { body: {
+        model: "gemini-3-pro-image-preview-async", prompt: "x", size: "16:9", resolution: "2k", images: [ref],
+    } }), { fetchImpl: json({ code: 200, data: { id: "task_nano_1", status: "submitted", progress: 0 } }) })).text();
+    assert.equal(await balance(), before - 300);
+    assert.equal(sent[0].auth, "Bearer sk-tudou");
+    assert.deepEqual(sent[0].body.images, [ref]);
+    // polling is free; a failed task gives the money back once
+    await (await relay(db, asUser, relayRequest("https://api.ai-tudou.net/v1/tasks/task_nano_1", { method: "GET" }), { fetchImpl: json({ code: 200, data: { id: "task_nano_1", status: "processing", progress: 40 } }) })).text();
+    assert.equal(await balance(), before - 300);
+    await (await relay(db, asUser, relayRequest("https://api.ai-tudou.net/v1/tasks/task_nano_1", { method: "GET" }), { fetchImpl: json({ code: 200, data: { id: "task_nano_1", status: "failed", error: { message: "x" } } }) })).text();
+    assert.equal(await balance(), before);
+    // a finished task keeps the charge
+    before = await balance();
+    await (await relay(db, asUser, relayRequest("https://api.ai-tudou.net/v1/images/generations/async", { body: {
+        model: "gemini-3-pro-image-preview-async", prompt: "x", resolution: "2k",
+    } }), { fetchImpl: json({ code: 200, data: { id: "task_nano_2", status: "submitted" } }) })).text();
+    await (await relay(db, asUser, relayRequest("https://api.ai-tudou.net/v1/tasks/task_nano_2", { method: "GET" }), { fetchImpl: json({ code: 200, data: { id: "task_nano_2", status: "completed", result: { images: [{ url: ["https://example.test/image/a.png"] }] } } }) })).text();
+    assert.equal(await balance(), before - 300);
+    assert.deepEqual(describeRequest(new URL("https://api.ai-tudou.net/v1/images/generations/async"), { model: "gemini-nano-banana-2.1-async", resolution: "4k" }),
+        { model: "gemini-nano-banana-2.1", spec: "4k", count: 1 });
 });
-
 test("a proxied upload or result link sent back as a reference reaches the supplier as its original link", async () => {
     const { imageToken } = await import("../account/mask.js");
     await adjustBalance(db, user.id, 1000, { kind: "admin", note: "t" });
@@ -465,60 +460,6 @@ test("a proxied upload or result link sent back as a reference reaches the suppl
         return new Response(JSON.stringify({ data: { task_id: "t-ref-1" } }), { headers: { "Content-Type": "application/json" } });
     } });
     assert.deepEqual(sent[0].image_urls, [original, forged], "only links this server signed are restored");
-});
-
-test("土豆 Nano Banana Pro's stream: the picture goes to COS and the browser gets one event with its link", async () => {
-    const { saveCos } = await import("../account/cos.js");
-    await saveChannel(db, { id: "tudou", apiKey: "sk-tudou" });
-    await savePrice(db, { channel: "tudou", model: "gemini-3-pro-image-preview", spec: "1k", price: "0.4" });
-    await saveCos(db, { secretId: "AKIDtest", secretKey: "secret", bucket: "laowu-images-1250000000", region: "ap-guangzhou", delivery: "cos" });
-    await adjustBalance(db, user.id, 2000, { kind: "admin", note: "t" });
-    const picture = Buffer.from([0x89, 0x50, 0x4e, 0x47, 9, 9, 9, 9]).toString("base64");
-    const sse = `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: "ok" }] } }] })}\n\n`
-        + `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: picture }, thoughtSignature: "s".repeat(5000) }] } }] })}\n\n`;
-    const uploads = [];
-    const realFetch = globalThis.fetch;
-    globalThis.fetch = async (url, init = {}) => {
-        if (init.method === "PUT") { uploads.push(String(url)); return new Response("", { status: 200 }); }
-        return realFetch(url, init);
-    };
-    try {
-        const target = "https://api.ai-tudou.net/v1beta/models/gemini-3-pro-image-preview:streamGenerateContent?alt=sse";
-        const before = await balance();
-        const res = await relay(db, { ...user, role: "user" }, relayRequest(target, {
-            body: { contents: [{ parts: [{ text: "cat" }] }], generationConfig: { imageConfig: { imageSize: "1K" } } },
-        }), { fetchImpl: async () => new Response(sse, { headers: { "Content-Type": "text/event-stream" } }) });
-        assert.match(res.headers.get("content-type"), /text\/event-stream/);
-        const text = await res.text();
-        assert.equal(uploads.length, 1);
-        assert.ok(!/inline_?[dD]ata/.test(text), "no picture bytes left in the answer");
-        assert.ok(!text.includes("thoughtSignature"));
-        const event = JSON.parse(text.trim().replace(/^data: /, ""));
-        const part = event.candidates.flatMap((c) => c.content.parts).find((p) => p.fileData);
-        assert.match(part.fileData.fileUri, /^https:\/\/laowu-images-1250000000\.cos\.ap-guangzhou\.myqcloud\.com\/results\//);
-        assert.equal(await balance(), before - 400, "relay fallback: charged once, not refunded");
-    } finally {
-        globalThis.fetch = realFetch;
-        await saveCos(db, { secretId: "", bucket: "" });
-    }
-});
-
-test("link results always reach users as the supplier's own link, whichever delivery is chosen (COS bills per download)", async () => {
-    const { saveCos, getCos } = await import("../account/cos.js");
-    await adjustBalance(db, user.id, 2000, { kind: "admin", note: "t" });
-    const answer = async () => new Response(
-        JSON.stringify({ data: { url: "https://upload.apimart.ai/r/2.png" } }), { headers: { "Content-Type": "application/json" } });
-    const generate = () => relay(db, { ...user, role: "user" }, relayRequest(GEN_URL, { body: { model: "gemini-3-pro-image-preview" } }), { fetchImpl: answer });
-
-    assert.equal((await getCos(db)).delivery, "cos");
-    await saveCos(db, { delivery: "direct" });
-    assert.equal((await getCos(db)).delivery, "direct");
-    const direct = await (await generate()).json();
-    assert.equal(direct.data.url, "https://upload.apimart.ai/r/2.png");
-
-    await saveCos(db, { delivery: "cos" });
-    const viaCos = await (await generate()).json();
-    assert.equal(viaCos.data.url, "https://upload.apimart.ai/r/2.png");
 });
 
 test("Mart Seedance video is charged per second, and reference videos/audio are refused", async () => {

@@ -18,6 +18,8 @@ function inputImages(p) {
 // Muse Video takes 2–10 s (others start at 4, which Mart enforces itself).
 function videoSeconds(p) {
     const value = Math.ceil(Number(p.duration));
+    // A negative length means "let the model decide", which the platform bills at the longest.
+    if (Number.isFinite(value) && value < 0) return 30;
     return Number.isFinite(value) && value > 0 ? Math.min(Math.max(value, 2), 30) : 5;
 }
 
@@ -33,17 +35,25 @@ function pixelResolution(size) {
 export function describeRequest(target, payload) {
     const p = payload && typeof payload === "object" ? payload : {};
     const path = target.pathname;
+    // Where the address names the model, that is the one the platform runs: a different
+    // "model" slipped into the body must not set the price.
     const model = String(
-        p.model
-        || path.match(/\/models\/([^/:]+)/)?.[1]
+        path.match(/\/models\/([^/:]+)/)?.[1]
         || path.match(/\/openapi\/v2\/([^/]+)/)?.[1]
+        || p.model
         || "",
-    ).split("::").at(-1).trim();
+    ).split("::").at(-1).trim()
+        // 土豆's async Nano Banana names ("gemini-3-pro-image-preview-async") cost the same as the plain ones.
+        .replace(/^(gemini-.+)-async$/, "$1");
+    // Each platform reads one of these fields. When a request carries several that disagree,
+    // the dearest one is charged, so an extra cheap value cannot lower the price.
+    const sizes = [p.generationConfig?.imageConfig?.imageSize, p.resolution, p.imageSize, p.image_size]
+        .filter((v) => v != null && v !== "")
+        .map((v) => String(v).trim().toLowerCase());
+    const rank = (v) => ["1k", "2k", "4k"].indexOf(v);
+    const stated = sizes.length ? sizes.reduce((a, b) => (rank(b) > rank(a) ? b : a)) : null;
     const resolution = String(
-        p.resolution
-        ?? p.imageSize
-        ?? p.image_size
-        ?? p.generationConfig?.imageConfig?.imageSize
+        stated
         // Grsai 2.6 with ratio "auto" sends no size at all: priced as 1K.
         ?? (p.aspectRatio === "auto" && /^gpt-image-2\.6-(flare|sunburst)$/.test(model) ? "1k" : pixelResolution(p.aspectRatio)),
     ).trim().toLowerCase();

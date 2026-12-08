@@ -36,8 +36,9 @@ function tudouRows() {
         ["Nano Banana 2.1", "gemini-nano-banana-2.1", [0.088, 0.088, 0.11]],
         ["Nano Banana Pro", "gemini-3-pro-image-preview", [0.1, 0.1, 0.14]],
     ]) {
-        RES.forEach((r, i) => rows.push(row("tudou", name, `${TUDOU_ORIGIN}/v1beta/models/${backend}:generateContent`,
-            { generationConfig: { imageConfig: { imageSize: r.toUpperCase() } } }, prices[i], "CNY")));
+        // Async endpoint (since 2026-12); describe.js prices "<backend>-async" as <backend>.
+        RES.forEach((r, i) => rows.push(row("tudou", name, `${TUDOU_ORIGIN}/v1/images/generations/async`,
+            { model: `${backend}-async`, resolution: r }, prices[i], "CNY")));
     }
     // 土豆 2.6 costs the same for both variants, every resolution and quality, so it has one
     // catch-all price (spec ""), saved for Flare and, through `also`, for Sunburst. It is a

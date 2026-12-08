@@ -1,16 +1,14 @@
-// HTTP routes for /api/account/*. Uses web-standard Request/Response so the
-// same code runs on Vercel and in the local preview server.
+// HTTP routes for /api/account/*. Uses web-standard Request/Response; the server
+// (local-preview-server.mjs) turns Node requests into these.
 
 import { USD_TO_CNY, priceCatalog, withPriceAliases } from "./catalog.js";
-import { CHANNELS, channelBalances, channelConfig, deletePrice, getCloudinary, getMailSettings, listChannels, listPrices, saveChannel, saveCloudinary, saveMailSettings, savePrice, savePrices } from "./channels.js";
+import { CHANNELS, channelBalances, channelConfig, deletePrice, getMailSettings, listChannels, listPrices, saveChannel, saveMailSettings, savePrice, savePrices } from "./channels.js";
 import { setResendKey } from "./mailer.js";
 import { getDatabase } from "./db.js";
 import { checkLowBalances } from "./alerts.js";
 import { ADMIN_ONLY_CHANNELS, relay } from "./relay.js";
-import { chargeDirect, refundDirect } from "./direct.js";
 import { recordClientLog } from "./client-log.js";
-import { verifyImageToken } from "./mask.js";
-import { getCos, publicCos, saveCos, testCos } from "./cos.js";
+import { scrubText, verifyImageToken } from "./mask.js";
 import { consumeCode, markVerified, requestCode, resetPassword } from "./verify.js";
 import {
     AccountError,
@@ -129,12 +127,7 @@ async function uploadToTudou(db, request) {
 
 export async function handleAccountRequest(request, { db: injectedDb } = {}) {
     const url = new URL(request.url);
-    // On Vercel the rewrite passes the sub-path as ?path=...; locally it stays in the URL path.
-    const rewritten = url.searchParams.get("path");
-    url.searchParams.delete("path");
-    const path = rewritten != null
-        ? `/${rewritten.replace(/^\/+/, "")}`
-        : url.pathname.replace(/^\/api\/account/, "") || "/";
+    const path = url.pathname.replace(/^\/api\/account/, "") || "/";
     const method = request.method.toUpperCase();
 
     try {
@@ -148,9 +141,17 @@ export async function handleAccountRequest(request, { db: injectedDb } = {}) {
         }
         const token = readCookie(request, COOKIE);
 
-        // ---- daily cron (vercel.json): supplier balance alerts ----
+        // ---- daily cron (deploy/server-setup.sh): supplier balance alerts ----
+        // Only the server's own cron may run it: it calls 127.0.0.1 directly, so its request has
+        // no X-Forwarded-For (everything from outside comes through the proxy, which adds one).
+        // "Authorization: Bearer $CRON_SECRET" also works, for a cron on another machine.
         if (path === "/cron/balances" && method === "GET") {
-            return json(200, await checkLowBalances(db, { minIntervalMs: 0 }));
+            const secret = String(process.env.CRON_SECRET || "");
+            const viaSecret = Boolean(secret) && request.headers.get("authorization") === `Bearer ${secret}`;
+            const local = !request.headers.get("x-forwarded-for") && !request.headers.get("x-real-ip");
+            if (!viaSecret && !local) throw new AccountError(404, "not_found", "接口不存在");
+            await checkLowBalances(db, { minIntervalMs: 0 });
+            return json(200, { ok: true });
         }
 
         // ---- public ----
@@ -214,25 +215,14 @@ export async function handleAccountRequest(request, { db: injectedDb } = {}) {
         if (path === "/relay") {
             return await relay(db, me, request);
         }
-        // 土豆 straight from the browser (no relay, no COS): its key, and charge / refund per generation.
-        if (path === "/tudou-key" && method === "GET") {
-            const tudou = await channelConfig(db, "tudou");
-            return json(200, { apiKey: tudou.enabled ? tudou.apiKey : "" });
-        }
-        // 土豆's own upload (uploads.ai-tudou.net) has no CORS, so the browser sends GPT 2.6
-        // reference images here and this server passes them on with the site key.
+        // 土豆's own upload (uploads.ai-tudou.net) has no CORS, so the browser sends 土豆
+        // reference images here and this server passes them on with the site key (free, 24 h links).
         if (path === "/tudou-upload" && method === "POST") {
             return json(200, await uploadToTudou(db, request));
         }
         // Canvas health reports (canvas-health.js) for the server log.
         if (path === "/client-log" && method === "POST") {
             return json(200, await recordClientLog(me, request));
-        }
-        if (path === "/direct/charge" && method === "POST") {
-            return json(200, await chargeDirect(db, me, await body(request)));
-        }
-        if (path === "/direct/refund" && method === "POST") {
-            return json(200, await refundDirect(db, me, await body(request)));
         }
         if (path === "/img" && method === "GET") {
             // Result images for users, fetched here so the supplier never shows in the browser.
@@ -245,6 +235,7 @@ export async function handleAccountRequest(request, { db: injectedDb } = {}) {
                 headers: {
                     "Content-Type": upstream.headers.get("content-type") || "application/octet-stream",
                     "Cache-Control": "private, max-age=86400",
+                    "X-Content-Type-Options": "nosniff",
                 },
             });
         }
@@ -265,7 +256,9 @@ export async function handleAccountRequest(request, { db: injectedDb } = {}) {
             return json(200, { items });
         }
         if (path === "/ledger" && method === "GET") {
-            return json(200, { items: await ledger(db, me.id, url.searchParams.get("limit")) });
+            // Notes are written with the channel's internal name; users only ever see "渠道 N".
+            const items = await ledger(db, me.id, url.searchParams.get("limit"));
+            return json(200, { items: me.role === "admin" ? items : items.map((i) => ({ ...i, note: scrubText(i.note) })) });
         }
         if (path === "/redeem" && method === "POST") {
             const { code } = await body(request);
@@ -348,15 +341,6 @@ export async function handleAccountRequest(request, { db: injectedDb } = {}) {
                 const { key, ...rest } = saved;
                 return json(200, rest);
             }
-            if (path === "/admin/cos" && method === "GET") {
-                return json(200, publicCos(await getCos(db)));
-            }
-            if (path === "/admin/cos" && method === "POST") {
-                return json(200, publicCos(await saveCos(db, await body(request))));
-            }
-            if (path === "/admin/cos/test" && method === "POST") {
-                return json(200, await testCos(await getCos(db)));
-            }
             // The eye next to a key box on the admin page: the saved key, so it can be copied.
             if (path === "/admin/secret" && method === "GET") {
                 const item = url.searchParams.get("item") || "";
@@ -366,16 +350,8 @@ export async function handleAccountRequest(request, { db: injectedDb } = {}) {
                     const c = await channelConfig(db, id);
                     value = field === "apiKey2" ? c.apiKey2 : c.apiKey;
                 } else if (item === "mail") value = (await getMailSettings(db)).key;
-                else if (item === "cloudinary") value = (await getCloudinary(db)).apiSecret;
-                else if (item === "cos") value = (await getCos(db)).secretKey;
                 else throw new AccountError(400, "bad_item", "不认识的密钥");
                 return json(200, { value: value || "" }, { "Cache-Control": "no-store" });
-            }
-            if (path === "/admin/cloudinary" && method === "GET") {
-                return json(200, await getCloudinary(db));
-            }
-            if (path === "/admin/cloudinary" && method === "POST") {
-                return json(200, await saveCloudinary(db, await body(request)));
             }
             if (path === "/admin/price-catalog" && method === "GET") {
                 return json(200, { fx: USD_TO_CNY, rows: priceCatalog(), prices: await listPrices(db) });

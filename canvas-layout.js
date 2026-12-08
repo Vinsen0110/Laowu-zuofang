@@ -49,6 +49,11 @@
 .lw-l2-on .lw-l2-hide{opacity:0 !important;pointer-events:none !important}
 .lw-l2-on .lw-as-edge{display:none !important}
 .lw-l2-on .lw-l2-sitebar{position:fixed !important;top:14px !important;bottom:auto !important;left:auto !important;z-index:900 !important}
+/* 状态条到了屏幕顶上，它的两个弹层（切换渠道、价格表）改成往下开，不然会开到屏幕外面 */
+.lw-l2-on .lw-l2-sitebar .canvas-site-menu{top:calc(100% + 8px) !important;bottom:auto !important}
+.lw-l2-on .lw-l2-sitebar .canvas-price-table-panel{top:calc(100% + 10px) !important;bottom:auto !important}
+/* 价格表打开时盖在右上角账户区（管理员的渠道余额小条）上面 */
+.lw-l2-on .lw-l2-sitebar:has(.canvas-price-table-host.is-open){z-index:2147483001 !important}
 .lw-l2-on .lw-l2-sitebar .canvas-price-table-shell{height:46px;border-radius:14px}
 .lw-l2-on .lw-l2-sitebar [data-l2-off]{display:none !important}
 .lw-l2-on .lw-l2-sitebar button[aria-label="打开模型价格表"]{display:inline-flex !important;flex-direction:row !important;align-items:center !important;width:auto !important;padding:0 10px !important;gap:6px;border-radius:9px !important;color:var(--l2-ink) !important}

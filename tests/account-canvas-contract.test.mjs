@@ -19,8 +19,8 @@ test("the 固定/官方 selector only shows when there is more than one mode", (
     assert.ok(uses.length >= 6);
 });
 
-test("admins get no 图床 page, nor users while Grsai is off; users get a refund hint on failures", () => {
-    assert.match(bundle, /globalThis\.__lwIsAdmin===true\|\|!siteVisible\("grsai"\)\?null:y\.jsx\(nL,\{active:t==="hosting"/);
+test("nobody gets an image-host (图床) settings page; users get a refund hint on failures", () => {
+    assert.doesNotMatch(bundle, /t==="hosting"|图床设置|api-hosting/);
     assert.match(bundle, /globalThis\.__lwIsAdmin===true\|\|\/已退回\/\.test\(e\.metadata\?\.errorDetails\|\|""\)\?null:y\.jsx\("div",\{className:"canvas-refund-hint"/);
 });
 
@@ -44,5 +44,6 @@ test("background tabs keep polling at full speed; badge stays out of the image v
 test("developer tools are blocked for users and guests, never for the admin", () => {
     assert.match(accountUi, /if \(admin\) stopDevtoolsGuard\(\); else startDevtoolsGuard\(\);/);
     assert.match(accountUi, /event\.key === "F12"/);
-    assert.match(accountUi, /globalThis\.__lwTudouKey = "";\n    document\.documentElement\.innerHTML/);
+    assert.match(accountUi, /devtoolsLocked = true;\n    document\.documentElement\.innerHTML/);
+    assert.doesNotMatch(accountUi, /__lwTudouKey|__lwDirect|tudou-key/);
 });

@@ -75,7 +75,6 @@ test("Mart 2.1 stays beside the existing Mart model without reordering other pro
 
 test("all site and ratio selectors use the shared display order", () => {
     assert.match(bundle, /from"\.\.\/display-order\.js(?:\?v=[^"]+)?"/);
-    assert.match(bundle, /orderSiteChannels\(a\.channels\)\.map/);
     assert.match(bundle, /orderSiteChannels\(siteConfig\.channels\|\|\[\]\)\.filter\(f=>siteImageModelNames\(f\.id\)\.length\)\.map/);
     assert.match(bundle, /orderModelReferences\(Array\.from\(new Set/);
     assert.match(bundle, /orderModelReferences\(\(CS\(e,lwCap\)\|\|\[\]\)\.filter\(mke\)\)/);

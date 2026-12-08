@@ -338,43 +338,20 @@ button.lw-gate-face:hover{transform:scale(1.04)}
     });
     let data = {};
     try { data = await response.json(); } catch (_) { /* empty */ }
-    if (!response.ok) throw new Error(data?.error?.message || `请求失败（${response.status}）`);
-    return data;
-  }
-
-  // 土豆 straight from the browser: the canvas asks to be charged before it sends a
-  // generation, and refunded when 土豆 fails. The admin is never charged.
-  globalThis.__lwDirectCharge = async (url, body) => {
-    let result;
-    try {
-      // The server prices by model / size / count only; Nano Banana requests carry their
-      // reference images inline, which would only make this call megabytes long.
-      const summary = body && typeof body === "object" ? JSON.parse(JSON.stringify(body, (k, v) => (k === "inlineData" ? undefined : v))) : body;
-      result = await api("/direct/charge", { method: "POST", body: { url, body: summary } });
-    } catch (error) {
-      if (/余额不足/.test(error.message)) window.dispatchEvent(new CustomEvent("lw-insufficient"));
+    if (!response.ok) {
+      const error = new Error(data?.error?.message || `请求失败（${response.status}）`);
+      error.status = response.status;
       throw error;
     }
-    // Users see their new balance; the admin sees the 土豆 site balance refresh.
-    window.dispatchEvent(new CustomEvent("lw-balance-changed", { detail: { url } }));
-    return result.ref || "";
-  };
-  globalThis.__lwDirectRefund = async (ref, reason) => {
-    if (!ref) return;
-    try {
-      const result = await api("/direct/refund", { method: "POST", body: { ref, reason } });
-      if (result.refunded > 0) window.dispatchEvent(new CustomEvent("lw-refunded", { detail: { amount: result.refunded } }));
-    } catch (error) {
-      console.error("土豆退款失败：", error.message);
-    }
-  };
+    return data;
+  }
 
   const SITE_SHORT = { tudou: "土豆", apimart: "Mart", grsai: "Grsai", runninghub: "RH", wandapi: "Wand" };
 
   // GPT Image 2.6 "official" mode (Mart) is admin-only. The app bundle reads this flag
   // and the shared option list; the server refuses official requests from users.
-  // Users and guests: keep the browser's developer tools shut (the 土豆 key lives in
-  // this page). A determined user can still get around it; the owner accepted that.
+  // Users and guests: keep the browser's developer tools shut. A determined user can
+  // still get around it; the owner accepted that.
   // The admin is never blocked.
   let devtoolsTimer = null;
   let devtoolsLocked = false;
@@ -395,7 +372,6 @@ button.lw-gate-face:hover{transform:scale(1.04)}
   function lockForDevtools() {
     if (devtoolsLocked) return;
     devtoolsLocked = true;
-    globalThis.__lwTudouKey = "";
     document.documentElement.innerHTML = '<head><meta charset="utf-8"><title>老屋作坊</title></head>'
       + '<body style="margin:0;display:grid;place-items:center;height:100vh;font:16px -apple-system,PingFang SC,Microsoft YaHei,sans-serif;background:#f7f7f8;color:#18181b">'
       + '<div style="text-align:center"><p style="font-size:18px;font-weight:600;margin:0 0 8px">请关闭开发者工具</p><p style="margin:0;color:#71717a">关闭后刷新页面即可继续使用</p></div></body>';
@@ -518,9 +494,14 @@ button.lw-gate-face:hover{transform:scale(1.04)}
       await loadLedger();
     } catch (error) {
       box?.classList.remove("is-signing");
-      // The token is spent or revoked: keep the account but fall back to the password box.
-      try { localStorage.setItem(LAST_ACCOUNT_KEY, JSON.stringify({ ...last, deviceToken: "" })); } catch (_) { /* storage blocked */ }
-      message = { type: "error", text: error.message };
+      // Only a clear "no" from the server means the token is spent or revoked: then keep the
+      // account but fall back to the password box. A dropped line or a restarting server
+      // (no status, 429, 5xx) leaves the token alone so the next click works again.
+      const refused = error?.status >= 400 && error.status < 500 && error.status !== 429;
+      if (refused) {
+        try { localStorage.setItem(LAST_ACCOUNT_KEY, JSON.stringify({ ...last, deviceToken: "" })); } catch (_) { /* storage blocked */ }
+      }
+      message = { type: "error", text: refused ? error.message : "网络不稳定，没有登录上，请再点一次" };
     } finally {
       busy = false; render();
     }
@@ -539,21 +520,16 @@ button.lw-gate-face:hover{transform:scale(1.04)}
     }
     clearInterval(siteBalanceTimer);
     siteBalances = null;
-    globalThis.__lwCloudinary = null;
     globalThis.__lwPrices = null;
-    globalThis.__lwTudouKey = "";
     if (user) {
       // Refresh channel visibility when role switches between guest/user/admin.
       loadDisabledSites();
-      // 土豆 is called straight from this browser with the site key (no relay, no COS).
-      api("/tudou-key").then((k) => { globalThis.__lwTudouKey = k.apiKey || ""; }).catch(() => {});
     }
     if (user && user.role !== "admin") {
       // Selling prices for the canvas price display (the relay charges the same table).
       api("/prices").then((r) => { globalThis.__lwPrices = r.items || []; window.dispatchEvent(new Event("lw-prices-loaded")); }).catch(() => {});
     }
     if (user?.role === "admin") {
-      api("/admin/cloudinary").then((c) => { globalThis.__lwCloudinary = c; }).catch(() => {});
       loadSiteBalances(); // once on sign-in; afterwards only the site just used is refreshed
     }
     listeners.forEach((fn) => { try { fn(user); } catch (_) { /* ignore */ } });
@@ -860,7 +836,6 @@ button.lw-gate-face:hover{transform:scale(1.04)}
         ${isAdmin ? `<a class="lw-am-item" href="/admin.html" target="_blank" rel="noopener">${ICON.admin}管理后台<span class="lw-am-kbd">${ICON.ext}</span></a>` : ""}
         <button type="button" class="lw-am-item" data-act="theme">${ICON.moon}深色模式<span class="lw-am-kbd">${document.documentElement.classList.contains("dark") ? "开" : "关"}</span></button>
         ${window.lwSnow ? `<button type="button" class="lw-am-item" data-act="snow">${ICON.snow}画布飘雪<span class="lw-am-kbd">${window.lwSnow.canvasOn() ? "开" : "关"}</span></button>` : ""}
-        <a class="lw-am-item" href="./proxy-help.html" target="_blank" rel="noopener">${ICON.ext}开着代理出图慢？看设置方法</a>
         <button type="button" class="lw-am-item is-danger" data-act="logout">${ICON.out}退出登录</button>
       </div>`;
   }
@@ -1241,9 +1216,11 @@ button.lw-gate-face:hover{transform:scale(1.04)}
     document.body.appendChild(host);
     host.addEventListener("click", onClick);
     host.addEventListener("submit", onSubmit);
+    // Capture phase: the toolbar, the Agent panel and the price table stop this event from
+    // bubbling, and a click on them must still close the menu.
     document.addEventListener("pointerdown", (e) => {
       if (open && !host.contains(e.target)) setOpen(false);
-    });
+    }, true);
     document.addEventListener("keydown", (e) => {
       if (open && e.key === "Escape") {
         setOpen(false);

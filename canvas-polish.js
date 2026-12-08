@@ -160,7 +160,13 @@ body:has(.pointer-events-auto.flex.w-14.flex-col button:hover) .ant-tooltip{disp
     tip.classList.add("is-on");
     const t = tip.getBoundingClientRect();
     if (zone === "left") { tip.style.left = `${r.right + 10}px`; tip.style.top = `${r.top + r.height / 2 - t.height / 2}px`; }
-    else { tip.style.left = `${Math.max(8, r.left + r.width / 2 - t.width / 2)}px`; tip.style.top = `${r.top - t.height - 10}px`; }
+    else {
+      // No room above (the status bar now sits at the top of the screen): show it below.
+      const above = r.top - t.height - 10;
+      tip.classList.toggle("is-above", above >= 4);
+      tip.style.left = `${Math.min(Math.max(8, r.left + r.width / 2 - t.width / 2), window.innerWidth - t.width - 8)}px`;
+      tip.style.top = `${above >= 4 ? above : r.bottom + 10}px`;
+    }
   }
   function hideTip() { tipFor = null; tip.classList.remove("is-on"); }
   document.addEventListener("pointerdown", hideTip, true);

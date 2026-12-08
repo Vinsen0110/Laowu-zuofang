@@ -1,6 +1,6 @@
 // Database access for accounts and balances.
 //
-// Production (Vercel): set DATABASE_URL to the Neon Postgres connection string.
+// Production (the Hong Kong server): DATABASE_URL points at its own Postgres.
 // Local preview: no DATABASE_URL needed — an embedded Postgres (PGlite) stores
 // data in .local-data/pglite so you can test without any cloud setup.
 //
@@ -73,28 +73,13 @@ CREATE TABLE IF NOT EXISTS lw_login_attempts (
 
 let dbPromise = null;
 
-async function openNeon(url) {
-    const { Pool } = await import("@neondatabase/serverless");
-    const pool = new Pool({ connectionString: url });
-    return {
-        kind: "neon",
-        async query(text, params = []) {
-            const result = await pool.query(text, params);
-            return result.rows;
-        },
-        async exec(text) {
-            await pool.query(text);
-        },
-        async close() {
-            await pool.end();
-        },
-    };
-}
-
 // Self-hosted Postgres (the Hong Kong server) uses the regular pg driver.
 async function openPg(url) {
     const { default: pg } = await import("pg");
     const pool = new pg.Pool({ connectionString: url, max: 10 });
+    // An idle connection dropping (the database restarting, say) is reported here; without a
+    // listener it would end the whole process. The pool opens a new connection on the next query.
+    pool.on("error", (error) => console.error("Database connection error:", error?.message || error));
     return {
         kind: "pg",
         async query(text, params = []) {
@@ -136,7 +121,7 @@ async function openPglite(dataDir) {
 export async function openDatabase(options = {}) {
     const url = options.url ?? process.env.DATABASE_URL;
     const db = url
-        ? (process.env.LW_DB_DRIVER === "pg" || !/neon\.tech/i.test(url) ? await openPg(url) : await openNeon(url))
+        ? await openPg(url)
         : await openPglite(options.dataDir ?? process.env.LW_LOCAL_DB_DIR ?? ".local-data/pglite");
     await db.exec(SCHEMA);
     await db.exec(CHANNEL_SCHEMA);

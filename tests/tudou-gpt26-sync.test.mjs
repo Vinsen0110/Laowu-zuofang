@@ -42,13 +42,19 @@ function runtime(hostname = "www.vinsen.top") {
         wA: () => ({ Authorization: "Bearer test" }),
         cn: () => "id",
         reportImageTaskProgress: () => {},
-        lwTudouDirect: async (_config, url, payload, run) => {
-            calls.push({ url, payload });
-            return run();
+        closestTudouAspectRatio: (w, h, list) => list.reduce((best, r) => {
+            const [a, b] = r.split(":").map(Number);
+            const off = Math.abs(Math.log((w / h) / (a / b)));
+            return off < best.off ? { r, off } : best;
+        }, { r: undefined, off: Infinity }).r,
+        isTudouNanoImageConfig: (e) => /nano-banana/.test(String(e?.model || "")),
+        submitImageRequest: async (_config, path, body) => {
+            calls.push({ url: `https://api.ai-tudou.net/v1${path}`, posted: { url: `https://api.ai-tudou.net/v1${path}`, body } });
+            return [{ id: "id", dataUrl: "https://example.test/image/n.png" }];
         },
         Ln: {
             post: async (url, body) => {
-                calls.at(-1).posted = { url, body };
+                calls.push({ url, posted: { url, body } });
                 return { data: { created: 1, data: [{ url: "https://pub-1319f2cb116e4b0a8d8ce240527c6332.r2.dev/image-hub/2026/11/18/a.png" }] } };
             },
         },
@@ -56,7 +62,7 @@ function runtime(hostname = "www.vinsen.top") {
     vm.runInContext(constSource("TUDOU_GPT_ASPECT_RATIOS"), context);
     vm.runInContext(constSource("TUDOU_GPT26_PIXELS"), context);
     for (const name of ["isTudouNano21Model", "tudouResolution", "tudouQuality", "tudouGpt25Variant", "tudouBackendModel",
-        "tudouGptSize", "isTudouGpt26", "tudouGpt26Size", "tudouResultUrl", "tudouGptImagePayload", "_Me", "Qq", "submitTudouGptImages"]) {
+        "tudouGptSize", "isTudouGpt26", "tudouGpt26Size", "tudouResultUrl", "tudouNanoSize", "tudouGptImagePayload", "_Me", "Qq", "submitTudouGptImages"]) {
         vm.runInContext(functionSource(name), context);
     }
     return { context, calls };
@@ -95,18 +101,36 @@ test("text-to-image posts to /images/generations with the variant model, size an
 
 test("image-to-image posts the reference URLs in `image` to /images/edits", async () => {
     const { context, calls } = runtime();
-    const refs = ["https://res.cloudinary.com/x/image/upload/a.png", "https://res.cloudinary.com/x/image/upload/b.png"];
+    const refs = ["https://img-cdn.ai-tudou.net/i/2026/12/08/a.png", "https://img-cdn.ai-tudou.net/i/2026/12/08/b.png"];
     await context.submitTudouGptImages(config({ size: "1:1", quality: "1k" }), "mix", refs, 1);
     assert.equal(calls[0].url, "https://api.ai-tudou.net/v1/images/edits");
     assert.deepEqual(JSON.parse(JSON.stringify(calls[0].posted.body)), { model: "gpt-image-2.6-flare", prompt: "mix", size: "1024x1024", quality: "medium", n: 1, image: refs });
 });
 
-test("only 土豆's R2 result links go through our server; others are untouched", () => {
+test("Nano Banana goes to the async endpoint: -async model, ratio from the 15-ratio table, resolution, reference links", async () => {
+    const { context, calls } = runtime();
+    const refs = ["https://img-cdn.ai-tudou.net/i/2026/12/08/a.png"];
+    await context.submitTudouGptImages({ provider: "tudou", model: "tudou::nano-banana-pro", systemPrompt: "", size: "16:9", quality: "4k" }, "castle", refs, 1);
+    assert.equal(calls[0].url, "https://api.ai-tudou.net/v1/images/generations/async");
+    assert.deepEqual(JSON.parse(JSON.stringify(calls[0].posted.body)), { model: "gemini-3-pro-image-preview-async", prompt: "castle", size: "16:9", resolution: "4k", images: refs });
+    const payload = (patch) => JSON.parse(JSON.stringify(context.tudouGptImagePayload({ provider: "tudou", model: "tudou::nano-banana-2.1", systemPrompt: "", ...patch }, "p", [])));
+    assert.deepEqual(payload({ size: "auto", quality: "1k" }), { model: "gemini-nano-banana-2.1-async", prompt: "p", size: "1:1", resolution: "1k" });
+    assert.equal(payload({ size: "1:4", quality: "2k" }).size, "1:3", "a ratio outside the table takes the closest one");
+    assert.equal(payload({ size: "2:1" }).size, "2:1");
+});
+
+// 2026-12-08: 土豆's image hosts (imagehost / models .ai-tudou.net) first answer from an entry
+// address mainland browsers often cannot reach, while our Hong Kong server fetches a 19.5MB 4K
+// result in about 4 seconds, so every 土豆 result is shown through our server.
+test("土豆 result links (R2 and *.ai-tudou.net) are shown through our server; others are untouched", () => {
     const r2 = "https://pub-fc1a727799c14c8ca8d73d1229fe0f96.r2.dev/image-hub/2026/11/18/d.png";
     assert.equal(runtime().context.tudouResultUrl(r2), `https://www.vinsen.top/api/tudou-image?url=${encodeURIComponent(r2)}`);
     assert.equal(runtime("vinsen0110.github.io").context.tudouResultUrl(r2), `https://www.vinsen.top/api/tudou-image?url=${encodeURIComponent(r2)}`);
     assert.equal(runtime("127.0.0.1").context.tudouResultUrl(r2).startsWith("https://127.0.0.1/api/tudou-image?url="), true);
-    for (const other of ["https://mg.ai-tudou.net/a.png", "https://evil.r2.dev/a.png", "data:image/png;base64,AA=="]) {
+    for (const hosted of ["https://imagehost.ai-tudou.net/p_1/o_2.png", "https://models.ai-tudou.net/generated/task_1_0.png", "https://mg.ai-tudou.net/a.png"]) {
+        assert.equal(runtime().context.tudouResultUrl(hosted), `https://www.vinsen.top/api/tudou-image?url=${encodeURIComponent(hosted)}`);
+    }
+    for (const other of ["https://api.ai-tudou.net/v1/tasks/x", "https://ai-tudou.net.evil.com/a.png", "https://evil.r2.dev/a.png", "data:image/png;base64,AA=="]) {
         assert.equal(runtime().context.tudouResultUrl(other), other);
     }
 });

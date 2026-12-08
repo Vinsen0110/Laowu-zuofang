@@ -173,6 +173,9 @@ function wait(ms, signal) {
 export function runningHubErrorMessage(payload, fallback = "RH 请求失败") {
     const record = payload?.data && typeof payload.data === "object" ? payload.data : payload;
     const code = String(record?.errorCode || payload?.code || "").trim();
+    // The site's own relay answers { error: { message } } (余额不足、未定价、费用已退回…).
+    const relayMessage = typeof payload?.error?.message === "string" ? payload.error.message.trim() : "";
+    if (relayMessage) return relayMessage;
     const rawMessage = String(
         record?.errorMessage
         || payload?.message
@@ -180,6 +183,10 @@ export function runningHubErrorMessage(payload, fallback = "RH 请求失败") {
         || fallback,
     ).trim();
 
+    // Key and balance trouble is the site's to fix; a user can only switch channels.
+    if (globalThis.__lwIsAdmin === false && ["1014", "416", "401", "802", "1002"].includes(code)) {
+        return "这个渠道暂时不可用，请换一个渠道";
+    }
     if (code === "1014") {
         return "当前 RH 密钥不能调用模型接口，请更换 Enterprise-Shared API Key";
     }
@@ -244,8 +251,11 @@ export function parseRunningHubTask(payload) {
     return { status: "failed", taskId, error: runningHubErrorMessage(record, "RH 返回了未知任务状态") };
 }
 
+// A status check that could not be made says nothing about the task itself: the line dropped
+// (fetch throws a TypeError without a status), or the platform was busy for a moment.
 function retryableQueryError(error) {
-    return error?.status === 408
+    return error instanceof TypeError
+        || error?.status === 408
         || error?.status === 425
         || error?.status === 429
         || error?.status >= 500;
