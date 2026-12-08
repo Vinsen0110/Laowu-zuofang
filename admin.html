@@ -374,20 +374,6 @@ textarea{width:100%;min-height:120px;padding:12px 14px;border:1px solid var(--li
 .secret-eye{position:absolute;right:3px;top:50%;display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:var(--r-sm);background:transparent;color:var(--muted);transform:translateY(-50%)}
 .secret-eye:hover:not(:disabled){background:var(--sunk);color:var(--ink)}
 .secret-eye:active:not(:disabled){transform:translateY(-50%)}
-.radio-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
-.radio-card{display:flex;align-items:flex-start;gap:12px;padding:16px;border:1px solid var(--line);border-radius:var(--r);line-height:1.6;cursor:pointer;transition:border-color .15s,box-shadow .15s}
-.radio-card:hover{border-color:var(--line-h)}
-.radio-card:has(input:checked){border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
-.radio-card input{width:16px;height:16px;margin:3px 0 0;accent-color:var(--brand)}
-.radio-card b{display:block;margin-bottom:2px}
-.radio-card span{color:var(--ink-2);font-size:13px}
-.cos-backup{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
-.cos-backup>summary{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-weight:600;list-style:none;cursor:pointer}
-.cos-backup>summary::-webkit-details-marker{display:none}
-.cos-backup>summary .chev{color:var(--muted);transition:transform .2s var(--ease)}
-.cos-backup[open]>summary .chev{transform:rotate(90deg)}
-.cos-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end}
-.cos-grid input{width:100%}
 
 /* ---------- dialogs, command palette, toasts ---------- */
 dialog{width:min(460px,calc(100vw - 32px));padding:0;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel);color:var(--ink);box-shadow:0 24px 60px -20px rgb(29 33 41 / .4)}
@@ -439,7 +425,6 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
   .ch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ch-card:nth-child(n+3){border-top:1px solid var(--line)}
   .ch-card:nth-child(odd){border-left:0}
-  .cos-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:900px){
   .top-in{gap:16px;padding:0 16px}
@@ -458,7 +443,6 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
   .stat:first-child,.ch-card:first-child{border-top:0}
   .search,.search input{width:100%}
   .head-tools{width:100%}
-  .cos-grid{grid-template-columns:minmax(0,1fr)}
   .qa-row{flex-wrap:wrap}
   .qa-row input{flex:1 1 140px}
   .toasts{left:16px;right:16px;align-items:stretch}
@@ -539,8 +523,6 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
   let balancesLoading = false;
   let prices = [];
   let catalog = [];
-  let cloud = { cloudName: "", apiKey: "", apiSecret: "" };
-  let cos = { bucket: "", region: "ap-guangzhou", secretId: "", hasSecret: false, ready: false, delivery: "cos" };
   let mail = { hasKey: false, keyPreview: "", fromEnv: false };
   let fx = 6.7;
   let markup = 2;
@@ -647,7 +629,7 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
         <p><a href="/">返回老屋作坊</a></p></div>`;
       return;
     }
-    await Promise.all([loadStats(), refreshUsers(), loadCodes(), loadChannels(), loadPrices(), loadCloud(), loadCos(), loadMail()]);
+    await Promise.all([loadStats(), refreshUsers(), loadCodes(), loadChannels(), loadPrices(), loadMail()]);
     shell();
     render();
     checkBalances();
@@ -663,8 +645,6 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
     allUsers = all ? all.items : list.items;
   }
   async function loadCodes() { codes = (await api("/admin/codes")).items; }
-  async function loadCloud() { cloud = await api("/admin/cloudinary"); }
-  async function loadCos() { cos = await api("/admin/cos"); }
   async function loadMail() { mail = await api("/admin/mail"); }
   async function loadChannels() { channels = (await api("/admin/channels")).items; }
   async function loadPrices() {
@@ -672,13 +652,15 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
     catalog = r.rows; prices = r.prices; fx = r.fx;
   }
   async function checkBalances({ announce = false } = {}) {
-    balancesLoading = true; render();
+    // Only the overview shows balances: redrawing any other page would wipe what is being typed there.
+    const redraw = () => (tab === "overview" ? render() : updateNav());
+    balancesLoading = true; redraw();
     try {
       balances = await api("/admin/channel-balances");
       gaugesFresh = true;
       if (announce) toast("余额已刷新");
     } catch (err) { toast(err.message, true); }
-    balancesLoading = false; render();
+    balancesLoading = false; redraw();
   }
 
   // ---------- shell ----------
@@ -815,14 +797,29 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
   function findUser(who) {
     const w = String(who || "").trim().toLowerCase();
     if (!w) return null;
-    return allUsers.find((u) => u.username.toLowerCase() === w || displayName(u).toLowerCase() === w || String(u.id) === w) || null;
+    // The email first, then the ID; a nickname (users pick their own) only when exactly one user has it.
+    const byEmail = allUsers.find((u) => u.username.toLowerCase() === w);
+    if (byEmail) return byEmail;
+    const byId = allUsers.find((u) => String(u.id) === w);
+    if (byId) return byId;
+    const byName = allUsers.filter((u) => displayName(u).toLowerCase() === w);
+    return byName.length === 1 ? byName[0] : null;
+  }
+  // The list holds the newest 100 users: an older one is looked up on the server by email.
+  async function findUserAnywhere(who) {
+    const local = findUser(who);
+    if (local) return local;
+    const w = String(who || "").trim().toLowerCase();
+    if (!w.includes("@")) return null;
+    const found = (await api("/admin/users?q=" + encodeURIComponent(w))).items || [];
+    return found.find((u) => u.username.toLowerCase() === w) || null;
   }
   function qaHint() {
     if (!qa.who.trim()) return "输入邮箱或昵称，也可以从下拉列表里选";
     const u = findUser(qa.who);
-    if (!u) return `<span class="is-err">找不到这个用户</span>`;
+    if (!u) return qa.who.includes("@") ? "列表里没有，提交时会按邮箱再查一次" : `<span class="is-err">找不到这个用户（昵称有重名时请输入邮箱）</span>`;
     const amt = Number(qa.amount);
-    return `${esc(displayName(u))} 现在 <b>${money(u.balance)}</b>${amt ? `，充值后 <b>${money(u.balance + amt)}</b>` : ""}`;
+    return `${esc(displayName(u))}（${esc(u.username)}）现在 <b>${money(u.balance)}</b>${amt ? `，充值后 <b>${money(u.balance + amt)}</b>` : ""}`;
   }
 
   function overview() {
@@ -1128,7 +1125,7 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
   // ---------- settings ----------
   function settingsPage() {
     return `
-      ${head("设置", "验证码邮件、图床和结果图下发方式")}
+      ${head("设置", "验证码邮件")}
       <div class="set-grid">
         <section class="panel">
           <div class="panel-head"><div><h2>${ic("mail")}邮件 Resend <span class="tag ${mail.fromEnv || mail.hasKey ? "ok" : "warn"}">${mail.fromEnv ? "由环境变量提供" : mail.hasKey ? "已设置" : "未设置"}</span></h2><p class="sub">注册、找回密码的验证码邮件</p></div>
@@ -1138,43 +1135,6 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
             <label class="field" for="mail-key">API Key${secret(`<input id="mail-key" name="apiKey" type="password" autocomplete="new-password" placeholder="${mail.hasKey ? "已设置 " + esc(mail.keyPreview) + "，留空不修改" : "粘贴 Resend API Key（re_ 开头）"}">`, "mail")}</label>
             <div class="acts"><button class="primary" type="submit">保存</button></div>
           </form>
-        </section>
-        <section class="panel" ${channels.find((c) => c.id === "grsai")?.enabled === false ? 'style="display:none"' : ""}>
-          <div class="panel-head"><div><h2>${ic("image")}图床 Cloudinary</h2><p class="sub">只有 Grsai 带参考图生成时用（土豆、Mart、RH 用各自的上传）；普通用户在画布设置里填自己的。Grsai 关着时这一块会隐藏</p></div>
-            <a class="link-btn" href="https://console.cloudinary.com/settings/api-keys" target="_blank" rel="noopener">在哪里找${ICON.ext}</a></div>
-          <form class="panel-body stack" id="cloud-form" autocomplete="off">
-            <label class="field" for="cl-name">Cloud Name<input id="cl-name" name="cloudName" value="${esc(cloud.cloudName)}"></label>
-            <label class="field" for="cl-key">API Key<input id="cl-key" name="apiKey" value="${esc(cloud.apiKey)}"></label>
-            <label class="field" for="cl-secret">API Secret${secret(`<input id="cl-secret" name="apiSecret" type="password" placeholder="${cloud.apiSecret ? "已设置，留空不修改" : "粘贴 API Secret"}" autocomplete="new-password">`, "cloudinary")}</label>
-            <div class="acts"><button class="primary" type="submit">保存</button></div>
-          </form>
-        </section>
-        <section class="panel wide">
-          <div class="panel-head"><div><h2>${ic("send")}结果图下发方式 <span class="tag ${cos.delivery === "direct" ? "ok" : ""}">${cos.delivery === "direct" ? "直连平台" : "腾讯云 COS"}</span></h2><p class="sub">只影响土豆香蕉（整张大图跟着回复一起回来）。其他平台和土豆 GPT 的结果图始终由浏览器从平台下载，不收 COS 流量费</p></div></div>
-          <div class="panel-body">
-            <form id="delivery-form">
-              <div class="radio-cards">
-                <label class="radio-card"><input type="radio" name="delivery" value="cos" ${cos.delivery !== "direct" ? "checked" : ""}>
-                  <span><b>腾讯云 COS</b>土豆香蕉的结果图存到广州存储再下载，晚上比香港转发快很多；按流量付费，2K 约 0.4 分/张</span></label>
-                <label class="radio-card"><input type="radio" name="delivery" value="direct" ${cos.delivery === "direct" ? "checked" : ""}>
-                  <span><b>直连平台</b>土豆香蕉的结果图经香港服务器转发，免费；大陆晚上较慢</span></label>
-              </div>
-              <button class="primary small" type="submit" style="margin-top:14px">保存下发方式</button>
-            </form>
-            <details class="cos-backup" ${cos.delivery === "direct" ? "" : "open"}>
-              <summary>${ICON.chev}备用：腾讯云 COS 设置 <span class="tag ${cos.ready ? "ok" : ""}">${cos.ready ? "已配置" : "未配置"}</span><span class="muted" style="font-weight:400;font-size:13px">选“腾讯云 COS”时才用到，密钥都保留着</span></summary>
-              <p class="muted" style="margin:10px 0 14px">生成的原图放到国内存储桶，国内用户下载更快；不压缩，画质不变。没填或出错时自动改回由本服务器发图。</p>
-              <form id="cos-form" autocomplete="off">
-                <div class="cos-grid">
-                  <label class="field" for="cos-bucket">存储桶名称<input id="cos-bucket" name="bucket" value="${esc(cos.bucket || "")}" placeholder="例如 laowu-images-1250000000"></label>
-                  <label class="field" for="cos-region">地域<input id="cos-region" name="region" value="${esc(cos.region || "ap-guangzhou")}"></label>
-                  <label class="field" for="cos-id">SecretId<input id="cos-id" name="secretId" value="${esc(cos.secretId || "")}"></label>
-                  <label class="field" for="cos-key">SecretKey${secret(`<input id="cos-key" name="secretKey" type="password" placeholder="${cos.hasSecret ? "已设置，留空不修改" : "粘贴 SecretKey"}" autocomplete="new-password">`, "cos")}</label>
-                </div>
-                <div class="row" style="margin-top:14px"><button class="primary" type="submit">保存</button><button class="ghost" type="button" id="cos-test">测试上传</button></div>
-              </form>
-            </details>
-          </div>
         </section>
       </div>`;
   }
@@ -1194,7 +1154,7 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
       ${c.extraKey ? `<label class="field">${esc(c.extraKey)}
         ${secret(`<input name="apiKey2" type="password" autocomplete="off" placeholder="${c.hasKey2 ? "已设置 " + esc(c.key2Preview) + "，留空不修改" : "没有可以不填"}">`, `channel:${c.id}:apiKey2`)}</label>` : ""}
       <label class="field">余额低于多少提醒（${esc(c.unit)}）<input name="alertThreshold" type="number" step="0.01" min="0" value="${c.alertThreshold}"></label>
-      <label class="check-field"><input name="enabled" type="checkbox" ${c.enabled === false ? "" : "checked"}><span>开放这个渠道<small>关闭后，你和用户的画布里都看不到它，也不能用它生成${c.id === "grsai" ? "；Grsai 关着时也不需要设置图床" : ""}。</small></span></label>
+      <label class="check-field"><input name="enabled" type="checkbox" ${c.enabled === false ? "" : "checked"}><span>开放这个渠道<small>关闭后，你和用户的画布里都看不到它，也不能用它生成。</small></span></label>
       <div class="dlg-acts"><button class="ghost" type="button" data-close-dialog>取消</button><button class="primary" type="submit">保存</button></div>
     </form>`;
     chDialog.showModal();
@@ -1267,9 +1227,9 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
     busy(btn, true);
     try {
       if (form.id === "qa-topup") {
-        const u = findUser(form.who.value);
+        const u = await findUserAnywhere(form.who.value);
         const amount = form.amount.value.trim();
-        if (!u) throw new Error(form.who.value.trim() ? "找不到这个用户，请从下拉列表里选" : "请先输入要充值的用户");
+        if (!u) throw new Error(form.who.value.trim() ? "找不到这个用户，请输入完整邮箱或从下拉列表里选" : "请先输入要充值的用户");
         if (!amount || Number(amount) === 0) throw new Error("请输入充值金额");
         const up = Number(amount) > 0;
         if (!await ask({ title: `${up ? "充值" : "扣减"} ${money(Math.abs(Number(amount)))}`, text: `给 ${u.username}${up ? "充值" : "扣减"} ${money(Math.abs(Number(amount)))}，调整后余额 ${money(u.balance + Number(amount))}。`, ok: up ? "确认充值" : "确认扣减", danger: !up })) return;
@@ -1308,16 +1268,6 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
         if (!key) throw new Error("请粘贴 Resend API Key");
         mail = await api("/admin/mail", { apiKey: key });
         toast("已保存，之后的验证码会通过邮件发送");
-      } else if (form.id === "delivery-form") {
-        const delivery = new FormData(form).get("delivery") === "direct" ? "direct" : "cos";
-        cos = await api("/admin/cos", { delivery });
-        toast(delivery === "direct" ? "已切换为直连平台，之后的生成立即生效" : "已切换为腾讯云 COS，之后的生成立即生效");
-      } else if (form.id === "cos-form") {
-        cos = await api("/admin/cos", Object.fromEntries(new FormData(form).entries()));
-        toast(cos.ready ? "已保存，点“测试上传”确认能用" : "已保存，还差几项没填");
-      } else if (form.id === "cloud-form") {
-        cloud = await api("/admin/cloudinary", Object.fromEntries(new FormData(form).entries()));
-        toast("已保存，管理员账号刷新画布后生效");
       } else if (form.id === "codes-form") {
         lastBatch = await api("/admin/codes", Object.fromEntries(new FormData(form).entries()));
         codeDraft.amountYuan = ""; codeDraft.count = "10"; codeDraft.batch = "";
@@ -1490,7 +1440,8 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
         for (const r of catalog) {
           const key = priceKey(r);
           if (r.cost == null || savedPrice(r) || (draft.get(key) ?? "") !== "") continue;
-          draft.set(key, String(Math.ceil(r.cost * markup * 100) / 100));
+          // Rounded first: 0.14 × 2 is 0.28000000000000003 in floating point and would become 0.29.
+          draft.set(key, String(Math.ceil(Math.round(r.cost * markup * 1e6) / 1e4) / 100));
           n++;
         }
         toast(n ? `已按成本的 ${markup} 倍填好 ${n} 个空白格，确认后点“保存价格表”` : "没有需要填的空白格");
@@ -1507,11 +1458,19 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
         const items = [...draft.entries()].map(([key, price]) => {
           const [channel, model, spec] = key.split("|");
           const r = catalog.find((x) => priceKey(x) === key);
-          return { channel, model, spec, price: price.trim(), cost: r?.costText || "", note: r?.label || "" };
+          return { key, raw: price, cost0: r?.cost, channel, model, spec, price: price.trim(), cost: r?.costText || "", note: r?.label || "" };
         });
+        const bad = items.filter((i) => i.price !== "" && !(Number(i.price) >= 0));
+        if (bad.length) { toast(`有 ${bad.length} 处价格不是 0 或正数，请先改正`, true); return; }
+        const cleared = items.filter((i) => i.price === "").length;
+        const free = items.filter((i) => i.price !== "" && Number(i.price) === 0).length;
+        const loss = items.filter((i) => i.price !== "" && i.cost0 != null && Number(i.price) > 0 && Number(i.price) < i.cost0).length;
+        const warn = [cleared ? `${cleared} 处清空（用户将不能用这个规格）` : "", free ? `${free} 处填了 0（免费）` : "", loss ? `${loss} 处低于成本` : ""].filter(Boolean);
+        if (!await ask({ title: "保存价格表", text: `保存 ${items.length} 处价格${warn.length ? `，其中 ${warn.join("、")}` : ""}。`, ok: "保存", danger: warn.length > 0 })) return;
         busy(b, true);
-        try { await api("/admin/prices/bulk", { items }); } finally { busy(b, false); }
-        draft.clear();
+        try { await api("/admin/prices/bulk", { items: items.map(({ key, raw, cost0, ...item }) => item) }); } finally { busy(b, false); }
+        // Cells edited again while the request was on its way stay unsaved.
+        for (const i of items) if (draft.get(i.key) === i.raw) draft.delete(i.key);
         await loadPrices();
         toast(`已保存 ${items.length} 处价格`);
         render(); return;
@@ -1571,12 +1530,6 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
         toast(`已删除兑换码 ${c.code}`);
         await Promise.all([loadCodes(), loadStats()]);
         render();
-      } else if (b.id === "cos-test") {
-        busy(b, true);
-        try {
-          await api("/admin/cos/test", {});
-          toast("测试成功：能上传，也能从公开链接读取");
-        } finally { busy(b, false); }
       } else if (b.id === "copy-codes") {
         await navigator.clipboard.writeText(lastBatch.codes.join("\n"));
         toast(`已复制 ${lastBatch.codes.length} 个兑换码`);

@@ -22,7 +22,7 @@ test("no running file mentions Soon or its hosts", async () => {
         "assets/index-B2KJ37fm.js", "index.html", "admin.html", "theme.css",
         "account-ui.js", "account-pricing.js", "canvas-price-table.js", "display-order.js",
         "account/relay.js", "account/channels.js", "account/catalog.js", "account/mask.js",
-        "account/alerts.js", "account/cos.js", "deploy/seed-prices.mjs",
+        "account/alerts.js", "deploy/seed-prices.mjs",
     ];
     for (const file of files) {
         // Plain English "as soon as" in a comment is fine; the supplier is not.
@@ -69,7 +69,7 @@ test("Soon data already in the database stays stored but is hidden from the admi
 test("admin page lists no Soon section and no Soon wording", async () => {
     const admin = await read("admin.html");
     assert.match(admin, /const COLS = \["tudou", "apimart", "runninghub", "grsai", "wandapi"\];/);
-    assert.match(admin, /其他平台和土豆 GPT 的结果图始终由浏览器从平台下载/);
+    assert.doesNotMatch(admin, /\bsoon\b/i);
 });
 
 test("a user whose saved site was Soon lands on 渠道 1 (土豆), not the RH fallback", async () => {

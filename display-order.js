@@ -1,5 +1,5 @@
 // Keep the visible site selector aligned with the user's preferred workflow.
-// Sites with their own reference upload first; Grsai (needs the user's Cloudinary) last.
+// Sites with their own reference upload first; Grsai (references sent as the picture itself) last.
 export const SITE_DISPLAY_ORDER = ["tudou", "apimart", "runninghub", "grsai", "wandapi"];
 
 // Users see numbered channels instead of provider names; admins see the real names.

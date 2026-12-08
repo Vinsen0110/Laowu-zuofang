@@ -6,9 +6,8 @@ const root = new URL("../", import.meta.url);
 const shipped = [
     "assets/index-B2KJ37fm.js",
     "index.html",
-    "vercel.json",
     ...(await readdir(root)).filter(name => name.endsWith(".js") || name.endsWith(".mjs")),
-    ...(await readdir(new URL("api/", root))).map(name => `api/${name}`),
+    ...(await readdir(new URL("account/", root))).map(name => `account/${name}`),
 ];
 
 test("shipped files contain no code for the removed Apilio site", async () => {

@@ -9,7 +9,6 @@ import {
 
 const indexHtml = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const previewServer = await readFile(new URL("../local-preview-server.mjs", import.meta.url), "utf8");
-const vercelConfig = JSON.parse(await readFile(new URL("../vercel.json", import.meta.url), "utf8"));
 
 test("APIMart result proxy accepts only the documented result host family", () => {
     assert.equal(isApiMartResultImageUrl("https://getapib.org/f/images/result.png"), true);
@@ -58,5 +57,4 @@ test("Mart results (getapib.org) download directly, through the server only if t
     assert.match(indexHtml, /imageTarget\.hostname === "upload\.apimart\.ai"/);
     assert.match(indexHtml, /\/api\/apimart-image\?url=/);
     assert.match(previewServer, /requestUrl\.pathname === "\/api\/apimart-image"/);
-    assert.equal(vercelConfig.functions["api/apimart-image.js"].maxDuration, 60);
 });

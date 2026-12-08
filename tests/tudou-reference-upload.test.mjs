@@ -3,7 +3,6 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
-    TUDOU_INLINE_TOTAL_BYTES,
     TUDOU_UPLOAD_MAX_BYTES,
     fitTudouReference,
     isTudouUploadUrl,
@@ -73,16 +72,15 @@ test("GPT 2.6 references are uploaded through this site once and the 土豆 link
     assert.equal(await tudouReferenceSource({ url: "https://img-cdn.ai-tudou.net/i/x.png" }, { fetchImpl }), "https://img-cdn.ai-tudou.net/i/x.png");
 });
 
-test("Nano Banana references go inline, within a shared size budget, with no upload", async () => {
-    const fetchImpl = async () => { throw new Error("must not upload"); };
-    const dataUrl = await tudouReferenceSource({ storageKey: "k" }, { nano: true, count: 1, readStoredBlob: async () => png(3), fetchImpl });
-    assert.equal(dataUrl, "data:image/png;base64,AAAA");
-
-    const codec = fakeCodec(() => 1 * MB);
-    const original = { size: 6 * MB, type: "image/png" };
-    await tudouReferenceSource({ storageKey: "k" }, { nano: true, count: 3, readStoredBlob: async () => original, fetchImpl, ...codec });
-    assert.ok(codec.calls.length > 0, "6 MB is over a third of the inline budget");
-    assert.ok(TUDOU_INLINE_TOTAL_BYTES / 3 < 6 * MB);
+test("Nano Banana references are uploaded too: every 土豆 model gets a 土豆 link, never a data URL", async () => {
+    const sent = [];
+    const fetchImpl = async (url, init) => {
+        sent.push(String(url));
+        return Response.json({ url: "https://img-cdn.ai-tudou.net/i/2026/12/08/nano.png" });
+    };
+    const link = await tudouReferenceSource({ storageKey: "nano-k" }, { nano: true, count: 3, readStoredBlob: async () => png(7), fetchImpl });
+    assert.equal(link, "https://img-cdn.ai-tudou.net/i/2026/12/08/nano.png");
+    assert.deepEqual(sent, ["/api/account/tudou-upload"]);
 });
 
 test("only 土豆's upload host counts as a 土豆 link", () => {
@@ -94,16 +92,14 @@ test("only 土豆's upload host counts as a 土豆 link", () => {
 test("the canvas sends 土豆 references through tudouReferenceSource, not Cloudinary", async () => {
     const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta.url), "utf8");
     assert.match(bundle, /import\{tudouReferenceSource\}from"\.\.\/tudou-reference-upload\.js\?v=/);
-    assert.match(bundle, /withTudouReferenceAspectRatio\(a,n\),g=await Promise\.all\(n\.map\(v=>tudouReferenceSource\(v,\{nano:isTudouNanoImageConfig\(h\),count:n\.length/);
-    // Inline images are capped by the module, so the 4 MB web check leaves them out.
-    assert.equal(bundle.split('JSON.stringify(t,(k,v)=>k==="inlineData"?void 0:v)').length - 1, 2);
+    assert.match(bundle, /withTudouReferenceAspectRatio\(a,n\),g=await Promise\.all\(n\.map\(v=>tudouReferenceSource\(v,\{signal:o\?\.signal/);
+    assert.match(bundle, /lwReferencesReady\(o\);return await submitTudouGptImages\(h,l,g,i,o\?\.signal,o\?\.onProgress\)/);
+    assert.doesNotMatch(bundle, /cloudinary|tudou-reference-images|inlineTudouGeminiReferences/i);
 });
 
 test("土豆 text-model references also use 土豆 upload links instead of Cloudinary", async () => {
     const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta.url), "utf8");
     const start = bundle.indexOf("async function prepareTextReferenceDataUrl(");
     const body = bundle.slice(start, bundle.indexOf("\n}\n", start));
-    const tudou = body.indexOf("if(isTudouSite(t))return tudouReferenceSource({dataUrl:e},{nano:!1,signal:n});");
-    assert.ok(tudou > 0);
-    assert.ok(tudou < body.indexOf("usesCloudinaryReferenceHost(t)"), "土豆 is checked before Cloudinary");
+    assert.ok(body.indexOf("if(isTudouSite(t))return tudouReferenceSource({dataUrl:e},{signal:n});") > 0);
 });

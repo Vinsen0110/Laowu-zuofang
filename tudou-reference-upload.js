@@ -1,16 +1,10 @@
-import { decodeImage, encodeImage } from "./cloudinary-reference-upload.js?v=20261122-tudouref-01";
-
-// 土豆 reference images, without the user's Cloudinary image host:
-// - GPT 2.6 takes public links: the image goes to this site's server, which puts it on
-//   土豆's own upload (uploads.ai-tudou.net has no CORS). Links last 24 hours.
-// - Nano Banana ignores links (tested 2026-11-22: the result did not follow the reference),
-//   so the image goes inside the request itself.
+// 土豆 reference images go to 土豆's own upload (uploads.ai-tudou.net, free, links last
+// 24 hours). It has no CORS, so the browser sends each image to this site's server, which
+// passes it on with the site key. Every 土豆 image model (GPT and the async Nano Banana)
+// takes these links.
 // The original is sent untouched when it fits; only a bigger one is re-encoded (a copy —
 // the canvas keeps the original), at full size first, and shrunk only if still too big.
 export const TUDOU_UPLOAD_MAX_BYTES = 15 * 1024 * 1024;
-// Gemini-style requests are capped near 20 MB and inline images grow by a third, so all
-// of one request's references together stay under 14 MB.
-export const TUDOU_INLINE_TOTAL_BYTES = 14 * 1024 * 1024;
 const KEEP_TYPES = ["image/png", "image/jpeg", "image/webp"];
 const QUALITIES = [0.95, 0.92, 0.88, 0.8];
 const UPLOAD_TIMEOUT_MS = 180_000;
@@ -20,6 +14,48 @@ const LINK_LIMIT = 100;
 
 function checkAbort(signal) {
     if (signal?.aborted) throw signal.reason || new DOMException("Aborted", "AbortError");
+}
+
+export async function decodeImage(blob) {
+    if (typeof createImageBitmap === "function") {
+        try {
+            const image = await createImageBitmap(blob, { imageOrientation: "from-image" });
+            return { image, width: image.width, height: image.height, dispose: () => image.close() };
+        } catch {}
+    }
+    const url = URL.createObjectURL(blob);
+    try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        return {
+            image, width: image.naturalWidth, height: image.naturalHeight,
+            dispose: () => URL.revokeObjectURL(url),
+        };
+    } catch (error) {
+        URL.revokeObjectURL(url);
+        throw error;
+    }
+}
+
+export async function encodeImage(image, width, height, quality) {
+    const canvas = typeof OffscreenCanvas === "function"
+        ? new OffscreenCanvas(width, height)
+        : Object.assign(document.createElement("canvas"), { width, height });
+    try {
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("无法创建参考图上传副本");
+        context.drawImage(image, 0, 0, width, height);
+        // WebP retains alpha; do not flatten transparent PNGs onto a JPEG background.
+        if (canvas.convertToBlob) return await canvas.convertToBlob({ type: "image/webp", quality });
+        return await new Promise((resolve, reject) => canvas.toBlob(
+            blob => blob ? resolve(blob) : reject(new Error("参考图副本压缩失败")),
+            "image/webp", quality,
+        ));
+    } finally {
+        canvas.width = 0;
+        canvas.height = 0;
+    }
 }
 
 export function isTudouUploadUrl(value) {
@@ -73,15 +109,6 @@ export async function fitTudouReference(blob, maxBytes, options = {}) {
     } finally {
         decoded.dispose?.();
     }
-}
-
-function blobToDataUrl(blob) {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ""));
-        reader.onerror = () => reject(new Error("参考图读取失败"));
-        reader.readAsDataURL(blob);
-    });
 }
 
 // Links already uploaded this day are reused (memory + localStorage), so regenerating
@@ -145,20 +172,16 @@ async function uploadTudouReference(blob, options) {
     }
 }
 
-// One reference for a 土豆 image request: a 土豆 link (GPT 2.6) or a data URL (Nano Banana).
-// options: { nano, count, signal, onProgress, readStoredBlob, readStoredUrl, fetchImpl }
+// One reference for a 土豆 request: its 土豆 upload link.
+// options: { signal, onProgress, readStoredBlob, readStoredUrl, fetchImpl }
 export async function tudouReferenceSource(reference, options = {}) {
     checkAbort(options.signal);
     const source = reference.dataUrl || reference.url || "";
-    if (!options.nano && isTudouUploadUrl(source)) return source;
+    if (isTudouUploadUrl(source)) return source;
     options.onProgress?.({ stage: "preparing", progress: 2 });
     const original = await readReferenceBlob(reference, options);
-    const maxBytes = options.nano
-        ? Math.min(TUDOU_UPLOAD_MAX_BYTES, Math.floor(TUDOU_INLINE_TOTAL_BYTES / Math.max(1, Number(options.count) || 1)))
-        : TUDOU_UPLOAD_MAX_BYTES;
-    const blob = await fitTudouReference(original, maxBytes, options);
+    const blob = await fitTudouReference(original, TUDOU_UPLOAD_MAX_BYTES, options);
     checkAbort(options.signal);
-    if (options.nano) return blobToDataUrl(blob);
     options.onProgress?.({ stage: "uploading", progress: 3 });
     const url = await uploadTudouReference(blob, options);
     options.onProgress?.({ stage: "uploading", progress: 10 });

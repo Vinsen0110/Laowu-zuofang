@@ -124,6 +124,10 @@
   function tick(now) {
     raf = 0;
     if (!layers.length || document.hidden) return;
+    // Half the screen's frame rate is plenty for drifting snow, and while the canvas is being
+    // dragged or zoomed the snow waits: those frames belong to the canvas.
+    if (last && now - last < 30) { raf = requestAnimationFrame(tick); return; }
+    if (document.querySelector('[data-canvas-interacting="true"]')) { last = now; raf = requestAnimationFrame(tick); return; }
     const dt = Math.min((now - (last || now)) / 1000, 0.05);
     last = now;
     for (const layer of layers) {

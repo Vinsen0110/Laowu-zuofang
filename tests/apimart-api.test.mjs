@@ -392,10 +392,7 @@ test("compiled app keeps APIMart isolated from the existing sites", () => {
     assert.deepEqual(APIMART_TEXT_MODELS, ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-4-argon", "gpt-6.2-sol", "deepseek-v4.1-flash"]);
 });
 
-test("APIMart settings share multi-key controls without a billing panel", () => {
-    assert.match(bundle, /onClick:addSiteKey,children:"\\u6DFB\\u52A0\\u5BC6\\u94A5"/);
-    assert.match(bundle, /onClick:deleteSiteKey,children:"\\u5220\\u9664"/);
-    assert.match(bundle, /children:siteKeys\.map/);
+test("APIMart settings have no billing panel", () => {
     assert.doesNotMatch(bundle, /g\?\.provider==="apimart"\?\[/);
     assert.doesNotMatch(bundle, /Nano Banana Pro \\u56FA\\u5B9A\\u6263\\u8D39/);
     assert.doesNotMatch(bundle, /api-billing-panel|children:"密钥计费组"/, "no site has a billing-group panel");

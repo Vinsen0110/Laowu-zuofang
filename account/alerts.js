@@ -47,11 +47,7 @@ export async function checkLowBalances(db, { ids = null, minIntervalMs = 10 * 60
     return { checked: due, alerted: alerted.map((b) => b.id) };
 }
 
-// Runs work after the response on Vercel (waitUntil), fire-and-forget elsewhere.
-let vercelFunctions;
+// Runs work after the response, fire-and-forget (errors are only logged).
 export function background(promise) {
-    const safe = Promise.resolve(promise).catch((error) => console.error("Background task failed:", error));
-    vercelFunctions ??= import("@vercel/functions").catch(() => null);
-    vercelFunctions.then((mod) => { try { mod?.waitUntil?.(safe); } catch { /* not on Vercel */ } });
-    return safe;
+    return Promise.resolve(promise).catch((error) => console.error("Background task failed:", error));
 }

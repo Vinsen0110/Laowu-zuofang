@@ -3,8 +3,6 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { APIMART_TEXT_MODELS } from "../apimart-api.js";
-import tudouProxy from "../api/tudou-proxy.js";
-import { usesCloudinaryReferenceHost } from "../cloudinary-reference-upload.js";
 
 const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta.url), "utf8");
 
@@ -183,48 +181,9 @@ test("requestResponses formats multimodal input and extracts output text", async
 
 test("oversized Tudou text requests no longer tell web users to switch apps", () => {
     assert.match(bundle, /assertTudouWebRequestSize=\(e,t\)=>/);
-    // The size guard now points users at their image-host (Cloudinary) setup, not a specific provider key.
-    assert.match(bundle, /\\u53c2\\u8003\\u56fe\\u5904\\u7406\\u540e\\u4ecd\\u8d85\\u8fc7\\u7f51\\u9875\\u8bf7\\u6c42\\u9650\\u5236.*\\u56fe\\u5e8a\\u4e0a\\u4f20\\u914d\\u7f6e/);
+    // The size guard asks for fewer references; there is no image-host setting any more.
+    assert.match(bundle, /\\u53c2\\u8003\\u56fe\\u5904\\u7406\\u540e\\u4ecd\\u8d85\\u8fc7\\u7f51\\u9875\\u8bf7\\u6c42\\u9650\\u5236.*\\u8bf7\\u51cf\\u5c11\\u53c2\\u8003\\u56fe/);
     assert.doesNotMatch(bundle, /ImgBB/);
-});
-
-test("Tudou proxy forwards Chat Completions unchanged", async () => {
-    const originalFetch = globalThis.fetch;
-    const forwarded = [];
-    globalThis.fetch = async (url, init) => {
-        forwarded.push({ url: String(url), init });
-        return new Response(JSON.stringify({
-            choices: [{ message: { content: "土豆返回" } }],
-        }), { status: 200, headers: { "Content-Type": "application/json" } });
-    };
-
-    try {
-        const request = new Request(
-            "https://www.vinsen.top/api/tudou-proxy?path=v1/chat/completions",
-            {
-                method: "POST",
-                headers: {
-                    Authorization: "Bearer test-key",
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    model: "gpt-5.5",
-                    messages: [{ role: "user", content: "测试" }],
-                    stream: false,
-                }),
-            },
-        );
-        const response = await tudouProxy.fetch(request);
-        assert.equal(response.status, 200);
-        assert.equal(forwarded.length, 1);
-        assert.equal(forwarded[0].url, "https://api.ai-tudou.net/v1/chat/completions");
-        const body = JSON.parse(new TextDecoder().decode(forwarded[0].init.body));
-        assert.deepEqual(body.messages, [{ role: "user", content: "测试" }]);
-        assert.equal(body.stream, false);
-        assert.equal(await response.json().then((value) => value.choices[0].message.content), "土豆返回");
-    } finally {
-        globalThis.fetch = originalFetch;
-    }
 });
 
 test("text requests use the global text site while honoring valid node model selections", () => {

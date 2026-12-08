@@ -6,7 +6,7 @@
         <meta name="description" content="老屋作坊创作工具" />
         <link rel="icon" type="image/png" href="./kitty.png" />
         <link rel="preload" href="./assets/index-DT58oPsm.css" as="style" crossorigin>
-        <link rel="modulepreload" href="./assets/index-B2KJ37fm.js?v=20261206-s1-01" crossorigin>
+        <link rel="modulepreload" href="./assets/index-B2KJ37fm.js?v=20261208-tudouview-01" crossorigin>
         <link rel="preload" href="./icons/gemini.svg" as="image" type="image/svg+xml" />
         <link rel="preload" href="./icons/openai.svg" as="image" type="image/svg+xml" />
         <link rel="preload" href="./icons/bytedance.svg" as="image" type="image/svg+xml" />
@@ -120,8 +120,6 @@
         <script>
             (function () {
                 var nativeFetch = window.fetch.bind(window);
-                var useLocalTudouProxy = Boolean(window.oldHouseDesktop) ||
-                    location.hostname === "127.0.0.1" || location.hostname === "localhost";
                 var hostedProxyOrigin = location.hostname === "vinsen0110.github.io" ? "https://www.vinsen.top" : "";
                 // Chrome throttles timers in background tabs (down to about once a
                 // minute), which stalled result polling while users looked at
@@ -255,27 +253,6 @@
                             }
                         } catch (error) {}
                     }
-                    // 土豆 Nano Banana answers with the whole picture as base64 (about 28 MB at 4K).
-                    // Mainland lines to 土豆 (US) crawl on downloads that size (measured 2026-11-22:
-                    // 261 s for 27.8 MB), so these go through our Hong Kong server, which is fast to
-                    // both 土豆 and the user. Everything else still goes straight to 土豆.
-                    if (!useLocalTudouProxy && method === "POST" && rawUrl) {
-                        try {
-                            var geminiTarget = new URL(rawUrl, location.href);
-                            if (geminiTarget.hostname === "api.ai-tudou.net" &&
-                                /^\/v1beta\/models\/[^/]+:generateContent$/.test(geminiTarget.pathname)) {
-                                return nativeFetch(hostedProxyOrigin + "/api/tudou" + geminiTarget.pathname + geminiTarget.search, init);
-                            }
-                        } catch (error) {}
-                    }
-                    if (useLocalTudouProxy && rawUrl) {
-                        try {
-                            var apiTarget = new URL(rawUrl, location.href);
-                            if (apiTarget.hostname === "api.ai-tudou.net") {
-                                return nativeFetch("/api/tudou" + apiTarget.pathname + apiTarget.search, init);
-                            }
-                        } catch (error) {}
-                    }
                     return nativeFetch(input, init);
                 };
                 window.fetch = proxiedFetch;
@@ -311,14 +288,6 @@
                 };
                 XMLHttpRequest.prototype.open = function (method, url) {
                     this.__lwBalance = isBalanceTarget(String(url)) ? { method: method, url: String(url), headers: [], relay: false } : null;
-                    if (useLocalTudouProxy) {
-                        try {
-                            var target = new URL(String(url), location.href);
-                            if (target.hostname === "api.ai-tudou.net") {
-                                arguments[1] = "/api/tudou" + target.pathname + target.search;
-                            }
-                        } catch (error) {}
-                    }
                     return nativeXhrOpen.apply(this, arguments);
                 };
             })();
@@ -799,25 +768,22 @@
                 else document.addEventListener("DOMContentLoaded", observe, { once: true });
             })();
         </script>
-        <script type="module" crossorigin src="./assets/index-B2KJ37fm.js?v=20261206-s1-01"></script>
+        <script type="module" crossorigin src="./assets/index-B2KJ37fm.js?v=20261208-tudouview-01"></script>
       <script type="module" src="./display-model-names.js?v=20261204-textall-01"></script>
       <script type="module" src="./canvas-price-table.js?v=20261204-wand-02"></script>
       <script src="./prevent-canvas-drag-download.js?v=20260827-01"></script>
       <script src="./avatar.js?v=20261022-avatar-01"></script>
-      <script src="./account-ui.js?v=20261206-l2-01"></script>
-      <script src="./canvas-polish.js?v=20261202-health-01"></script>
+      <script src="./account-ui.js?v=20261208-tudouasync-01"></script>
+      <script src="./canvas-polish.js?v=20261207-fix-01"></script>
       <script src="./canvas-health.js?v=20261206-sleep-01"></script>
-      <script src="./update-notice.js?v=20261203-update-06"></script>
-      <script src="./winter-snow.js?v=20261205-snow-02" defer></script>
-      <script src="./canvas-assistant.js?v=20261204-opt5-01" defer></script>
-      <script src="./canvas-layout.js?v=20261206-l2-08" defer></script>
+      <script src="./update-notice.js?v=20261207-fix-02"></script>
+      <script src="./winter-snow.js?v=20261207-fix-02" defer></script>
+      <script src="./canvas-assistant.js?v=20261207-fix-02" defer></script>
+      <script src="./canvas-layout.js?v=20261207-fix-02" defer></script>
       <link rel="stylesheet" crossorigin href="./assets/index-DT58oPsm.css">
       <link rel="stylesheet" href="./theme.css?v=20261206-s1-01">
       <link rel="stylesheet" href="./startup-entry.css?v=20261015-theme-03">
       <style>
-        /* 图床设置 reuses the old API page; only its Cloudinary block is shown. */
-        .api-hosting-page > :not(details) { display: none !important; }
-        .api-hosting-page > details > summary { pointer-events: none; }
         .canvas-site-menu-label { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
         .canvas-site-menu-note { font-size: 11px; font-weight: 500; opacity: .6; }
         body:has(.canvas-image-viewer) .lw-acct,
@@ -825,22 +791,6 @@
         /* antd 按钮点击后的扩散光环（看起来像一圈灰色外框）关掉 */
         .ant-wave { display: none !important; }
         .canvas-refund-hint { margin-top: -4px; color: var(--lw-stone-500); font-size: 11px; line-height: 1.5; }
-        .api-hosting-tip { margin: 4px 0 12px; color: var(--lw-stone-500); font-size: 13px; line-height: 1.6; }
-        .api-hosting-tip a { color: var(--lw-indigo-700); }
-        .dark .api-hosting-tip a { color: var(--lw-indigo-300); }
-        .api-hosting-guide { max-width: 540px; margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--lw-stone-200); border-radius: 12px; background: var(--lw-stone-50); font-size: 13px; line-height: 1.65; color: var(--lw-stone-700); }
-        .dark .api-hosting-guide { border-color: var(--lw-stone-700); background: var(--lw-stone-800); color: var(--lw-stone-200); }
-        .api-hosting-guide > summary { cursor: pointer; font-weight: 600; color: var(--lw-indigo-700); }
-        .dark .api-hosting-guide > summary { color: var(--lw-indigo-300); }
-        .api-hosting-steps { margin: 10px 0 0; padding-left: 20px; list-style: decimal; }
-        .api-hosting-steps > li { margin-bottom: 10px; }
-        .api-hosting-steps > li::marker { font-weight: 600; }
-        .api-hosting-steps b { display: block; margin-bottom: 2px; }
-        .api-hosting-steps p { margin: 0; }
-        .api-hosting-guide a { color: var(--lw-indigo-700); text-decoration: underline; }
-        .dark .api-hosting-guide a { color: var(--lw-indigo-300); }
-        .api-hosting-warn { margin-top: 2px !important; color: var(--lw-amber-600); }
-        .api-hosting-note { margin: 4px 0 0; color: var(--lw-stone-500); font-size: 12px; }
         .laowu-canvas-viewport {
           overflow: clip !important;
         }

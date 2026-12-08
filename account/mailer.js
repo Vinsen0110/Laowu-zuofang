@@ -4,8 +4,8 @@
 // Local preview without RESEND_API_KEY: nothing is sent; the code is printed in
 // the terminal and shown on the page so the flow can be tested.
 
-// The Resend key comes from the environment (Vercel) or from the admin page
-// (self-hosted server); http.js loads the saved one into memory.
+// The Resend key comes from the environment or from the admin page;
+// http.js loads the saved one into memory.
 let savedKey = "";
 export function setResendKey(key) {
     savedKey = String(key || "").trim();
@@ -19,9 +19,9 @@ export function mailConfigured() {
     return Boolean(resendKey());
 }
 
-// Show codes on the page only when no mail service is set up AND we are not on Vercel.
+// Show codes on the page only when no mail service is set up.
 export function devCodesVisible() {
-    return !mailConfigured() && !process.env.VERCEL;
+    return !mailConfigured();
 }
 
 function codeEmail(code, purpose) {

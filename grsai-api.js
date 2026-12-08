@@ -136,8 +136,10 @@ async function fetchJson(url, init, fetchImpl) {
         payload = { error: text || `HTTP ${response.status}` };
     }
     if (!response.ok) {
-        const message = payload?.message || payload?.error || payload?.msg || `Grsai 请求失败（HTTP ${response.status}）`;
-        throw new Error(String(message));
+        const relayMessage = typeof payload?.error === "object" ? payload.error?.message : payload?.error;
+        const error = new Error(String(relayMessage || payload?.message || payload?.msg || `Grsai 请求失败（HTTP ${response.status}）`));
+        error.status = response.status;
+        throw error;
     }
     if (payload?.success === false || payload?.code && payload.code !== 200 && payload.code !== 0) {
         throw new Error(String(payload?.message || payload?.msg || "Grsai 请求失败"));
@@ -186,14 +188,26 @@ export async function runGrsaiImageGeneration(config, prompt, imageUrls = [], op
     if (!first.taskId) throw new Error("Grsai 接口没有返回任务 ID");
     options.onProgress?.({ progress: 12, stage: "generating", taskId: first.taskId });
     const startedAt = now();
+    let consecutiveErrors = 0;
     for (;;) {
         throwIfAborted(options.signal);
         if (now() - startedAt > TASK_TIMEOUT_MS) throw new Error("Grsai 图片生成超时，请稍后重试");
-        const result = parseGrsaiTask(await fetchJson(
-            `${siteOrigin(config)}/v1/api/result?id=${encodeURIComponent(first.taskId)}`,
-            { method: "GET", headers: jsonHeaders(apiKey), signal: options.signal },
-            fetchImpl,
-        ));
+        let result;
+        try {
+            result = parseGrsaiTask(await fetchJson(
+                `${siteOrigin(config)}/v1/api/result?id=${encodeURIComponent(first.taskId)}`,
+                { method: "GET", headers: jsonHeaders(apiKey), signal: options.signal },
+                fetchImpl,
+            ));
+            consecutiveErrors = 0;
+        } catch (error) {
+            // A status check that could not be made (line dropped, platform busy) says nothing
+            // about the task: try again a few times before giving up.
+            const retryable = error instanceof TypeError || [408, 425, 429].includes(error?.status) || error?.status >= 500;
+            if (options.signal?.aborted || !retryable || ++consecutiveErrors > 3) throw error;
+            await sleep(POLL_INTERVAL_MS, options.signal);
+            continue;
+        }
         if (result.status === "completed") {
             options.onProgress?.({ progress: 100, stage: "completed", taskId: first.taskId });
             return result.urls;

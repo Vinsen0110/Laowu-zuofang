@@ -11,11 +11,8 @@ import { background, checkLowBalances } from "./alerts.js";
 import { channelConfig } from "./channels.js";
 import { describeRequest, isVideoModel } from "./describe.js";
 import { CHANNEL_LABELS, rewriteUrls, scrubText, unmaskTarget, verifyImageToken } from "./mask.js";
-import { dropUnusedSignatures, getCos, largestStrings, moveInlineImagesToCos, parseGeminiAnswer } from "./cos.js";
-import { deliveryCos } from "./tudou-cos.js";
 import { AccountError, adjustBalance, chargeUpToBalance, milliToYuan } from "./service.js";
 import { findTaskId, recordTask, settleTask, taskOutcome } from "./tasks.js";
-import { inlineTudouGeminiReferences, isTudouGeminiImageTarget } from "../tudou-reference-images.js";
 
 export { describeRequest };
 
@@ -105,6 +102,24 @@ export function extractTokenUsage(data) {
         };
     }
     return null;
+}
+
+// A low estimate of a request's input tokens from its text (inline pictures and other long
+// base64 strings are left out: their token count has nothing to do with their length).
+export function estimateInputTokens(payload) {
+    let chars = 0;
+    const walk = (value) => {
+        if (typeof value === "string") {
+            if (value.length > 4096 && (value.startsWith("data:") || !/\s/.test(value.slice(0, 2048)))) return;
+            chars += value.length;
+        } else if (Array.isArray(value)) {
+            value.forEach(walk);
+        } else if (value && typeof value === "object") {
+            Object.values(value).forEach(walk);
+        }
+    };
+    walk(payload);
+    return Math.ceil(chars / 4);
 }
 
 export function computeTextUsageMilli(channel, model, usage) {
@@ -259,101 +274,6 @@ function refundIfNoImage(upstream, refund) {
     return new Response(upstream.body.pipeThrough(watch), { status: upstream.status, headers: copyHeaders(upstream) });
 }
 
-async function deliverGeminiViaCos(upstream, cos, signal) {
-    const raw = await upstream.text();
-    const sawInline = /"inline_?[dD]ata"\s*:/.test(raw);
-    const payload = parseGeminiAnswer(raw);
-    if (payload) {
-        try {
-            const moved = await moveInlineImagesToCos(cos, payload, { signal });
-            if (moved > 0) {
-                const dropped = dropUnusedSignatures(payload);
-                const body = JSON.stringify(payload);
-                const left = body.length > 200_000 ? ` 仍较大：${largestStrings(payload).join(", ")}` : "";
-                console.log(`COS 下发土豆结果：原始 ${raw.length}，去掉签名 ${dropped}，下发 ${body.length}${left}`);
-                return {
-                    sawImage: true,
-                    response: new Response(body, {
-                        status: upstream.status,
-                        headers: new Headers({ "Content-Type": "application/json; charset=utf-8", "x-lw-relay": "1", "x-lw-cos": String(moved) }),
-                    }),
-                };
-            }
-        } catch (error) {
-            if (signal?.aborted) throw error;
-            console.error("COS delivery failed, sending the image from this server:", error.message);
-        }
-    }
-    // Not configured right or COS refused: send the answer as it came.
-    return { sawImage: sawInline, response: new Response(raw, { status: upstream.status, headers: copyHeaders(upstream) }) };
-}
-
-// 土豆 Nano Banana Pro answers as a stream (SSE). Collect it, move the picture to
-// COS, then send one SSE event carrying the link. Keep-alive comments go out while
-// the upstream is still working, so browsers do not drop a long, silent request.
-const KEEPALIVE_MS = 10_000;
-function deliverGeminiStreamViaCos(upstream, cos, signal, onDone) {
-    const encoder = new TextEncoder();
-    const body = new ReadableStream({
-        async start(controller) {
-            const ping = setInterval(() => {
-                try { controller.enqueue(encoder.encode(": keepalive\n\n")); } catch { /* closed */ }
-            }, KEEPALIVE_MS);
-            try {
-                const delivered = await deliverGeminiViaCos(upstream, cos, signal);
-                const text = await delivered.response.text();
-                // Moved: one JSON answer, sent as a single event. Not moved: the original stream text.
-                controller.enqueue(encoder.encode(delivered.response.headers.get("x-lw-cos") ? `data: ${text}\n\n` : text));
-                controller.close();
-                await onDone(delivered.sawImage);
-            } catch (error) {
-                controller.error(error);
-            } finally {
-                clearInterval(ping);
-            }
-        },
-    });
-    return new Response(body, {
-        status: upstream.status,
-        headers: new Headers({ "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache", "x-lw-relay": "1", "x-lw-cos-stream": "1" }),
-    });
-}
-
-export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
-    const url = new URL(request.url);
-    const masked = url.searchParams.get("t");
-    const { target, channel } = channelForUrl(masked ? unmaskTarget(masked) : url.searchParams.get("url"));
-    const method = request.method.toUpperCase();
-    if (!["GET", "HEAD", "POST"].includes(method)) throw new AccountError(405, "bad_method", "不支持的请求方式");
-
-    // Reads are only for task polling and results; account/balance endpoints stay private.
-    if (method !== "POST" && !FREE_PATH.test(target.pathname)) {
-        throw new AccountError(403, "forbidden_path", "这个接口不能通过余额调用");
-    }
-    if (user.role !== "admin" && ADMIN_ONLY_CHANNELS.has(channel)) throw new AccountError(403, "admin_only_channel", "这个渠道暂未开放");
-
-    const config = await channelConfig(db, channel);
-    if (!config.enabled || !config.apiKey) {
-        throw new AccountError(503, "channel_off", "这个平台暂时不能用余额生成，请联系管理员");
-    }
-
-    const raw = method === "POST" ? await request.arrayBuffer() : undefined;
-    let body = /json/.test(request.headers.get("content-type") || "") ? restoreImageUrls(raw) : raw;
-    if (raw && channel === "tudou" && isTudouGeminiImageTarget(target)) {
-        // Gemini wants references inline: fetch the hosted copies here, next to the
-        // image host, so the browser uploads each reference only once.
-        let parsed = null;
-        try { parsed = JSON.parse(new TextDecoder().decode(body)); } catch { /* left to the checks below */ }
-        if (parsed) {
-            try {
-                const { payload: inlined, converted } = await inlineTudouGeminiReferences(target, parsed, { signal: request.signal, redirect: "follow", fetchImpl });
-                if (converted) body = new TextEncoder().encode(JSON.stringify(inlined));
-            } catch (error) {
-                if (request.signal?.aborted) throw error;
-                throw new AccountError(502, "reference_failed", "参考图读取失败，请重试（未扣费）");
-            }
-        }
-    }
 function streamEventOutputChars(obj) {
     if (!obj || typeof obj !== "object") return 0;
     let total = 0;
@@ -385,22 +305,65 @@ function settleTextStream(upstream, settle) {
             outChars += streamEventOutputChars(obj);
         } catch { /* ignore partial/non-JSON SSE frames */ }
     };
-    const watch = new TransformStream({
-        transform(chunk, controller) {
-            buffer += decoder.decode(chunk, { stream: true });
-            const lines = buffer.split(/\r?\n/);
-            buffer = lines.pop() ?? "";
-            for (const line of lines) scanLine(line);
-            controller.enqueue(chunk);
+    // Settles exactly once, also when the browser stops reading (the user pressed stop or closed
+    // the page): what was already produced upstream is billed either way.
+    let settled = false;
+    const settleOnce = async () => {
+        if (settled) return;
+        settled = true;
+        buffer += decoder.decode();
+        if (buffer) scanLine(buffer);
+        buffer = "";
+        await settle(lastUsage, outChars);
+    };
+    const reader = upstream.body.getReader();
+    const watched = new ReadableStream({
+        async pull(controller) {
+            try {
+                const { done, value } = await reader.read();
+                if (done) {
+                    await settleOnce();
+                    controller.close();
+                    return;
+                }
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split(/\r?\n/);
+                buffer = lines.pop() ?? "";
+                for (const line of lines) scanLine(line);
+                controller.enqueue(value);
+            } catch (error) {
+                await settleOnce().catch(() => {});
+                controller.error(error);
+            }
         },
-        async flush() {
-            buffer += decoder.decode();
-            if (buffer) scanLine(buffer);
-            await settle(lastUsage, outChars);
+        async cancel(reason) {
+            await settleOnce().catch(() => {});
+            await reader.cancel(reason).catch(() => {});
         },
     });
-    return new Response(upstream.body.pipeThrough(watch), { status: upstream.status, headers: copyHeaders(upstream) });
+    return new Response(watched, { status: upstream.status, headers: copyHeaders(upstream) });
 }
+
+export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
+    const url = new URL(request.url);
+    const masked = url.searchParams.get("t");
+    const { target, channel } = channelForUrl(masked ? unmaskTarget(masked) : url.searchParams.get("url"));
+    const method = request.method.toUpperCase();
+    if (!["GET", "HEAD", "POST"].includes(method)) throw new AccountError(405, "bad_method", "不支持的请求方式");
+
+    // Reads are only for task polling and results; account/balance endpoints stay private.
+    if (method !== "POST" && !FREE_PATH.test(target.pathname)) {
+        throw new AccountError(403, "forbidden_path", "这个接口不能通过余额调用");
+    }
+    if (user.role !== "admin" && ADMIN_ONLY_CHANNELS.has(channel)) throw new AccountError(403, "admin_only_channel", "这个渠道暂未开放");
+
+    const config = await channelConfig(db, channel);
+    if (!config.enabled || !config.apiKey) {
+        throw new AccountError(503, "channel_off", "这个平台暂时不能用余额生成，请联系管理员");
+    }
+
+    const raw = method === "POST" ? await request.arrayBuffer() : undefined;
+    let body = /json/.test(request.headers.get("content-type") || "") ? restoreImageUrls(raw) : raw;
 
     let charge = null;
     let usageBill = null;
@@ -425,7 +388,10 @@ function settleTextStream(upstream, settle) {
         }
         const usageText = isUsageBilledText(channel, target, model);
         if (usageText && !isAdmin) {
-            if (!(Number(user.balanceMilli) >= MIN_TEXT_CHARGE_MILLI)) {
+            // The bill comes after the answer and never takes a balance below zero, so the
+            // balance must at least cover what the request itself (its input) will cost.
+            const needed = computeTextUsageMilli(channel, model, { inputTokens: estimateInputTokens(payload), outputTokens: 0 });
+            if (!(Number(user.balanceMilli) >= needed)) {
                 throw new AccountError(402, "insufficient", "余额不足，请先兑换充值");
             }
             if (/\/chat\/completions$/.test(target.pathname) && payload && payload.stream !== false) {
@@ -486,26 +452,6 @@ function settleTextStream(upstream, settle) {
         throw new AccountError(502, "upstream_failed", "连接平台失败，费用已退回");
     }
     if (upstream.status >= 400) await refund(`平台返回 ${upstream.status}`);
-    // 土豆 Nano Banana answers carry the picture inline (10–14 MB). With COS set up,
-    // the original goes to the mainland bucket and the answer carries its link.
-    if (upstream.status < 300 && upstream.body && /:streamGenerateContent$/.test(target.pathname)) {
-        const cos = channel === "tudou" ? deliveryCos(await getCos(db).catch(() => null)) : null;
-        if (cos) {
-            return deliverGeminiStreamViaCos(upstream, cos, request.signal, async (sawImage) => {
-                if (charge && !sawImage) await refund("平台未返回图片");
-                if (charge) background(checkLowBalances(db, { ids: [channel] }));
-            });
-        }
-    }
-    if (upstream.status < 300 && upstream.body && /:generateContent$/.test(target.pathname)) {
-        const cos = channel === "tudou" ? deliveryCos(await getCos(db).catch(() => null)) : null;
-        if (cos) {
-            const delivered = await deliverGeminiViaCos(upstream, cos, request.signal);
-            if (charge && !delivered.sawImage) await refund("平台未返回图片");
-            if (charge) background(checkLowBalances(db, { ids: [channel] }));
-            return delivered.response;
-        }
-    }
     if (charge && upstream.status < 300 && upstream.body && /:generateContent$/.test(target.pathname)) {
         return refundIfNoImage(upstream, refund);
     }
@@ -572,8 +518,6 @@ function settleTextStream(upstream, settle) {
             await settleTask(db, channel, decodeURIComponent(taskId), taskOutcome(data), (milli) => { refundedMilli += milli; });
         }
     };
-    // Result links stay the supplier's own and the browser downloads them directly: fast
-    // enough from the mainland, and COS bills for every download. Only 土豆 Nano Banana,
-    // whose whole picture comes back inside the answer, goes through COS (above).
+    // Result links stay the supplier's own and the browser downloads them directly.
     return forUser(upstream, request, onJson, () => refundedMilli, { rewrite: false });
 }

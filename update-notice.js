@@ -45,9 +45,11 @@
   let snoozeUntil = 0;
   let dialog = null;
 
+  let checking = false;
   async function check() {
-    if (dialog || Date.now() < snoozeUntil) return false;
+    if (dialog || checking || Date.now() < snoozeUntil) return false;
     lastCheck = Date.now();
+    checking = true;
     let changed;
     try {
       const response = await fetch(new URL("./", location.href), { cache: "no-store", credentials: "same-origin" });
@@ -56,6 +58,8 @@
       if (!changed.length) return false;
     } catch (_) {
       return false;
+    } finally {
+      checking = false;
     }
     show();
     return true;
@@ -155,6 +159,7 @@ ${busy ? `<li><span class="k">生成中</span><span class="v is-warn">${ICON_BUS
   }
 
   function show() {
+    if (dialog) return; // never two at once: the one underneath could not be closed
     dialog = document.createElement("div");
     dialog.className = "lw-update-mask";
     dialog.innerHTML = dialogHtml({ busy: generatingCount(), saveState: globalThis.__lwSaveStatus?.state });
@@ -199,10 +204,15 @@ ${busy ? `<li><span class="k">生成中</span><span class="v is-warn">${ICON_BUS
       setBusy(button, "正在保存…");
       if (state() !== "saving") save.click();
       const until = Date.now() + SAVE_WAIT_MS;
+      let sawSaving = state() === "saving";
       await new Promise((resolve) => setTimeout(resolve, 300));
+      sawSaving = sawSaving || state() === "saving" || state() === "saved";
       while (state() === "saving" && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 200));
-      if (state() !== "saved") {
-        error.textContent = "保存没有成功，请用左侧「保存」按钮手动保存后再刷新。";
+      // While something is generating the canvas keeps changing, so a finished save can already
+      // read "dirty" again: that save still went through. Only an error or no save at all fails.
+      const saved = state() === "saved" || (sawSaving && state() === "dirty");
+      if (!saved) {
+        error.textContent = "保存没有成功，请点左上角工程名，在菜单里手动「保存」后再刷新。";
         renderSaveRow();
         error.hidden = false;
         button.innerHTML = `${ICON_REFRESH}重试`;

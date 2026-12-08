@@ -381,7 +381,7 @@ export function apiMartVideoResolutionLabel(model, resolution) {
 export function apiMartVideoResolution(config) {
     const allowed = apiMartVideoOptions(videoModelName(config)).resolutions;
     const raw = String(config?.vquality || "").trim().toLowerCase();
-    const value = raw === "low" ? "480p" : raw === "high" ? "1080p" : raw === "2160p" ? "4k" : raw === "1440p" ? "2k" : /^\\d+$/.test(raw) ? `${raw}p` : raw;
+    const value = raw === "low" ? "480p" : raw === "high" ? "1080p" : raw === "2160p" ? "4k" : raw === "1440p" ? "2k" : /^\d+$/.test(raw) ? `${raw}p` : raw;
     if (allowed.includes(value)) return value;
     const rank = RESOLUTION_RANK[value];
     if (!rank) return allowed.find((r) => RESOLUTION_RANK[r] === 2) || allowed[0];
@@ -576,8 +576,11 @@ export function parseApiMartTask(payload) {
     return { status: "failed", taskId, progress, error: responseError(record, "APIMart 返回了未知任务状态") };
 }
 
+// A status check that could not be made says nothing about the task itself: the line dropped
+// (fetch throws a TypeError without a status), or the platform was busy for a moment.
 function retryableQueryError(error) {
-    return error?.status === 408
+    return error instanceof TypeError
+        || error?.status === 408
         || error?.status === 425
         || error?.status === 429
         || error?.status >= 500;
@@ -622,12 +625,12 @@ export async function runApiMartImageGeneration(config, prompt, imageUrls = [], 
             if (result.status === "completed") return result.urls;
             if (result.status === "failed") throw new Error(result.error);
         } catch (error) {
-            if (!retryableQueryError(error) || consecutiveErrors >= 2) throw error;
+            if (!retryableQueryError(error) || consecutiveErrors >= 4) throw error;
             consecutiveErrors += 1;
         }
         await sleep(options.pollIntervalMs || POLL_INTERVAL_MS, options.signal);
     }
-    throw new Error("APIMart 生成超时，请稍后到站点后台查看任务");
+    throw new Error("APIMart 生成超时，请稍后重试");
 }
 
 // Video is slow (minutes), so the canvas submits once and polls on its own schedule.
