@@ -105,3 +105,22 @@ test("a finished video is shown even if reading its size or saving it hangs", as
         async () => ({ url: "blob:saved", storageKey: "video:1" }), () => {}, {});
     assert.deepEqual(await quick({ blob, lwTaskId: "task_1" }), { url: "blob:saved", storageKey: "video:1", lwTaskId: "task_1" });
 });
+
+// 2026-12-08：用户在土豆渠道下生成视频，却悄悄走了 Mart。现在视频跟着顶部当前渠道：
+// 当前渠道没有这个视频模型就不能生成（节点能建、能填，生成按钮灰掉并说明），续查已提交的任务不受影响。
+test("video generation follows the channel picked at the top", () => {
+    let start = bundle.indexOf("function lwVideoSiteBlock(");
+    const code = bundle.slice(start, bundle.indexOf("\nasync function FL(", start));
+    const block = new Function("isApiMartVideoModel", "APIMART_SITE_ID", "siteDisplayName", `${code}; return lwVideoSiteBlock;`)(
+        (m) => /muse|seedance/.test(m), "apimart", (c) => ({ tudou: "土豆", apimart: "Mart" })[c?.id] || "");
+    const channels = [{ id: "tudou" }, { id: "apimart" }];
+    assert.equal(block({ activeSiteId: "tudou", channels }, "apimart::muse-video-ext"), "当前渠道「土豆」不支持视频生成，切换到「Mart」渠道后可用");
+    assert.equal(block({ activeSiteId: "tudou", channels }, "seedance-2.0-mini"), "当前渠道「土豆」不支持视频生成，切换到「Mart」渠道后可用", "old nodes without a channel prefix");
+    assert.equal(block({ activeSiteId: "apimart", channels }, "apimart::muse-video-ext"), "");
+    // Every new video generation checks it; the panel turns the button off and explains.
+    assert.match(bundle, /async function FL\(e,t,n=\[\],r=\[\],o=\[\],a\)\{const lwBlock=lwVideoSiteBlock\(Xr\.getState\(\)\.config,e\.model\|\|e\.videoModel\);if\(lwBlock\)throw new Error\(lwBlock\);/);
+    assert.match(bundle, /canSubmit:!!P\.trim\(\)&&!lwVideoBlock,/);
+    assert.match(bundle, /lwVideoBlock&&!t\?y\.jsx\("div",\{className:"lw-video-site-tip",children:lwVideoBlock\}\):null/);
+    // Resuming a task that was already submitted does not go through FL.
+    assert.match(bundle, /yr=await gM\(await lwPollVideoTask\(lwSe,lwTask,\{signal:lwCtl\.signal\}\)\)/);
+});
