@@ -1165,6 +1165,8 @@
 .lw-gen-text.ant-btn{background:var(--lw-node-text) !important}
 .lw-gen-btn.ant-btn:not(:disabled):hover{filter:brightness(.94)}
 .lw-gen-btn.ant-btn:disabled{opacity:.42;cursor:not-allowed}
+/* 2026-12-08：当前渠道不支持视频时，视频面板下方的一行说明 */
+.lw-video-site-tip{margin-top:6px;padding:0 4px;font-size:12px;line-height:1.5;color:var(--lw-amber-600)}
 .lw-gen-price{background:rgb(var(--lw-white-rgb) / .24);color:var(--lw-white)}
 
 /* 2026-12-06 预设词按钮平时无底色（和左右选项一致），悬停才出浅灰底。 */

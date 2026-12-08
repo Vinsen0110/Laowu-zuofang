@@ -149,7 +149,9 @@ test("text generation stops after 5 minutes without new text, and each chunk res
 test("a submitted video task is remembered on the node and picked up again after a reload", async () => {
     // Submitting reports the task, then polling runs separately.
     const scope = { vW: async () => ({ provider: "apimart-video", model: "seedance-2.0-mini", id: "task-1" }), DOMException, Error,
-        bW: async () => ({ status: "completed", result: { url: "https://x/v.mp4" } }), STe: async () => {} };
+        bW: async () => ({ status: "completed", result: { url: "https://x/v.mp4" } }), STe: async () => {},
+        // 2026-12-08: FL first checks the video model belongs to the channel picked at the top.
+        lwVideoSiteBlock: () => "", Xr: { getState: () => ({ config: {} }) } };
     vm.runInNewContext(`${block("async function FL(", "async function vW(")};this.FL=FL;`, scope);
     const seen = [];
     const result = await scope.FL({}, "p", [], [], [], { onSubmitted: (task) => seen.push(task.id) });
