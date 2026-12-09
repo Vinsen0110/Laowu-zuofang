@@ -786,8 +786,9 @@
       <style>
         .canvas-site-menu-label { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
         .canvas-site-menu-note { font-size: 11px; font-weight: 500; opacity: .6; }
-        body:has(.canvas-image-viewer) .lw-acct,
-        body:has(.ant-modal-wrap:not([style*="display: none"]) .laowu-config-modal) .lw-acct { display: none !important; }
+        body:has(.canvas-image-viewer) .lw-acct { display: none !important; }
+        /* 打开画布设置时头像不藏，和右上角其他按钮一样压在遮罩下面 */
+        body:has(.ant-modal-wrap:not([style*="display: none"]) .laowu-config-modal) .lw-acct { z-index: 999 !important; }
         /* antd 按钮点击后的扩散光环（看起来像一圈灰色外框）关掉 */
         .ant-wave { display: none !important; }
         .canvas-refund-hint { margin-top: -4px; color: var(--lw-stone-500); font-size: 11px; line-height: 1.5; }
