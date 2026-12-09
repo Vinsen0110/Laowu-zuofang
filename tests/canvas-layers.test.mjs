@@ -57,7 +57,48 @@ test("boxed in on both sides: layers still never cover another node", () => {
     const out = placeLayerNodes(nodes, { anchorId: "a", ids: ["l2", "l3"], type: "image", metadata: {}, groupId: "g" });
     const added = out.filter(n => n.id.startsWith("l"));
     for (const l of added) for (const other of out.filter(n => !n.id.startsWith("l"))) assert.ok(!overlap(l, other), `${l.id} overlaps ${other.id}`);
-    assert.equal(added[1].position.x, added[0].position.x, "they stay in order in one column");
+    const column = added.every(l => l.position.x === 0) && added[0].position.y < added[1].position.y;
+    const row = added.every(l => l.position.y === 0) && added[0].position.x < added[1].position.x;
+    assert.ok(column || row, "still lined up with the background, only slid along one axis");
+});
+
+test("5 layers next to busy neighbours (the 12-09 report): every column lines up with the background", () => {
+    const anchor = node("a", -3078, 3449, { width: 223, height: 400 });
+    const nodes = [
+        node("dogInKitchen", -3608, 3352, { width: 223, height: 400 }),
+        node("crocodile", -3095, 2834, { width: 223, height: 400 }),
+        node("dogAlone", -3598, 4044, { width: 400, height: 400 }),
+        anchor,
+    ];
+    const ids = ["l2", "l3", "l4", "l5"];
+    let out = placeLayerNodes(nodes, { anchorId: "a", ids, type: "image", metadata: {}, groupId: "g", cellHeight: 400 });
+    out = settleLayerNodes(out, { anchorId: "a", ids, sizes: Array.from({ length: 5 }, () => ({ width: 223, height: 400 })) });
+    const pos = Object.fromEntries(out.map(n => [n.id, n.position]));
+    assert.equal(pos.l2.x, -3078);
+    assert.equal(pos.l3.x, -3078);
+    assert.equal(pos.l4.x, pos.l5.x);
+    assert.equal(pos.l4.y, -0 + 3449, "second column starts level with the background");
+});
+
+test("a wide node right under the background: the column slides down, still under the background", () => {
+    const nodes = [node("a", 0, 0), node("wide", -400, 330, { width: 2000, height: 300 })];
+    const out = placeLayerNodes(nodes, { anchorId: "a", ids: ["l2", "l3"], type: "image", metadata: {}, groupId: "g" });
+    const [l2, l3] = ["l2", "l3"].map(id => out.find(n => n.id === id));
+    const column = l2.position.x === 0 && l3.position.x === 0;
+    const row = l2.position.y === 0 && l3.position.y === 0;
+    assert.ok(column || row);
+    for (const l of [l2, l3]) assert.ok(!overlap(l, out.find(n => n.id === "wide")));
+});
+
+test("blocked with 5 layers: the slid layers form their own tidy column under the background", () => {
+    const nodes = [node("a", 0, 0), node("under", -300, 330, { width: 560, height: 300 }), node("beside", 340, 0, { width: 560, height: 300 })];
+    const ids = ["l2", "l3", "l4", "l5"];
+    const out = placeLayerNodes(nodes, { anchorId: "a", ids, type: "image", metadata: {}, groupId: "g" });
+    const p = Object.fromEntries(out.map(n => [n.id, n.position]));
+    for (const l of ids) for (const other of ["a", "under", "beside"]) assert.ok(!overlap(out.find(n => n.id === l), out.find(n => n.id === other)), `${l} overlaps ${other}`);
+    const column = ids.every(l => p[l].x === 0) && ids.every((l, i) => !i || p[l].y > p[ids[i - 1]].y);
+    const row = p.l2.y === 0 && p.l3.y === 0 && p.l4.y === 0 && p.l2.x < p.l3.x && p.l3.x < p.l4.x;
+    assert.ok(column || row, JSON.stringify(p));
 });
 
 test("with the real picture sizes the layers are laid out again, packed and in order", () => {
@@ -99,12 +140,12 @@ test("a later single-image result clears the layer label", () => {
 });
 
 test("bundle uses the layer module at both generation paths and shows the label", () => {
-    assert.match(bundle, /from"\.\.\/canvas-layers\.js\?v=20261209-layers-04"/);
+    assert.match(bundle, /from"\.\.\/canvas-layers\.js\?v=20261209-layers-06"/);
     assert.match(bundle, /lwPlaceLayerImages\(pl,\{anchorId:qr,setNodes:_,setConnections:ee,/);
     assert.match(bundle, /lwPlaceLayerImages\(yr,\{anchorId:O\.id,setNodes:_,setConnections:ee,/);
     assert.match(bundle, /cellHeight:K0\(1,1,n\)\.height\}\)\);Promise\.all\(images\.map\(/);
     assert.match(bundle, /sizes\.every\(Boolean\)&&t\(l=>lwSettleLayerNodes\(l,\{anchorId:e,ids:a,sizes\}\)\)/);
     assert.match(bundle, /function Yze\(\{node:e\}\)\{const t=lwLayerLabel\(e\)\|\|\(/);
     assert.doesNotMatch(bundle, /\(d\.width\+48\)\*\(m\+1\)/, "the old row-to-the-right placement is gone");
-    assert.equal((html.match(/index-B2KJ37fm\.js\?v=20261209-layers-04/g) || []).length, 2);
+    assert.equal((html.match(/index-B2KJ37fm\.js\?v=20261209-layers-06/g) || []).length, 2);
 });
