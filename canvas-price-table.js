@@ -213,7 +213,7 @@
       knownModels.forEach((model) => {
         if (["nano-banana-pro-2k", "nano-banana-pro-4k"].includes(model)) return;
         if (model === "nano-banana-3") {
-          add(model, "Nano Banana 3");
+          add(model, "Nano Banana 3", {}, false, "", [{ value: "minimal", label: "Minimal" }, { value: "medium", label: "Medium" }, { value: "high", label: "High" }]);
           // 8K exists only here, so it gets its own one-price row instead of a fourth column.
           let price8k = null;
           try { price8k = calculate({ ...config, ...channel, channels: [channel], model: `${channel.id}::${model}`, imageModel: `${channel.id}::${model}`, quality: "8k", count: 1, channelMode: "local" }, false); } catch (_) {}

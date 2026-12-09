@@ -33,6 +33,11 @@ export const ADMIN_ONLY_MODELS = {
     apimart: new Set(["gpt-image-2.6-flare", "gpt-image-2.6-sunburst"]),
 };
 export const isAdminOnlyModel = (channel, model) => Boolean(ADMIN_ONLY_MODELS[channel]?.has(model));
+// Models that may return more images than asked for (Nano Banana 3 layers): each extra image
+// is charged at the same price when the finished task comes back.
+export const EXTRA_IMAGE_MODELS = {
+    apimart: new Set(["gemini-nano-banana-3"]),
+};
 // Text and 老屋 Agent requests are billed at 2x actual upstream token cost (CNY per 1M tokens).
 export const TEXT_PRICE_MULTIPLIER = 2;
 export const MIN_TEXT_CHARGE_MILLI = 10; // minimum ฿0.01 per successful text/Agent call
@@ -423,7 +428,7 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
             if (amount > 0) {
                 const balance = await adjustBalance(db, user.id, -amount, { kind: "usage", note, ref });
                 if (balance === null) throw new AccountError(402, "insufficient", "余额不足，请先兑换充值");
-                charge = { amount, note, ref };
+                charge = { amount, note, ref, ...(EXTRA_IMAGE_MODELS[channel]?.has(model) ? { paidImages: count, extraImageMilli: unit } : {}) };
             }
         }
     }
@@ -503,7 +508,7 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
             if (failedNow) {
                 await refund("平台返回失败");
             } else if (taskId) {
-                await recordTask(db, { channel, taskId, userId: user.id, ref: charge.ref, amount: charge.amount, note: charge.note });
+                await recordTask(db, { channel, taskId, userId: user.id, ref: charge.ref, amount: charge.amount, note: charge.note, paidImages: charge.paidImages, extraImageMilli: charge.extraImageMilli });
             }
             return;
         }
@@ -515,7 +520,7 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
             if (!taskId && raw) {
                 try { taskId = String(JSON.parse(new TextDecoder().decode(raw))?.taskId || ""); } catch { /* not JSON */ }
             }
-            await settleTask(db, channel, decodeURIComponent(taskId), taskOutcome(data), (milli) => { refundedMilli += milli; });
+            await settleTask(db, channel, decodeURIComponent(taskId), taskOutcome(data), (milli) => { refundedMilli += milli; }, data);
         }
     };
     // Result links stay the supplier's own and the browser downloads them directly.
