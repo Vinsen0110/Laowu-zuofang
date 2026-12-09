@@ -31,3 +31,10 @@ test("text nodes look like image nodes when idle: thin grey frame, green glow on
     assert.match(bundle, /ve=_&&!te\?"border-0":te\|\|oe\|\|fe\?"border":"border-2",/);
     assert.doesNotMatch(bundle, /fe\?"rgb\(var\(--lw-green-500-rgb\) \/ \.72\)":D\.node\.stroke/);
 });
+
+test("opening canvas settings keeps the avatar visible (under the mask) instead of hiding it", async () => {
+    const html = await read("index.html");
+    assert.match(html, /\.laowu-config-modal\) \.lw-acct \{ z-index: 999 !important; \}/);
+    assert.doesNotMatch(html, /\.laowu-config-modal\) \.lw-acct \{ display: none/);
+    assert.match(html, /body:has\(\.canvas-image-viewer\) \.lw-acct \{ display: none !important; \}/);
+});
