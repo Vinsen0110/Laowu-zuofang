@@ -147,5 +147,14 @@ test("bundle uses the layer module at both generation paths and shows the label"
     assert.match(bundle, /sizes\.every\(Boolean\)&&t\(l=>lwSettleLayerNodes\(l,\{anchorId:e,ids:a,sizes\}\)\)/);
     assert.match(bundle, /function Yze\(\{node:e\}\)\{const t=lwLayerLabel\(e\)\|\|\(/);
     assert.doesNotMatch(bundle, /\(d\.width\+48\)\*\(m\+1\)/, "the old row-to-the-right placement is gone");
-    assert.equal((html.match(/index-B2KJ37fm\.js\?v=20261209-layers-06/g) || []).length, 2);
+    assert.equal((html.match(/index-B2KJ37fm\.js\?v=20261209-groupfix-01/g) || []).length, 2);
+});
+
+test("group frames stay usable while the hidden account menu (role=dialog) sits in the page", async () => {
+    const ui = await read("account-ui.js");
+    assert.match(ui, /class="lw-acct-panel\$\{user \? " is-menu" : ""\}" role="dialog"/, "the account panel is always in the page as a dialog");
+    assert.match(ui, /\.lw-acct-panel\{[^}]*display:none\}/, "and hidden until opened");
+    // So the canvas may only stop group dragging / resizing / Delete / Alt+G for a dialog that is actually showing.
+    assert.match(bundle, /!yc\.current&&!\[\.\.\.document\.querySelectorAll\('\[role="dialog"\]'\)\]\.some\(lwD=>lwD\.getClientRects\(\)\.length>0\),/);
+    assert.doesNotMatch(bundle, /!document\.querySelector\('\[role="dialog"\]'\)/);
 });
