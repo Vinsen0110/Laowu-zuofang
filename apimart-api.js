@@ -3,7 +3,7 @@ export const APIMART_SITE_ID = "apimart";
 export const APIMART_SITE_NAME = "Mart";
 export const APIMART_IMAGE_MODELS = ["nano-banana-2.1", "nano-banana-pro", "gpt-image-2.6"];
 export const APIMART_TEXT_MODELS = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-4-argon", "gpt-6.2-sol", "deepseek-v4.1-flash"];
-export const APIMART_VIDEO_MODELS = ["seedance-2.5", "seedance-2-5-flash", "seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "MiniMax-H3-Max", "MiniMax-H3", "MiniMax-H3-Lite", "magi-2", "muse-video-ext"];
+export const APIMART_VIDEO_MODELS = ["seedance-2.5", "seedance-2-5-flash", "seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "MiniMax-H3-Max", "MiniMax-H3", "MiniMax-H3-Lite", "magi-2", "muse-video-ext", "happywan", "happywan-prime"];
 export const APIMART_SITE_MODELS = [...APIMART_IMAGE_MODELS, ...APIMART_TEXT_MODELS, ...APIMART_VIDEO_MODELS];
 export const APIMART_BACKEND_MODEL = "gemini-3-pro-image-preview";
 export const APIMART_NANO21_FIXED_BACKEND_MODEL = "gemini-nano-banana-2.1-ext";
@@ -295,7 +295,7 @@ export function apiMartImageRequestSpec(config, prompt, imageUrls = []) {
     };
 }
 
-// Video on Mart: Seedance, MiniMax H3, MAGI-2 and Muse Video. Docs:
+// Video on Mart: Seedance, MiniMax H3, MAGI-2, Muse Video and HappyWan. Docs:
 //   https://docs.apimart.ai/cn/api-reference/videos/seedance-2-0/generation.md (2.0 / fast / mini),
 //   .../seedance-2-5/generation.md, .../seedance-2-5-flash/generation.md,
 //   .../minimax-h3/generation.md, .../minimax-h3/max.md, .../minimax-h3/lite.md
@@ -325,6 +325,14 @@ const VIDEO_MODELS = {
     // follows the images. Price from https://api.apimart.ai/api/pricing/model?model=muse-video-ext
     // (resolution_paid_prices, member price).
     "muse-video-ext": { label: "Muse Video", muse: true, minSeconds: 2, maxSeconds: 10, maxImages: 9, referenceBytes: 11 * 1024 * 1024, refModes: ["reference"], ratios: ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3"], price: { "720p": 0.002352 } },
+    // HappyWan (Alibaba, docs .../videos/happywan/generation, 2026-12-09): 480P / 720P / 1080P,
+    // 2–45 s, sound can be switched off (field "audio"), prompt optional when images are connected.
+    // First frame / first+last frame go in image_with_roles; references need generation_type and
+    // omni_reference_task_type "reference". Prime is the same model without the queue, dearer.
+    // Price from https://api.apimart.ai/api/pricing/model?model=happywan (resolution_paid_prices).
+    // Reference videos (billed by their own length) are refused by the relay, so output only.
+    "happywan": { label: "HappyWan", wan: true, minSeconds: 2, maxSeconds: 45, maxImages: 50, price: { "480p": 0.0428568, "720p": 0.0857144, "1080p": 0.1714288 } },
+    "happywan-prime": { label: "HappyWan Prime", wan: true, minSeconds: 2, maxSeconds: 45, maxImages: 50, price: { "480p": 0.0642856, "720p": 0.1285712, "1080p": 0.2571432 } },
 };
 // Rough size order, to fall back to the nearest resolution a model has.
 const RESOLUTION_RANK = { "480p": 1, "512p": 1, "720p": 2, "768p": 2, "1080p": 3, "2k": 4, "4k": 5 };
@@ -454,6 +462,33 @@ export function apiMartVideoRequestSpec(config, prompt, imageUrls = []) {
         if (entry.ratios.includes(ratio)) body.aspect_ratio = ratio;
         else if (!images.length) body.aspect_ratio = "16:9";
         if (images.length) body.image_urls = images;
+        return { endpoint: "/videos/generations", body };
+    }
+    if (entry.wan) {
+        const body = {
+            model,
+            ...(text ? { prompt: text } : {}),
+            duration: apiMartVideoSeconds(config),
+            resolution: apiMartVideoResolution(config).toUpperCase(),
+            audio: String(config?.videoGenerateAudio ?? "true") !== "false",
+        };
+        const ratio = String(config?.size || "").trim().toLowerCase();
+        const chosenRatio = VIDEO_RATIOS.has(ratio) ? ratio : "adaptive";
+        const mode = apiMartVideoRefMode(config);
+        if (!images.length) {
+            body.aspect_ratio = chosenRatio === "adaptive" ? "16:9" : chosenRatio;
+        } else if (mode === "reference") {
+            if (images.length > maxImages) throw new Error(`${label} 全能参考最多 ${maxImages} 张图`);
+            // Without generation_type the platform reads bare images as first/last frames.
+            Object.assign(body, { aspect_ratio: chosenRatio, image_urls: images, generation_type: "reference", omni_reference_task_type: "reference" });
+        } else if (mode === "first") {
+            if (images.length > 1) throw new Error("首帧模式只能连 1 张图；要用多张图请切换到「全能参考」");
+            Object.assign(body, { aspect_ratio: "adaptive", image_with_roles: [{ url: images[0], role: "first_frame" }] });
+        } else {
+            if (images.length !== 2) throw new Error("首尾帧模式要连 2 张图：第 1 张是开头，第 2 张是结尾");
+            const [first, last] = String(config?.videoRefSwap) === "true" ? [images[1], images[0]] : images;
+            Object.assign(body, { aspect_ratio: "adaptive", image_with_roles: [{ url: first, role: "first_frame" }, { url: last, role: "last_frame" }] });
+        }
         return { endpoint: "/videos/generations", body };
     }
     const mode = apiMartVideoRefMode(config);

@@ -5,7 +5,9 @@
 const MAX_COUNT = 10;
 // Seedance video is billed per second of output: the "count" is the seconds asked for
 // (Mart defaults to 5 when none is sent, and takes 4–15 for 2.0).
-const VIDEO_MODEL = /^(seedance-|minimax-h3|magi-|muse-video)/i;
+const VIDEO_MODEL = /^(seedance-|minimax-h3|magi-|muse-video|happywan)/i;
+// Longest video each family can make; "let the model decide" (-1) is billed at that length.
+const LONGEST_VIDEO = (model) => (/^happywan/i.test(model) ? 45 : 30);
 export const isVideoModel = (model) => VIDEO_MODEL.test(String(model || ""));
 // MiniMax H3 bills each input image beyond these (first/last frames included), priced as spec "image".
 const FREE_VIDEO_IMAGES = { "minimax-h3": 5, "minimax-h3-max": 2, "minimax-h3-lite": 5 };
@@ -15,12 +17,14 @@ function inputImages(p) {
     return (p.first_frame_image ? 1 : 0) + (p.last_frame_image ? 1 : 0) + list(p.image_urls) + list(p.image_with_roles);
 }
 
-// Muse Video takes 2–10 s (others start at 4, which Mart enforces itself).
-function videoSeconds(p) {
+// Muse Video and HappyWan take from 2 s (others start at 4, which Mart enforces itself).
+// HappyWan goes up to 45 s, the rest to 30.
+function videoSeconds(p, model) {
+    const longest = LONGEST_VIDEO(model);
     const value = Math.ceil(Number(p.duration));
     // A negative length means "let the model decide", which the platform bills at the longest.
-    if (Number.isFinite(value) && value < 0) return 30;
-    return Number.isFinite(value) && value > 0 ? Math.min(Math.max(value, 2), 30) : 5;
+    if (Number.isFinite(value) && value < 0) return longest;
+    return Number.isFinite(value) && value > 0 ? Math.min(Math.max(value, 2), longest) : 5;
 }
 
 // Grsai GPT image requests carry only a pixel size ("2048x1152"). In its size table
@@ -63,7 +67,7 @@ export function describeRequest(target, payload) {
     if (isVideoModel(model)) {
         const free = FREE_VIDEO_IMAGES[model.toLowerCase()];
         const extraImages = free == null ? 0 : Math.max(0, inputImages(p) - free);
-        return { model, spec: resolution, count: videoSeconds(p), unit: "秒", ...(extraImages ? { extraImages } : {}) };
+        return { model, spec: resolution, count: videoSeconds(p, model), unit: "秒", ...(extraImages ? { extraImages } : {}) };
     }
     const n = Math.trunc(Number(p.n ?? p.num_images ?? 1));
     const count = Number.isFinite(n) && n > 0 ? Math.min(n, MAX_COUNT) : 1;
