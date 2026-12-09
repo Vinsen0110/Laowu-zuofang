@@ -1,13 +1,17 @@
 export const APIMART_ORIGIN = "https://api.apimart.ai";
 export const APIMART_SITE_ID = "apimart";
 export const APIMART_SITE_NAME = "Mart";
-export const APIMART_IMAGE_MODELS = ["nano-banana-3", "nano-banana-2.1", "nano-banana-pro", "gpt-image-2.6"];
+export const APIMART_IMAGE_MODELS = ["nano-banana-2.1", "nano-banana-3", "nano-banana-pro", "gpt-image-2.6"];
 export const APIMART_TEXT_MODELS = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-4-argon", "gpt-6.2-sol", "deepseek-v4.1-flash"];
 export const APIMART_VIDEO_MODELS = ["seedance-2.5", "seedance-2-5-flash", "seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "MiniMax-H3-Max", "MiniMax-H3", "MiniMax-H3-Lite", "magi-2", "muse-video-ext", "happywan", "happywan-prime"];
 export const APIMART_SITE_MODELS = [...APIMART_IMAGE_MODELS, ...APIMART_TEXT_MODELS, ...APIMART_VIDEO_MODELS];
 export const APIMART_BACKEND_MODEL = "gemini-3-pro-image-preview";
 export const APIMART_NANO21_FIXED_BACKEND_MODEL = "gemini-nano-banana-2.1-ext";
 export const APIMART_NANO3_BACKEND_MODEL = "gemini-nano-banana-3";
+// Nano Banana 3 thinking (thinking_level) is kept in the node's gptImageQuality field.
+export const APIMART_NANO3_THINKING = ["minimal", "medium", "high"];
+// Layers are asked for in the prompt (Mart has no field for it); the model then returns one image per layer.
+export const APIMART_NANO3_LAYER_PROMPT = "请把画面拆分成独立的图层，分别输出为单独的图片：背景单独一张，每个主要前景物体各单独一张，前景图层使用透明背景。";
 export const APIMART_NANO21_UPLOAD_MAX_BYTES = 20_000_000;
 export const APIMART_NANO21_REFERENCE_TOTAL_MAX_BYTES = 50_000_000;
 export const APIMART_GPT_FIXED_BACKEND_MODEL = "gpt-image-2";
@@ -119,6 +123,13 @@ export function isApiMartSite(config) {
             .replace(/^https?:\/\//i, "")
             .split("/")[0]);
 }
+
+export function apiMartNano3Thinking(config) {
+    const value = String(config?.gptImageQuality || "medium").trim().toLowerCase();
+    return APIMART_NANO3_THINKING.includes(value) ? value : "medium";
+}
+
+export const apiMartNano3Layers = (config) => String(config?.apimartNanoLayers || "off").trim().toLowerCase() === "on";
 
 export function apiMartResolution(config) {
     const value = String(config?.quality || "auto").trim().toLowerCase();
@@ -239,8 +250,8 @@ export function apiMartImageRequestSpec(config, prompt, imageUrls = []) {
         throw new Error("APIMart 当前只支持 Nano Banana 3、Nano Banana Pro、Nano Banana 2.1、GPT Image 2 和 GPT Image 2.6");
     }
     if (model === "nano-banana-3") {
-        // Same request shape as 2.1 (14 ratios, image_urls, one image); thinking_level is left at
-        // Mart's default (medium) so the token bill stays close to the pre-charge price.
+        // Same request shape as 2.1 (14 ratios, image_urls, one image), plus thinking, background and
+        // layers. Mart's defaults (medium thinking, auto background) are sent as no field.
         if (!Array.isArray(imageUrls) || imageUrls.some((url) => !validNano21Reference(url))) {
             throw new Error("Nano Banana 3 参考图必须是 HTTP(S) URL 或完整图片 Data URL");
         }
@@ -249,14 +260,18 @@ export function apiMartImageRequestSpec(config, prompt, imageUrls = []) {
         if (!text) throw new Error("请输入提示词");
         let size;
         try { size = nano21Size(String(config?.size || "auto").trim().toLowerCase()); } catch { throw new Error(`Nano Banana 3 不支持尺寸比例 ${config?.size}`); }
+        const thinking = apiMartNano3Thinking(config);
+        const background = apiMartGptBackground(config);
         return {
             endpoint: "/images/generations",
             body: {
                 model: APIMART_NANO3_BACKEND_MODEL,
-                prompt: text,
+                prompt: apiMartNano3Layers(config) ? `${text}\n\n${APIMART_NANO3_LAYER_PROMPT}` : text,
                 size,
                 resolution: apiMartResolution(config),
                 n: 1,
+                ...(thinking !== "medium" ? { thinking_level: thinking } : {}),
+                ...(background !== "auto" ? { background } : {}),
                 ...(imageUrls.length ? { image_urls: imageUrls } : {}),
             },
         };

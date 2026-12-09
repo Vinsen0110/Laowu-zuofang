@@ -26,6 +26,7 @@ export async function sweepTasks(db, { fetchImpl = fetch, minAgeMs = 3 * 60_000,
     for (const row of rows) {
         const build = STATUS_REQUEST[row.channel];
         let outcome = "pending";
+        let payload = null;
         if (build) {
             if (!keys.has(row.channel)) keys.set(row.channel, (await channelConfig(db, row.channel)).apiKey);
             const apiKey = keys.get(row.channel);
@@ -36,12 +37,12 @@ export async function sweepTasks(db, { fetchImpl = fetch, minAgeMs = 3 * 60_000,
                     headers: { Authorization: `Bearer ${apiKey}`, ...(body ? { "Content-Type": "application/json" } : {}) },
                     signal: AbortSignal.timeout(timeoutMs),
                 });
-                if (response.ok) outcome = taskOutcome(await response.json());
+                if (response.ok) { payload = await response.json(); outcome = taskOutcome(payload); }
             } catch { /* try again next run */ }
         }
         if (outcome === "pending" && Number(row.age_ms) > giveUpMs) outcome = "failed";
         summary.checked += 1;
-        const settled = await settleTask(db, row.channel, row.task_id, outcome);
+        const settled = await settleTask(db, row.channel, row.task_id, outcome, undefined, payload);
         if (settled === "refunded") summary.refunded += 1;
         else if (settled === "done") summary.done += 1;
         else summary.pending += 1;

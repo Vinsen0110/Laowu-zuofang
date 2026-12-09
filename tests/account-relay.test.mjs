@@ -586,3 +586,20 @@ test("老屋 Agent 与 Mart 文本按当次实际 token 成本 2 倍扣费（0 �
     assert.equal(adminRes.status, 200);
     assert.equal(seen.length, 1);
 });
+
+test("Nano Banana 3 layers: the finished task charges each extra image once", async () => {
+    await savePrice(db, { channel: "apimart", model: "gemini-nano-banana-3", spec: "1k", price: "0.3" });
+    await adjustBalance(db, user.id, 5000, { kind: "admin", note: "layers" });
+    const reply = (json) => async () => new Response(JSON.stringify(json), { status: 200, headers: { "Content-Type": "application/json" } });
+    const before = await balance();
+    await relay(db, user, relayRequest(GEN_URL, { body: { model: "gemini-nano-banana-3", resolution: "1K", n: 1, prompt: "猫" } }),
+        { fetchImpl: reply({ code: 200, data: [{ status: "submitted", task_id: "nb3-layers" }] }) });
+    assert.equal(await balance(), before - 300);
+    const done = { code: 200, data: { id: "nb3-layers", status: "completed", result: { images: [{ url: ["https://x.test/1.png", "https://x.test/2.png", "https://x.test/3.png"] }] } } };
+    for (let i = 0; i < 2; i += 1) {
+        const res = await relay(db, user, relayRequest("https://api.apimart.ai/v1/tasks/nb3-layers", { method: "GET" }), { fetchImpl: reply(done) });
+        await res.text();
+    }
+    assert.equal(await balance(), before - 900, "1 paid + 2 extra layers, charged once");
+    assert.match((await ledger(db, user.id, 1))[0].note, /分层多出 2 张/);
+});

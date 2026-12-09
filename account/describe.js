@@ -62,7 +62,10 @@ export function describeRequest(target, payload) {
         ?? (p.aspectRatio === "auto" && /^gpt-image-2\.6-(flare|sunburst)$/.test(model) ? "1k" : pixelResolution(p.aspectRatio)),
     ).trim().toLowerCase();
     // GPT image quality (low/medium/high…) changes the upstream cost, so it is part of the spec.
-    const quality = typeof p.quality === "string" ? p.quality.trim().toLowerCase() : "";
+    // So does Nano Banana 3's thinking_level ("1k/high"); with no price of its own the relay
+    // falls back to the plain resolution price.
+    const quality = typeof p.quality === "string" ? p.quality.trim().toLowerCase()
+        : typeof p.thinking_level === "string" ? p.thinking_level.trim().toLowerCase() : "";
     const spec = [resolution, quality].filter(Boolean).join("/");
     if (isVideoModel(model)) {
         const free = FREE_VIDEO_IMAGES[model.toLowerCase()];

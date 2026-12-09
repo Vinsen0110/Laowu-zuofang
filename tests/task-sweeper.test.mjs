@@ -3,7 +3,7 @@ import test from "node:test";
 import { saveChannel } from "../account/channels.js";
 import { openMemoryDatabase } from "../account/db.js";
 import { adjustBalance, login, register, userFromSession } from "../account/service.js";
-import { recordTask } from "../account/tasks.js";
+import { countResultImages, recordTask, settleTask } from "../account/tasks.js";
 import { sweepTasks } from "../account/task-sweeper.js";
 
 const db = await openMemoryDatabase();
@@ -49,4 +49,25 @@ test("tasks nobody is watching get settled: failed and long-stuck ones are refun
     assert.deepEqual(Object.fromEntries(rows.map(r => [r.task_id, r.status])), {
         "t-done": "done", "t-failed": "refunded", "t-fresh": "pending", "t-running": "pending", "t-stuck": "refunded",
     });
+});
+
+test("layered results: extra images are charged once at the same price, never below zero", async () => {
+    const two = { data: { status: "completed", result: { images: [{ url: ["https://x.test/a.png", "https://x.test/b.png"] }, { url: ["https://x.test/c.png"] }] } } };
+    assert.equal(countResultImages(two), 3);
+    assert.equal(countResultImages({ data: { status: "processing" } }), 0);
+    await adjustBalance(db, user.id, 1000, { kind: "admin", note: "layers" });
+    const before = await balance();
+    await recordTask(db, { channel: "apimart", taskId: "t-layers", userId: user.id, ref: "r-layers", amount: 100, note: "nb3", paidImages: 1, extraImageMilli: 100 });
+    assert.equal(await settleTask(db, "apimart", "t-layers", "done", undefined, two), "done");
+    assert.equal(await balance(), before - 200, "two extra images");
+    assert.equal(await settleTask(db, "apimart", "t-layers", "done", undefined, two), null, "only once");
+    assert.equal(await balance(), before - 200);
+    // models that never return extras are not charged more
+    await recordTask(db, { channel: "apimart", taskId: "t-plain", userId: user.id, ref: "r-plain", amount: 100, note: "gpt" });
+    await settleTask(db, "apimart", "t-plain", "done", undefined, two);
+    assert.equal(await balance(), before - 200);
+    // a balance too small for the extras goes to zero, not below
+    await recordTask(db, { channel: "apimart", taskId: "t-big", userId: user.id, ref: "r-big", amount: 100, note: "nb3", paidImages: 1, extraImageMilli: 1_000_000 });
+    await settleTask(db, "apimart", "t-big", "done", undefined, two);
+    assert.equal(await balance(), 0);
 });

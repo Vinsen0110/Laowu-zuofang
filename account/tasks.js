@@ -1,8 +1,10 @@
 // Async generation tasks (GPT on Tudou, Mart, Grsai, RH). The charge happens
 // at submit; when a later status check reports failure — or success without an
-// image — the charge is refunded automatically, exactly once.
+// image — the charge is refunded automatically, exactly once. Models that can
+// return more images than were asked for (Nano Banana 3 layers) are charged for
+// the extra images once, when the finished task comes back.
 
-import { adjustBalance } from "./service.js";
+import { adjustBalance, chargeUpToBalance } from "./service.js";
 
 export const TASK_SCHEMA = `
 CREATE TABLE IF NOT EXISTS lw_tasks (
@@ -17,6 +19,8 @@ CREATE TABLE IF NOT EXISTS lw_tasks (
     updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (channel, task_id)
 );
+ALTER TABLE lw_tasks ADD COLUMN IF NOT EXISTS paid_images INT NOT NULL DEFAULT 1;
+ALTER TABLE lw_tasks ADD COLUMN IF NOT EXISTS extra_image_milli BIGINT NOT NULL DEFAULT 0;
 `;
 
 const FAILED = new Set(["failed", "failure", "fail", "error", "cancelled", "canceled", "expired", "violation"]);
@@ -66,25 +70,48 @@ export function taskOutcome(payload) {
     return "pending";
 }
 
-export async function recordTask(db, { channel, taskId, userId, ref, amount, note }) {
+// Number of result images in a finished Mart task (data.result.images[].url[]).
+export function countResultImages(payload) {
+    for (const item of candidates(payload)) {
+        const images = item?.result?.images;
+        if (!Array.isArray(images)) continue;
+        return images.reduce((sum, image) => sum + (Array.isArray(image?.url) ? image.url.filter(Boolean).length : image?.url ? 1 : 0), 0);
+    }
+    return 0;
+}
+
+// paidImages / extraImageMilli: how many images the charge covered, and the price of each
+// further image (0 = the model never returns extras, nothing more is charged).
+export async function recordTask(db, { channel, taskId, userId, ref, amount, note, paidImages = 1, extraImageMilli = 0 }) {
     await db.query(
-        `INSERT INTO lw_tasks (channel, task_id, user_id, ref, amount_milli, note)
-         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (channel, task_id) DO NOTHING`,
-        [channel, taskId, userId, ref, amount, note],
+        `INSERT INTO lw_tasks (channel, task_id, user_id, ref, amount_milli, note, paid_images, extra_image_milli)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (channel, task_id) DO NOTHING`,
+        [channel, taskId, userId, ref, amount, note, paidImages, extraImageMilli],
     );
 }
 
-// Applies a status check. Refunds once when the task failed (refunded(milli) is told the amount).
-export async function settleTask(db, channel, taskId, outcome, refunded) {
+// Applies a status check. Refunds once when the task failed (refunded(milli) is told the amount);
+// on success, charges once for images beyond the paid ones (never below a zero balance).
+export async function settleTask(db, channel, taskId, outcome, refunded, payload = null) {
     if (!taskId || outcome === "pending") return null;
     const next = outcome === "failed" ? "refunded" : "done";
     const rows = await db.query(
         `UPDATE lw_tasks SET status = $3, updated_at = now()
          WHERE channel = $1 AND task_id = $2 AND status = 'pending'
-         RETURNING user_id, ref, amount_milli, note`,
+         RETURNING user_id, ref, amount_milli, note, paid_images, extra_image_milli`,
         [channel, taskId, next],
     );
     const task = rows[0];
+    if (task && outcome !== "failed" && Number(task.extra_image_milli) > 0) {
+        const extra = countResultImages(payload) - Number(task.paid_images || 1);
+        if (extra > 0) {
+            await chargeUpToBalance(db, Number(task.user_id), extra * Number(task.extra_image_milli), {
+                kind: "usage",
+                note: `${task.note}（分层多出 ${extra} 张）`,
+                ref: `${task.ref}:extra`,
+            }).catch((error) => console.error("Extra image charge failed:", task.ref, error));
+        }
+    }
     if (!task || outcome !== "failed") return task ? "done" : null;
     refunded?.(Number(task.amount_milli));
     await adjustBalance(db, Number(task.user_id), Number(task.amount_milli), {
