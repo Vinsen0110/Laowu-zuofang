@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-import { APIMART_IMAGE_MODELS, APIMART_NANO3_LAYER_PROMPT, apiMartImagePrice, apiMartImageRequestSpec, apiMartResolution } from "../apimart-api.js";
+import { APIMART_IMAGE_MODELS, APIMART_NANO3_LAYER_PROMPT, apiMartImagePrice, apiMartImageRequestSpec, apiMartNano3Mode, apiMartResolution } from "../apimart-api.js";
 import { lwSellPrice } from "../account-pricing.js";
 import { priceCatalog } from "../account/catalog.js";
 import { describeRequest } from "../account/describe.js";
@@ -13,7 +13,7 @@ const body = (patch, images = []) => apiMartImageRequestSpec({ model: NB3, ...pa
 
 test("Nano Banana 3: 1K–8K, 14 ratios, up to 14 references, one image; Mart defaults send no extra field", () => {
     assert.ok(APIMART_IMAGE_MODELS.includes("nano-banana-3"));
-    assert.deepEqual(body({ quality: "8k", size: "1:8" }), { model: "gemini-nano-banana-3", prompt: "一只猫", size: "1:8", resolution: "8K", n: 1 });
+    assert.deepEqual(body({ quality: "8k", size: "1:8" }), { model: "nano-banana-3-ext", prompt: "一只猫", size: "1:8", resolution: "8K", n: 1 });
     for (const [quality, res] of [["auto", "1K"], ["1k", "1K"], ["2k", "2K"], ["4k", "4K"], ["8k", "8K"]]) assert.equal(body({ quality }).resolution, res, quality);
     for (const size of ["auto", "1:1", "1:4", "4:1", "8:1", "21:9", "9:16"]) assert.equal(body({ size }).size, size);
     assert.equal(body({ size: "1920x1080" }).size, "16:9");
@@ -35,16 +35,13 @@ test("Nano Banana 3 thinking, background and layers reach the request", () => {
     const layered = body({ apimartNanoLayers: "on" });
     assert.equal(layered.prompt, `一只猫\n\n${APIMART_NANO3_LAYER_PROMPT}`);
     assert.equal(layered.n, 1);
-    // Deep thinking is priced on its own row ("2k/high"); minimal falls back to the plain price.
+    // 固定 is a flat price per image: any thinking level sells at the plain resolution price.
     const target = new URL("https://api.apimart.ai/v1/images/generations");
     assert.equal(describeRequest(target, body({ quality: "2k", gptImageQuality: "high" })).spec, "2k/high");
-    const prices = [
-        { channel: "apimart", model: "gemini-nano-banana-3", spec: "2k", price: 0.6 },
-        { channel: "apimart", model: "gemini-nano-banana-3", spec: "2k/high", price: 0.8 },
-    ];
-    assert.equal(lwSellPrice({ model: NB3, quality: "2k", gptImageQuality: "high" }, { provider: "apimart" }, prices), 0.8);
-    assert.equal(lwSellPrice({ model: NB3, quality: "2k", gptImageQuality: "minimal" }, { provider: "apimart" }, prices), 0.6);
-    assert.equal(lwSellPrice({ model: NB3, quality: "2k" }, { provider: "apimart" }, prices), 0.6);
+    const prices = [{ channel: "apimart", model: "nano-banana-3-ext", spec: "2k", price: 0.6 }];
+    for (const level of ["high", "minimal", undefined]) {
+        assert.equal(lwSellPrice({ model: NB3, quality: "2k", gptImageQuality: level }, { provider: "apimart" }, prices), 0.6, String(level));
+    }
 });
 
 test("8K is Nano Banana 3 only; a leftover 8K on another Mart model sends 4K", () => {
@@ -55,29 +52,44 @@ test("8K is Nano Banana 3 only; a leftover 8K on another Mart model sends 4K", (
     assert.throws(() => apiMartImageRequestSpec({ model: "apimart::nano-banana-2.1", quality: "8k" }, "x"), /不支持分辨率 8k/);
 });
 
-test("Nano Banana 3 cost, admin price rows and selling price agree", () => {
+test("Nano Banana 3 has a 固定 line for everyone and a 官方 line for admins, like GPT", () => {
+    // users always get 固定, whatever the node says; admins pick, 固定 by default
+    assert.equal(apiMartNano3Mode({ apimartNano3Mode: "official" }), "fixed");
+    assert.equal(apiMartNano3Mode({ allowOfficial: true }), "fixed");
+    assert.equal(apiMartNano3Mode({ allowOfficial: true, apimartNano3Mode: "official" }), "official");
+    assert.equal(body({ apimartNano3Mode: "official" }).model, "nano-banana-3-ext");
+    const official = apiMartImageRequestSpec({ model: NB3, allowOfficial: true, apimartNano3Mode: "official", gptImageQuality: "high", apimartBackground: "transparent", apimartNanoLayers: "on" }, "猫").body;
+    const fixed = apiMartImageRequestSpec({ model: NB3, allowOfficial: true, apimartNano3Mode: "fixed", gptImageQuality: "high", apimartBackground: "transparent", apimartNanoLayers: "on" }, "猫").body;
+    assert.equal(official.model, "gemini-nano-banana-3");
+    assert.equal(fixed.model, "nano-banana-3-ext");
+    // every other field is the same on both lines
+    assert.deepEqual({ ...official, model: "" }, { ...fixed, model: "" });
+    // official cost (admin only, so it has no price rows)
     for (const [quality, usd] of [["1k", 0.02688], ["2k", 0.04032], ["4k", 0.09072], ["8k", 0.27216]]) {
+        assert.equal(apiMartImagePrice({ model: NB3, quality, allowOfficial: true, apimartNano3Mode: "official" }), usd, quality);
+    }
+    assert.equal(priceCatalog().filter((r) => r.model === "gemini-nano-banana-3").length, 0);
+});
+
+test("Nano Banana 3 固定 cost, admin price rows and selling price agree", () => {
+    for (const [quality, usd] of [["1k", 0.012], ["2k", 0.014], ["4k", 0.018], ["8k", 0.02]]) {
         assert.equal(apiMartImagePrice({ model: NB3, quality }), usd, quality);
     }
-    const rows = priceCatalog().filter((r) => r.model === "gemini-nano-banana-3");
+    const rows = priceCatalog().filter((r) => r.model === "nano-banana-3-ext");
     assert.deepEqual(rows.map((r) => [r.label, r.spec, r.cost, Boolean(r.wide)]), [
-        ["Nano Banana 3", "1k", 0.1801, false],
-        ["Nano Banana 3", "2k", 0.2701, false],
-        ["Nano Banana 3", "4k", 0.6078, false],
-        ["Nano Banana 3 · 8K", "8k", 1.8235, true],
-        ["Nano Banana 3 · 深度思考", "1k/high", 0.1801, false],
-        ["Nano Banana 3 · 深度思考", "2k/high", 0.2701, false],
-        ["Nano Banana 3 · 深度思考", "4k/high", 0.6078, false],
-        ["Nano Banana 3 · 8K · 深度思考", "8k/high", 1.8235, true],
+        ["Nano Banana 3 · 固定", "1k", 0.0804, false],
+        ["Nano Banana 3 · 固定", "2k", 0.0938, false],
+        ["Nano Banana 3 · 固定", "4k", 0.1206, false],
+        ["Nano Banana 3 · 固定 · 8K", "8k", 0.134, true],
     ]);
-    const prices = ["1k", "2k", "4k", "8k"].map((spec, i) => ({ channel: "apimart", model: "gemini-nano-banana-3", spec, price: [0.4, 0.6, 1.2, 3.6][i] }));
+    const prices = ["1k", "2k", "4k", "8k"].map((spec, i) => ({ channel: "apimart", model: "nano-banana-3-ext", spec, price: [0.4, 0.6, 1.2, 3.6][i] }));
     for (const [quality, price] of [["1k", 0.4], ["2k", 0.6], ["4k", 1.2], ["8k", 3.6]]) {
         assert.equal(lwSellPrice({ model: NB3, quality }, { provider: "apimart" }, prices), price, quality);
     }
     // The relay charges 8K at the 8K price, and the dearest size when several disagree.
     const target = new URL("https://api.apimart.ai/v1/images/generations");
-    assert.deepEqual(describeRequest(target, { model: "gemini-nano-banana-3", resolution: "8K", n: 1 }), { model: "gemini-nano-banana-3", spec: "8k", count: 1 });
-    assert.equal(describeRequest(target, { model: "gemini-nano-banana-3", resolution: "8K", imageSize: "1k" }).spec, "8k");
+    assert.deepEqual(describeRequest(target, { model: "nano-banana-3-ext", resolution: "8K", n: 1 }), { model: "nano-banana-3-ext", spec: "8k", count: 1 });
+    assert.equal(describeRequest(target, { model: "nano-banana-3-ext", resolution: "8K", imageSize: "1k" }).spec, "8k");
 });
 
 test("canvas: 8K appears only for Nano Banana 3 and other models never send 8K", () => {
@@ -107,7 +119,14 @@ test("canvas: Nano Banana 3 has thinking, background and layer choices; layer im
     // toolbar and settings popover
     assert.equal(bundle.split("items:lwNano3ThinkingOptions").length - 1, 1);
     assert.equal(bundle.split("lwNano3ThinkingOptions.map(").length - 1, 1);
-    assert.match(bundle, /onChange:C=>a\(e\.id,\{apimartNanoLayers:C\}\)/);
+    assert.match(bundle, /onChange:C=>a\(e\.id,\{apimartNanoLayers:C\}\)\}\)\]\}\):null/);
+    // 固定 / 官方: admins only (the list has one item for users), toolbar and popover, remembered per node
+    assert.ok(bundle.includes('APIMART_GPT_MODE_OPTIONS.length>1?y.jsx(n$,{value:apiMartNano3Mode(t),items:APIMART_GPT_MODE_OPTIONS,'));
+    assert.ok(bundle.includes('onChange:C=>a(e.id,{apimartNano3Mode:C})'));
+    assert.ok(bundle.includes('selected:apiMartNano3Mode(e)===k.value,theme:n,onClick:()=>t("apimartNano3Mode",k.value)'));
+    assert.match(bundle, /apimartNano3Mode:String\(e\?\.apimartNano3Mode\|\|"fixed"\)\.toLowerCase\(\)==="official"\?"official":"fixed"/);
+    assert.ok(bundle.includes('apimartNanoLayers:"off",apimartNano3Mode:"fixed",'), "default 固定");
+    assert.equal(bundle.split("apimartNano3Mode:C").length - 1, 1, "only the mode switch writes the mode");
     // the layer switch is remembered with the other per-model image settings
     assert.match(bundle, /apimartNanoLayers:String\(e\?\.apimartNanoLayers\|\|"off"\)\.toLowerCase\(\)==="on"\?"on":"off"/);
     assert.match(bundle, /function normalizeImageModelParams\(e\)\{[^]*?"nano-banana-3"\?\(\["minimal","medium","high"\]\.includes\(r\)\?r:"medium"\)/);
