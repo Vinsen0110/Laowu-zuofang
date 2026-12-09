@@ -1079,7 +1079,7 @@ const commitCanvasGroupChange=c.useCallback(next=>{
 const canvasGroupsUI=useCanvasGroups(c,{
     nodes:B,selected:ge,nodesRef:vn,selectedRef:oo,setSelected:ye,viewport:oe,
     commit:commitCanvasGroupChange,startDrag:(event,id)=>{Dh(event,id);T.current.groupPointerId=event.pointerId},
-    canInteract:()=>We&&Me&&!w.current&&!T.current.isDraggingNode&&!ci.current&&!Va.current&&!yc.current&&!document.querySelector('[role="dialog"]'),
+    canInteract:()=>We&&Me&&!w.current&&!T.current.isDraggingNode&&!ci.current&&!Va.current&&!yc.current&&![...document.querySelectorAll('[role="dialog"]')].some(lwD=>lwD.getClientRects().length>0),
 });
 c.useEffect(()=>{const O=K=>{if(K.key==="Escape"&&Jt)
 {K.preventDefault(),yn(null);return}const Q=K.key.toLowerCase(),le=K.metaKey||K.ctrlKey;if(le&&!K.altKey&&Q==="s"){K.preventDefault(),Th(!0);return}const Ee=K.target instanceof Element?K.target:null;const editable=!(K.target instanceof HTMLMediaElement)&&(K.target instanceof HTMLInputElement||K.target instanceof HTMLTextAreaElement||K.target instanceof HTMLSelectElement||Ee?.closest("[contenteditable='true'],[data-canvas-no-zoom]"));if(le&&!K.altKey&&Q==="c"&&editable){const targetText=K.target instanceof HTMLInputElement||K.target instanceof HTMLTextAreaElement?K.target:null,hasSelection=!!targetText&&typeof targetText.selectionStart==="number"&&targetText.selectionStart!==targetText.selectionEnd||!!(Ee?.closest("[contenteditable]")?.getAttribute("contenteditable")!=="false"&&window.getSelection()?.toString()?.trim()),nodeElement=Ee?.closest("[data-node-id]"),nodeId=nodeElement?.getAttribute("data-node-id");if(!hasSelection&&nodeId){oo.current=new Set([nodeId]);Ih()&&(K.preventDefault(),K.stopPropagation())}return}
