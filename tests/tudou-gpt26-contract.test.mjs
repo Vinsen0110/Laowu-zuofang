@@ -68,7 +68,7 @@ test("2.6 sends 1K/2K/4K and low/medium/high", () => {
     assert.match(bundle, /TUDOU_GPT25_QUALITY_OPTIONS=\[\{value:"low",label:"Low"\},\{value:"medium",label:"Medium"\},\{value:"high",label:"High"\}\][;,]/);
     // 4K is selectable in the node toolbar and in the image settings panel.
     assert.doesNotMatch(bundle, /GPT image 2\.6 暂不支持 4K|GPT image 2\.6 \\u6682\\u4E0D\\u652F\\u6301 4K/);
-    assert.match(bundle, /y\.jsx\(n\$,\{value:m,items:hX,/);
+    assert.match(bundle, /y\.jsx\(n\$,\{value:m,items:pr\(t\.model\)\.toLowerCase\(\)==="nano-banana-3"\?lwNano3QualityOptions:hX,/);
     // Nano Banana on 土豆 still has 4K.
     assert.equal(context.tudouResolution({ model: "tudou::nano-banana-pro", quality: "4k" }), "4k");
 });

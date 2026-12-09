@@ -1,12 +1,13 @@
 export const APIMART_ORIGIN = "https://api.apimart.ai";
 export const APIMART_SITE_ID = "apimart";
 export const APIMART_SITE_NAME = "Mart";
-export const APIMART_IMAGE_MODELS = ["nano-banana-2.1", "nano-banana-pro", "gpt-image-2.6"];
+export const APIMART_IMAGE_MODELS = ["nano-banana-3", "nano-banana-2.1", "nano-banana-pro", "gpt-image-2.6"];
 export const APIMART_TEXT_MODELS = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-4-argon", "gpt-6.2-sol", "deepseek-v4.1-flash"];
 export const APIMART_VIDEO_MODELS = ["seedance-2.5", "seedance-2-5-flash", "seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "MiniMax-H3-Max", "MiniMax-H3", "MiniMax-H3-Lite", "magi-2", "muse-video-ext", "happywan", "happywan-prime"];
 export const APIMART_SITE_MODELS = [...APIMART_IMAGE_MODELS, ...APIMART_TEXT_MODELS, ...APIMART_VIDEO_MODELS];
 export const APIMART_BACKEND_MODEL = "gemini-3-pro-image-preview";
 export const APIMART_NANO21_FIXED_BACKEND_MODEL = "gemini-nano-banana-2.1-ext";
+export const APIMART_NANO3_BACKEND_MODEL = "gemini-nano-banana-3";
 export const APIMART_NANO21_UPLOAD_MAX_BYTES = 20_000_000;
 export const APIMART_NANO21_REFERENCE_TOTAL_MAX_BYTES = 50_000_000;
 export const APIMART_GPT_FIXED_BACKEND_MODEL = "gpt-image-2";
@@ -61,6 +62,17 @@ const NANO21_FIXED_PRICE_USD = {
     "4k": 0.018,
 };
 
+// Nano Banana 3 (docs .../images/gemini-nano-banana-3/generation, 2026-12-09): token-billed, pre-charged
+// per resolution; these are the member (黄金价) pre-charge prices per image from
+// https://api.apimart.ai/api/pricing/model?model=gemini-nano-banana-3 (resolution_paid_prices).
+// Reference images and thinking add a little on top. 1K–4K and 8K (8K only one image at a time).
+const NANO3_PRICE_USD = {
+    "1k": 0.02688,
+    "2k": 0.04032,
+    "4k": 0.09072,
+    "8k": 0.27216,
+};
+
 function abortError(signal) {
     return signal?.reason instanceof Error
         ? signal.reason
@@ -110,6 +122,8 @@ export function isApiMartSite(config) {
 
 export function apiMartResolution(config) {
     const value = String(config?.quality || "auto").trim().toLowerCase();
+    // 8K is Nano Banana 3 only; a leftover 8K on any other model means its largest size.
+    if (value === "8k") return modelName(config) === "nano-banana-3" ? "8K" : "4K";
     if (["4k", "high"].includes(value)) return "4K";
     if (["2k", "medium", "hd"].includes(value)) return "2K";
     return "1K";
@@ -202,6 +216,7 @@ export function apiMartGptOutputFormat(config) {
 export function apiMartImagePrice(config) {
     const model = modelName(config);
     if (model === "nano-banana-2.1") return NANO21_FIXED_PRICE_USD[apiMartResolutionKey(config)];
+    if (model === "nano-banana-3") return NANO3_PRICE_USD[apiMartResolutionKey(config)];
     if (model === "gpt-image-2.6") {
         return apiMartGptImageQuality(config) === APIMART_GPT_FIXED_QUALITY
             ? GPT26_FIXED_PRICE_USD[apiMartResolutionKey(config)]
@@ -220,8 +235,31 @@ export function apiMartImagePrice(config) {
 
 export function apiMartImageRequestSpec(config, prompt, imageUrls = []) {
     const model = modelName(config);
-    if (!["nano-banana-pro", "nano-banana-2.1", "gpt-image-2", "gpt-image-2.6"].includes(model)) {
-        throw new Error("APIMart 当前只支持 Nano Banana Pro、Nano Banana 2.1、GPT Image 2 和 GPT Image 2.6");
+    if (!["nano-banana-pro", "nano-banana-2.1", "nano-banana-3", "gpt-image-2", "gpt-image-2.6"].includes(model)) {
+        throw new Error("APIMart 当前只支持 Nano Banana 3、Nano Banana Pro、Nano Banana 2.1、GPT Image 2 和 GPT Image 2.6");
+    }
+    if (model === "nano-banana-3") {
+        // Same request shape as 2.1 (14 ratios, image_urls, one image); thinking_level is left at
+        // Mart's default (medium) so the token bill stays close to the pre-charge price.
+        if (!Array.isArray(imageUrls) || imageUrls.some((url) => !validNano21Reference(url))) {
+            throw new Error("Nano Banana 3 参考图必须是 HTTP(S) URL 或完整图片 Data URL");
+        }
+        if (imageUrls.length > NANO_MAX_REFERENCE_IMAGES) throw new Error("Nano Banana 3 最多可选择 14 张参考图");
+        const text = String(prompt || "").trim();
+        if (!text) throw new Error("请输入提示词");
+        let size;
+        try { size = nano21Size(String(config?.size || "auto").trim().toLowerCase()); } catch { throw new Error(`Nano Banana 3 不支持尺寸比例 ${config?.size}`); }
+        return {
+            endpoint: "/images/generations",
+            body: {
+                model: APIMART_NANO3_BACKEND_MODEL,
+                prompt: text,
+                size,
+                resolution: apiMartResolution(config),
+                n: 1,
+                ...(imageUrls.length ? { image_urls: imageUrls } : {}),
+            },
+        };
     }
     if (model === "nano-banana-2.1") {
         if (!Array.isArray(imageUrls) || imageUrls.some((url) => !validNano21Reference(url))) {
@@ -803,7 +841,8 @@ export async function uploadApiMartReferenceBlob(config, originalBlob, options =
     if (originalBlob?.type && !IMAGE_TYPES.has(originalBlob.type)) {
         throw new Error("APIMart 仅支持 JPEG、PNG、WebP 和 GIF 图片");
     }
-    const isNano21 = modelName(config) === "nano-banana-2.1";
+    // Nano Banana 2.1 and 3 take reference images of at most 20 MB (decimal).
+    const isNano21 = ["nano-banana-2.1", "nano-banana-3"].includes(modelName(config));
     // options.maxBytes: a smaller per-image budget (Muse Video: 11 MiB for all its images together).
     const maxBytes = options.maxBytes || (isNano21 ? APIMART_NANO21_UPLOAD_MAX_BYTES : APIMART_UPLOAD_MAX_BYTES);
     const requestBlob = await prepareApiMartReferenceBlob(originalBlob, {

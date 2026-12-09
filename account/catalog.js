@@ -54,6 +54,10 @@ function apimartRows() {
     const rows = [];
     const add = (label, patch) => RES.forEach((quality) => rows.push(fromBuilder("apimart", `${APIMART_ORIGIN}/v1`, apiMartImageRequestSpec, apiMartImagePrice, "USD", label,
         { provider: "apimart", size: "1:1", quality, allowOfficial: true, ...patch })));
+    add("Nano Banana 3", { model: "apimart::nano-banana-3" });
+    // Its 8K gets a row of its own: the admin table has 1K / 2K / 4K columns, so it shows as one wide cell.
+    rows.push({ ...fromBuilder("apimart", `${APIMART_ORIGIN}/v1`, apiMartImageRequestSpec, apiMartImagePrice, "USD", "Nano Banana 3 · 8K",
+        { provider: "apimart", size: "1:1", quality: "8k", model: "apimart::nano-banana-3" }), wide: true });
     add("Nano Banana 2.1", { model: "apimart::nano-banana-2.1" });
     add("Nano Banana Pro", { model: "apimart::nano-banana-pro" });
     add("GPT Image 2.6 · 固定", { model: "apimart::gpt-image-2.6", gptImageQuality: "fixed" });

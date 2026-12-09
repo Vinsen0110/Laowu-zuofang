@@ -2,6 +2,7 @@ const DISPLAY_NAME_MAP = new Map([
   ["gpt-image-2.6", "GPT image 2.6"],
   ["gpt-image-2-vip", "GPT image 2"],
   ["gpt-image-2", "GPT image 2"],
+  ["nano-banana-3", "Nano Banana 3"],
   ["nano-banana-2.1", "Nano Banana 2.1"],
   ["nano-banana-pro-2k", "Nano Banana Pro"],
   ["nano-banana-pro-4k", "Nano Banana Pro"],

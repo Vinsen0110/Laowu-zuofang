@@ -212,6 +212,13 @@
       const knownModels = [...new Set(models.map((model) => String(model).replace(/^.*::/, "")))];
       knownModels.forEach((model) => {
         if (["nano-banana-pro-2k", "nano-banana-pro-4k"].includes(model)) return;
+        if (model === "nano-banana-3") {
+          add(model, "Nano Banana 3");
+          // 8K exists only here, so it gets its own one-price row instead of a fourth column.
+          let price8k = null;
+          try { price8k = calculate({ ...config, ...channel, channels: [channel], model: `${channel.id}::${model}`, imageModel: `${channel.id}::${model}`, quality: "8k", count: 1, channelMode: "local" }, false); } catch (_) {}
+          return rows.push({ site, providerId: provider, model: "Nano Banana 3", quality: "每张", currency, price: price8k, videoPrices: [{ label: "8K", price: price8k }] });
+        }
         if (model === "nano-banana-2.1") return add(model, "Nano Banana 2.1");
         if (model === "nano-banana-pro") return add(model, "Nano Banana Pro");
         if (["gpt-image-2", "gpt-image-2.6"].includes(model) && provider === "apimart") {

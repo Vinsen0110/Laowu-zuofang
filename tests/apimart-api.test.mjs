@@ -80,7 +80,7 @@ test("APIMart Nano Banana Pro uses the discounted displayed dollar prices", () =
 });
 
 test("APIMart Nano Banana 2.1 uses only the Ext contract and remains distinct from Pro", () => {
-    assert.deepEqual(APIMART_IMAGE_MODELS, ["nano-banana-2.1", "nano-banana-pro", "gpt-image-2.6"]);
+    assert.deepEqual(APIMART_IMAGE_MODELS, ["nano-banana-3", "nano-banana-2.1", "nano-banana-pro", "gpt-image-2.6"]);
     const references = ["https://cdn.example/reference.png", "data:image/png;base64,AQID"];
     const spec = apiMartImageRequestSpec({
         model: "apimart::nano-banana-2.1", size: "1920x1080", quality: "2k", count: "4",

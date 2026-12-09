@@ -54,7 +54,7 @@ export function describeRequest(target, payload) {
     const sizes = [p.generationConfig?.imageConfig?.imageSize, p.resolution, p.imageSize, p.image_size]
         .filter((v) => v != null && v !== "")
         .map((v) => String(v).trim().toLowerCase());
-    const rank = (v) => ["1k", "2k", "4k"].indexOf(v);
+    const rank = (v) => ["1k", "2k", "4k", "8k"].indexOf(v);
     const stated = sizes.length ? sizes.reduce((a, b) => (rank(b) > rank(a) ? b : a)) : null;
     const resolution = String(
         stated
