@@ -49,51 +49,52 @@ export function layerRow(sizes) {
 }
 
 const rectOf = node => ({ x: node.position.x, y: node.position.y, width: node.width, height: node.height });
-const hits = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 const padded = (a, b) => a.x < b.x + b.width + MARGIN && a.x + a.width + MARGIN > b.x &&
     a.y < b.y + b.height + MARGIN && a.y + a.height + MARGIN > b.y;
 
-// The frame the group will draw (same padding as canvasGroupBounds) must not take in any other node.
-function frameIsClear(rects, others) {
+// No other node may reach into the block the layers make together (with a little margin around).
+function blockIsClear(rects, others) {
     const left = Math.min(...rects.map(r => r.x)), top = Math.min(...rects.map(r => r.y));
     const right = Math.max(...rects.map(r => r.x + r.width)), bottom = Math.max(...rects.map(r => r.y + r.height));
-    const frame = { x: left - 24, y: top - 64, width: right - left + 48, height: bottom - top + 88 };
-    return others.every(node => !hits(frame, rectOf(node)));
+    const block = { x: left, y: top, width: right - left, height: bottom - top };
+    return others.every(box => !padded(block, box));
 }
 
-// Find the shift (closest to none) that keeps every new layer clear of the given boxes.
-function clearShift(rects, obstacles, step) {
-    const free = (dx, dy) => rects.every(rect =>
-        obstacles.every(box => !padded({ ...rect, x: rect.x + dx, y: rect.y + dy }, box)));
-    if (free(0, 0)) return { x: 0, y: 0 };
-    let best = null;
-    for (let ring = 1; ring <= 40 && !best; ring++) {
-        for (let i = -ring; i <= ring; i++) {
-            for (const [gx, gy] of [[i, -ring], [i, ring], [-ring, i], [ring, i]]) {
-                const dx = gx * step, dy = gy * step;
-                if (!free(dx, dy)) continue;
-                const distance = Math.hypot(dx, dy);
-                if (!best || distance < best.distance) best = { x: dx, y: dy, distance };
-            }
-        }
+// How far the new layers must slide along one axis (down for the column, right for the row)
+// before none of them touches another node. Sliding along one axis keeps them lined up.
+function slide(rects, obstacles, axis, step) {
+    for (let k = 0; k <= 400; k++) {
+        const d = k * step;
+        const moved = rects.map(rect => axis === "y" ? { ...rect, y: rect.y + d } : { ...rect, x: rect.x + d });
+        if (moved.every(rect => obstacles.every(box => !padded(rect, box)))) return { d, rects: moved };
     }
-    return best ? { x: best.x, y: best.y } : { x: 0, y: 0 };
+    return null;
 }
 
-// Positions for the new layers (items 1..n of sizes) around the anchor: under it if that leaves
-// the group frame holding nothing else, else to its right, else under it moved clear of the rest.
+// Positions for the new layers (items 1..n of sizes) around the anchor: under it if nothing is in
+// the way, else in a row to its right; if both are blocked, the column slid down or the row slid
+// right, whichever moves less. The layers always stay lined up with the anchor.
 function arrange(anchor, sizes, others) {
     const at = (layout) => layout(sizes).slice(1).map((offset, i) => ({
         x: anchor.position.x + offset.x, y: anchor.position.y + offset.y,
         width: sizes[i + 1].width, height: sizes[i + 1].height,
     }));
     const anchorRect = { ...rectOf(anchor), width: sizes[0].width, height: sizes[0].height };
-    const clear = [layerColumn, layerRow].map(at).find(rects => frameIsClear([anchorRect, ...rects], others));
-    if (clear) return clear;
-    const rects = at(layerColumn);
-    const shift = clearShift(rects, [anchorRect, ...others.map(rectOf)],
-        Math.max(40, Math.round(Math.min(sizes[0].width, sizes[0].height) / 4)));
-    return rects.map(rect => ({ ...rect, x: rect.x + shift.x, y: rect.y + shift.y }));
+    const boxes = others.map(rectOf);
+    const column = at(layerColumn), row = at(layerRow);
+    for (const rects of [column, row]) if (blockIsClear([anchorRect, ...rects], boxes)) return rects;
+    // Blocked: the layers form their own tidy block, left edge under the anchor (sliding down)
+    // or top edge level with it (sliding right).
+    const own = (layout, x, y) => layout(sizes.slice(1)).map((offset, i) => ({
+        x: x + offset.x, y: y + offset.y, width: sizes[i + 1].width, height: sizes[i + 1].height,
+    }));
+    const below = own(layerColumn, anchorRect.x, anchorRect.y + anchorRect.height + GAP_Y);
+    const beside = own(layerRow, anchorRect.x + anchorRect.width + GAP_X, anchorRect.y);
+    const step = Math.max(20, Math.round(Math.min(sizes[0].width, sizes[0].height) / 8));
+    const obstacles = [anchorRect, ...boxes];
+    const options = [slide(below, obstacles, "y", step), slide(beside, obstacles, "x", step)].filter(Boolean);
+    if (!options.length) return column;
+    return options.reduce((a, b) => (b.d < a.d ? b : a)).rects;
 }
 
 const isBox = node => node.position && Number.isFinite(node.width) && Number.isFinite(node.height);

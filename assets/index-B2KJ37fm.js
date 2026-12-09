@@ -1,5 +1,5 @@
 import{bindCanvasPanelSize}from"../canvas-panel-size.js";
-import{useCanvasGroups,createCanvasGroupComponents,remapClonedCanvasGroups,moveCanvasGroupFrames,placeCanvasGroupClones,finishCanvasGroupCloneDrag}from"../canvas-groups.js?v=20260923-02"; import{layerLabel as lwLayerLabel,placeLayerNodes as lwPlaceLayerNodes,linkLayerNodes as lwLinkLayerNodes,clearLayerLabel as lwClearLayerLabel,settleLayerNodes as lwSettleLayerNodes}from"../canvas-layers.js?v=20261209-layers-04";
+import{useCanvasGroups,createCanvasGroupComponents,remapClonedCanvasGroups,moveCanvasGroupFrames,placeCanvasGroupClones,finishCanvasGroupCloneDrag}from"../canvas-groups.js?v=20260923-02"; import{layerLabel as lwLayerLabel,placeLayerNodes as lwPlaceLayerNodes,linkLayerNodes as lwLinkLayerNodes,clearLayerLabel as lwClearLayerLabel,settleLayerNodes as lwSettleLayerNodes}from"../canvas-layers.js?v=20261209-layers-06";
 import{observeMentionMenu,keepMentionVisible,remapImageMentions,reorderReferenceEdges,installCanvasFlowActivity,observeFlowLine}from"../canvas-reference-ui.js?v=20260922-01";
 installCanvasFlowActivity();
 import{appStateStorage,createDeferredStateWriter,showStorageError}from"../app-state-storage.js?v=20261015-theme-03";
