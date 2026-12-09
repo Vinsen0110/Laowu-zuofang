@@ -34,7 +34,7 @@ export const ADMIN_ONLY_MODELS = {
 };
 export const isAdminOnlyModel = (channel, model) => Boolean(ADMIN_ONLY_MODELS[channel]?.has(model));
 // Models that may return more images than asked for (Nano Banana 3 layers): each extra image
-// is charged at the same price when the finished task comes back.
+// is charged at the plain price of its size when the finished task comes back.
 export const EXTRA_IMAGE_MODELS = {
     apimart: new Set(["gemini-nano-banana-3"]),
 };
@@ -428,7 +428,12 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
             if (amount > 0) {
                 const balance = await adjustBalance(db, user.id, -amount, { kind: "usage", note, ref });
                 if (balance === null) throw new AccountError(402, "insufficient", "余额不足，请先兑换充值");
-                charge = { amount, note, ref, ...(EXTRA_IMAGE_MODELS[channel]?.has(model) ? { paidImages: count, extraImageMilli: unit } : {}) };
+                // Extra layer images cost the plain picture price of this size: the thinking (e.g. "1k/high")
+                // was paid once with the first image. Unpriced plain size → the paid unit price.
+                const extraImageMilli = EXTRA_IMAGE_MODELS[channel]?.has(model)
+                    ? (spec.includes("/") ? await findPrice(db, channel, model, spec.split("/")[0]) : unit) ?? unit
+                    : 0;
+                charge = { amount, note, ref, ...(extraImageMilli ? { paidImages: count, extraImageMilli } : {}) };
             }
         }
     }
