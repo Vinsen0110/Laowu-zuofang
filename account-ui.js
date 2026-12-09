@@ -212,8 +212,11 @@ a.lw-acct-siterow:hover{border-color:var(--a-primary)}
 .lw-gate-brand img,.lw-gate-mobile-brand img{width:34px;height:34px;padding:3px;border-radius:10px;background:#fff}
 .lw-gate-caption h1{margin:0 0 16px;font-size:clamp(34px,3.4vw,48px);line-height:1.2;font-weight:650;letter-spacing:-.01em;color:#fff;text-shadow:0 4px 30px rgb(0 0 0 / .5)}
 .lw-gate-caption p{margin:0;color:rgb(255 255 255 / .72);font-size:16px}
-.lw-gate-tags{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:28px}
+.lw-gate-tags{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:28px}
+.lw-gate-tagrow{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
+.lw-gate-tagrow b{min-width:36px;color:rgb(255 255 255 / .55);font-size:12px;font-weight:500;letter-spacing:.08em;text-align:right}
 .lw-gate-tags span{padding:5px 10px;border:1px solid rgb(255 255 255 / .2);border-radius:999px;background:rgb(255 255 255 / .08);color:rgb(255 255 255 / .85);font-size:12px;backdrop-filter:blur(6px)}
+.lw-gate-note{margin-top:4px;color:rgb(255 255 255 / .55);font-size:12px}
 .lw-gate-side{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;overflow:auto}
 .lw-gate-slot{width:100%;max-width:360px}
 .lw-gate-side{position:relative;isolation:isolate}
@@ -974,8 +977,12 @@ button.lw-gate-face:hover{transform:scale(1.04)}
         <div class="lw-gate-brand"><img src="./kitty.png" alt="">老屋作坊</div>
         <div class="lw-gate-caption">
           <h1>无限画布 无限创作</h1>
-          <p>文生图、图生图、多图参考与局部修改，在同一张画布上完成。</p>
-          <div class="lw-gate-tags"><span>Nano Banana Pro</span><span>GPT Image 2.6</span><span>最高 4K</span><span>失败自动退回</span></div>
+          <p>文生图、图生图、多图参考、局部修改和视频生成，在同一张画布上完成。</p>
+          <div class="lw-gate-tags">
+            <div class="lw-gate-tagrow"><b>图片</b><span>Nano Banana Pro</span><span>Nano Banana 3</span><span>最高 8K</span></div>
+            <div class="lw-gate-tagrow"><b>视频</b><span>Seedance 2.5</span><span>MiniMax H3</span><span>HappyWan</span></div>
+            <div class="lw-gate-note">生成失败自动退回余额</div>
+          </div>
         </div>
       </section>`;
   }

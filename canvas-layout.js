@@ -166,24 +166,42 @@
     api()?.openFolder?.(mode);
   }
 
-  // 新节点放在画面中间；和已有节点重叠就依次往右（再往下）找空位。
+  // 新节点跟着当前视角：先试画面正中（略偏上，给下方的参数面板留位置）；被占了就找离正中最近、
+  // 不和别的节点重叠的位置，优先找完全在画面里的；画面里放不下才用画面外最近的空位，并把视角
+  // 移过去一点。不会再跳到很远的地方。
   function createNode(kind) {
     const a = api();
     if (!a?.create) return;
     const others = (a.nodes?.() || []).map((n) => ({ ...n }));
-    const c = a.viewportCenter();
-    const node = a.create(kind, { x: c.x, y: c.y });
-    const w = node.width, h = node.height, gap = 60;
+    const v = a.viewport?.() || { x: 0, y: 0, k: 1 };
+    const k = v.k || 1;
+    const rect = document.querySelector(".laowu-canvas-viewport")?.getBoundingClientRect();
+    const W = rect?.width || window.innerWidth, H = rect?.height || window.innerHeight;
+    const node = a.create(kind, { x: (W / 2 - v.x) / k, y: (H / 2 - v.y) / k - 90 / k });
+    const w = node.width, h = node.height, gap = 40;
+    const margin = 16 / k;
+    const view = { x0: -v.x / k + margin, y0: -v.y / k + margin, x1: (W - v.x) / k - margin, y1: (H - v.y) / k - margin };
     const hits = (x, y) => others.some((n) => x < n.position.x + n.width + gap && x + w + gap > n.position.x && y < n.position.y + n.height + gap && y + h + gap > n.position.y);
-    let { x, y } = node.position;
-    search: for (let row = 0; row < 6; row += 1) {
-      for (let col = 0; col < 8; col += 1) {
-        const tx = node.position.x + col * (w + gap), ty = node.position.y + row * (h + gap);
-        if (!hits(tx, ty)) { x = tx; y = ty; break search; }
+    const inView = (x, y) => x >= view.x0 && y >= view.y0 && x + w <= view.x1 && y + h <= view.y1;
+    const home = node.position;
+    let placed = home;
+    if (hits(home.x, home.y)) {
+      const step = Math.max(20, Math.min(w, h) / 5);
+      const reachX = Math.max(3 * (w + gap), view.x1 - view.x0), reachY = Math.max(3 * (h + gap), view.y1 - view.y0);
+      let seen = null, seenDist = Infinity, near = null, nearDist = Infinity;
+      for (let dy = -reachY; dy <= reachY; dy += step) {
+        for (let dx = -reachX; dx <= reachX; dx += step) {
+          const x = home.x + dx, y = home.y + dy, dist = dx * dx + dy * dy;
+          if (dist >= nearDist && dist >= seenDist) continue;
+          if (hits(x, y)) continue;
+          if (inView(x, y)) { if (dist < seenDist) { seen = { x, y }; seenDist = dist; } }
+          else if (dist < nearDist) { near = { x, y }; nearDist = dist; }
+        }
       }
+      placed = seen || near || home;
+      a.move(node.id, placed.x, placed.y);
     }
-    if (x !== node.position.x || y !== node.position.y) a.move(node.id, x, y);
-    setTimeout(() => { a.select?.([node.id]); a.open?.(node.id); a.focus?.(node.id); }, 120);
+    setTimeout(() => { a.select?.([node.id]); a.open?.(node.id); if (!inView(placed.x, placed.y)) a.focus?.(node.id); }, 120);
   }
 
   function onClick(event) {
