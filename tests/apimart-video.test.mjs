@@ -53,6 +53,8 @@ test("every Seedance model and resolution has a per-second price row", () => {
         "MiniMax-H3-Lite 480p", "MiniMax-H3-Lite 768p",
         "magi-2 1080p",
         "muse-video-ext 720p",
+        "happywan 480p", "happywan 720p", "happywan 1080p",
+        "happywan-prime 480p", "happywan-prime 720p", "happywan-prime 1080p",
     ]);
     assert.equal(apiMartVideoPrice({ model: "seedance-2.5", vquality: "4k" }), 0.8609);
     // The relay bills up to 30 s for the 2.5 family.
@@ -309,4 +311,59 @@ test("Muse Video: 720p with sound, 2–10 s, reference images only, its own seve
     assert.deepEqual([opts.label, opts.resolutions, opts.soundToggle, opts.refModes, opts.referenceBytes], ["Muse Video", ["720p"], false, ["reference"], 11534336]);
     // Billing: the relay charges the seconds asked for, down to 2.
     assert.deepEqual(describeRequest(new URL("https://api.apimart.ai/v1/videos/generations"), { model: "muse-video-ext", resolution: "720p", duration: 2 }), { model: "muse-video-ext", spec: "720p", count: 2, unit: "秒" });
+});
+
+// 2026-12-09：接 Mart 的 HappyWan（阿里，happywan / happywan-prime 优速版）：480P/720P/1080P，2–45 秒，可关声音（字段 audio），
+// 首帧/首尾帧用 image_with_roles，参考图要带 generation_type + omni_reference_task_type。
+test("HappyWan and Prime: 480P–1080P, 2–45 s, sound switch, frames by role, references said explicitly", () => {
+    const body = (model, patch, images = [], prompt = "海浪") => apiMartVideoRequestSpec({ model: `apimart::${model}`, ...patch }, prompt, images).body;
+    assert.ok(APIMART_SITE_MODELS.includes("happywan") && APIMART_SITE_MODELS.includes("happywan-prime"));
+    // Text to video: upper-case resolution, "audio" (not generate_audio), aspect_ratio, landscape for adaptive.
+    assert.deepEqual(body("happywan", { vquality: "720p", videoSeconds: "8", videoGenerateAudio: "false", size: "9:16" }),
+        { model: "happywan", prompt: "海浪", duration: 8, resolution: "720P", audio: false, aspect_ratio: "9:16" });
+    assert.equal(body("happywan", { size: "adaptive" }).aspect_ratio, "16:9");
+    assert.equal(body("happywan", { size: "21:9" }).aspect_ratio, "21:9");
+    assert.equal(body("happywan", {}).audio, true);
+    assert.equal(body("happywan-prime", { vquality: "1080p" }).resolution, "1080P");
+    assert.equal(body("happywan", { vquality: "4k" }).resolution, "1080P", "falls back to the nearest it has");
+    // 2–45 seconds.
+    assert.equal(body("happywan", { videoSeconds: "2" }).duration, 2);
+    assert.equal(body("happywan", { videoSeconds: "45" }).duration, 45);
+    assert.equal(body("happywan", { videoSeconds: "60" }).duration, 45);
+    // First frame / first + last frame by role, ratio follows the images; prompt may be empty.
+    assert.deepEqual(body("happywan", { videoRefMode: "first", size: "9:16" }, ["https://u/a.png"], ""),
+        { model: "happywan", duration: 5, resolution: "720P", audio: true, aspect_ratio: "adaptive", image_with_roles: [{ url: "https://u/a.png", role: "first_frame" }] });
+    assert.deepEqual(body("happywan", { videoRefMode: "firstlast", videoRefSwap: "true" }, ["https://u/a.png", "https://u/b.png"]).image_with_roles,
+        [{ url: "https://u/b.png", role: "first_frame" }, { url: "https://u/a.png", role: "last_frame" }]);
+    assert.throws(() => body("happywan", { videoRefMode: "first" }, ["https://u/a.png", "https://u/b.png"]), /首帧模式只能连 1 张图/);
+    // References: both fields, or the platform reads bare images as frames.
+    const ref = body("happywan", { videoRefMode: "reference", size: "adaptive" }, ["https://u/a.png", "https://u/b.png", "https://u/c.png"]);
+    assert.deepEqual([ref.image_urls.length, ref.generation_type, ref.omni_reference_task_type, ref.aspect_ratio], [3, "reference", "reference", "adaptive"]);
+    assert.throws(() => body("happywan", { videoRefMode: "reference" }, Array.from({ length: 51 }, (_, i) => `https://u/${i}.png`)), /HappyWan 全能参考最多 50 张图/);
+    const opts = apiMartVideoOptions("happywan-prime");
+    assert.deepEqual([opts.label, opts.resolutions, opts.minSeconds, opts.maxSeconds, opts.soundToggle, opts.promptRequired, opts.refModes],
+        ["HappyWan Prime", ["480p", "720p", "1080p"], 2, 45, true, false, ["first", "firstlast", "reference"]]);
+    assert.equal(apiMartVideoPrice({ model: "happywan", vquality: "720p" }), 0.0857144);
+    assert.equal(apiMartVideoPrice({ model: "happywan-prime", vquality: "1080p" }), 0.2571432);
+    // Billing: up to 45 s for HappyWan (others stay at 30), "let the model decide" at 45.
+    const d = (b) => describeRequest(new URL("https://api.apimart.ai/v1/videos/generations"), b);
+    assert.deepEqual(d({ model: "happywan", resolution: "1080P", duration: 45 }), { model: "happywan", spec: "1080p", count: 45, unit: "秒" });
+    assert.equal(d({ model: "happywan-prime", resolution: "720P", duration: -1 }).count, 45);
+    assert.equal(d({ model: "happywan", resolution: "720P", duration: 99 }).count, 45);
+    assert.equal(d({ model: "seedance-2.5", resolution: "720p", duration: 45 }).count, 30);
+    // Shown price = per-second price × seconds, the same row the relay charges.
+    const prices = [{ channel: "apimart", model: "happywan", spec: "720p", price: "1.15" }];
+    assert.equal(lwSellPrice({ model: "apimart::happywan", vquality: "720p", videoSeconds: "10" }, { provider: "apimart" }, prices), 11.5);
+    // Menu group.
+    assert.match(bundle, /r\.includes\("happywan"\)\?"Alibaba"/);
+});
+
+test("HappyWan shows the Alibaba icon in the model menu", async () => {
+    const svg = await readFile(new URL("../icons/alibaba.svg", import.meta.url), "utf8");
+    assert.match(svg, /^<svg[\s\S]*<title>Alibaba<\/title>[\s\S]*<\/svg>$/);
+    assert.doesNotMatch(svg, /<script|href=|on\w+=/i);
+    assert.match(bundle, /t\.includes\("happywan"\)\?"\.\/icons\/alibaba\.svg"/);
+    assert.match(bundle, /e==="Alibaba"\?y\.jsx\("img",\{src:"\.\/icons\/alibaba\.svg"/);
+    const names = await readFile(new URL("../display-model-names.js", import.meta.url), "utf8");
+    assert.match(names, /\["happywan", "\.\/icons\/alibaba\.svg"\]/);
 });

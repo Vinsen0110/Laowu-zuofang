@@ -23,6 +23,8 @@ const DISPLAY_NAME_MAP = new Map([
   ["MiniMax-H3", "MiniMax H3"],
   ["magi-2", "MAGI-2"],
   ["muse-video-ext", "Muse Video"],
+  ["happywan-prime", "HappyWan Prime"],
+  ["happywan", "HappyWan"],
 ]);
 const DISPLAY_ICON_MAP = new Map([
   ["gemini-3.7-flash", "./icons/gemini.svg"],
@@ -35,6 +37,7 @@ const DISPLAY_ICON_MAP = new Map([
   ["minimax", "./icons/minimax.svg"],
   ["magi", "./icons/sand.svg"],
   ["muse", "./icons/meta.svg"],
+  ["happywan", "./icons/alibaba.svg"],
 ]);
 
 const MODEL_CONTAINER_SELECTOR = [
