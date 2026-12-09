@@ -27,16 +27,16 @@ const HOSTS = [
     [/^wandapi\.ai$/, "wandapi"],
 ];
 
-// GPT Image official (usage-billed) models are for admins only. Names repeat across channels
+// GPT Image and Nano Banana 3 official (usage-billed) models are for admins only. Names repeat across channels
 // (Grsai's per-call gpt-image-2.6-flare is open to users), so the list is per channel.
 export const ADMIN_ONLY_MODELS = {
-    apimart: new Set(["gpt-image-2.6-flare", "gpt-image-2.6-sunburst"]),
+    apimart: new Set(["gpt-image-2.6-flare", "gpt-image-2.6-sunburst", "gemini-nano-banana-3"]),
 };
 export const isAdminOnlyModel = (channel, model) => Boolean(ADMIN_ONLY_MODELS[channel]?.has(model));
 // Models that may return more images than asked for (Nano Banana 3 layers): each extra image
 // is charged at the plain price of its size when the finished task comes back.
 export const EXTRA_IMAGE_MODELS = {
-    apimart: new Set(["gemini-nano-banana-3"]),
+    apimart: new Set(["gemini-nano-banana-3", "nano-banana-3-ext"]),
 };
 // Text and 老屋 Agent requests are billed at 2x actual upstream token cost (CNY per 1M tokens).
 export const TEXT_PRICE_MULTIPLIER = 2;

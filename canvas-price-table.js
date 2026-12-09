@@ -213,11 +213,18 @@
       knownModels.forEach((model) => {
         if (["nano-banana-pro-2k", "nano-banana-pro-4k"].includes(model)) return;
         if (model === "nano-banana-3") {
-          add(model, "Nano Banana 3", {}, false, "", [{ value: "minimal", label: "Minimal" }, { value: "medium", label: "Medium" }, { value: "high", label: "High" }]);
-          // 8K exists only here, so it gets its own one-price row instead of a fourth column.
-          let price8k = null;
-          try { price8k = calculate({ ...config, ...channel, channels: [channel], model: `${channel.id}::${model}`, imageModel: `${channel.id}::${model}`, quality: "8k", count: 1, channelMode: "local" }, false); } catch (_) {}
-          return rows.push({ site, providerId: provider, model: "Nano Banana 3", quality: "每张", currency, price: price8k, videoPrices: [{ label: "8K", price: price8k }] });
+          // Two lines like GPT: 固定 (flat per image, thinking included) for everyone, 官方 for admins.
+          const thinking = [{ value: "minimal", label: "Minimal" }, { value: "medium", label: "Medium" }, { value: "high", label: "High" }];
+          const modes = isAdmin ? [["fixed", "固定"], ["official", "官方"]] : [["fixed", "固定"]];
+          modes.forEach(([mode, label]) => {
+            const patch = { apimartNano3Mode: mode };
+            add(model, `Nano Banana 3 · ${label}`, patch, false, "", mode === "official" ? thinking : null);
+            // 8K exists only here, so it gets its own one-price row instead of a fourth column.
+            let price8k = null;
+            try { price8k = calculate({ ...config, ...channel, ...patch, channels: [channel], model: `${channel.id}::${model}`, imageModel: `${channel.id}::${model}`, quality: "8k", count: 1, channelMode: "local" }, false); } catch (_) {}
+            rows.push({ site, providerId: provider, model: `Nano Banana 3 · ${label}`, quality: "每张", currency, price: price8k, videoPrices: [{ label: "8K", price: price8k }] });
+          });
+          return;
         }
         if (model === "nano-banana-2.1") return add(model, "Nano Banana 2.1");
         if (model === "nano-banana-pro") return add(model, "Nano Banana Pro");

@@ -8,6 +8,11 @@ export const APIMART_SITE_MODELS = [...APIMART_IMAGE_MODELS, ...APIMART_TEXT_MOD
 export const APIMART_BACKEND_MODEL = "gemini-3-pro-image-preview";
 export const APIMART_NANO21_FIXED_BACKEND_MODEL = "gemini-nano-banana-2.1-ext";
 export const APIMART_NANO3_BACKEND_MODEL = "gemini-nano-banana-3";
+// Nano Banana 3 has two lines, like GPT Image 2.6: "fixed" (nano-banana-3-ext, a flat price per
+// image, everyone) and "official" (gemini-nano-banana-3, Google's line billed by token, admins only).
+// Same request fields on both. The choice is kept in the node's apimartNano3Mode.
+export const APIMART_NANO3_FIXED_BACKEND_MODEL = "nano-banana-3-ext";
+export const APIMART_NANO3_MODES = ["fixed", "official"];
 // Nano Banana 3 thinking (thinking_level) is kept in the node's gptImageQuality field.
 export const APIMART_NANO3_THINKING = ["minimal", "medium", "high"];
 // Layers are asked for in the prompt (Mart has no field for it); the model then returns one image per layer.
@@ -77,6 +82,15 @@ const NANO3_PRICE_USD = {
     "8k": 0.27216,
 };
 
+// nano-banana-3-ext (固定), member (黄金价) price per image, thinking included:
+// https://api.apimart.ai/api/pricing/model?model=nano-banana-3-ext (resolution_paid_prices, 2026-12-09).
+const NANO3_FIXED_PRICE_USD = {
+    "1k": 0.012,
+    "2k": 0.014,
+    "4k": 0.018,
+    "8k": 0.02,
+};
+
 function abortError(signal) {
     return signal?.reason instanceof Error
         ? signal.reason
@@ -128,6 +142,15 @@ export function apiMartNano3Thinking(config) {
     const value = String(config?.gptImageQuality || "medium").trim().toLowerCase();
     return APIMART_NANO3_THINKING.includes(value) ? value : "medium";
 }
+
+// Non-admins always get the fixed line; admins pick, fixed by default.
+export function apiMartNano3Mode(config) {
+    if (!officialAllowed(config)) return "fixed";
+    return String(config?.apimartNano3Mode || "fixed").trim().toLowerCase() === "official" ? "official" : "fixed";
+}
+
+export const apiMartNano3BackendModel = (config) =>
+    apiMartNano3Mode(config) === "official" ? APIMART_NANO3_BACKEND_MODEL : APIMART_NANO3_FIXED_BACKEND_MODEL;
 
 export const apiMartNano3Layers = (config) => String(config?.apimartNanoLayers || "off").trim().toLowerCase() === "on";
 
@@ -227,7 +250,7 @@ export function apiMartGptOutputFormat(config) {
 export function apiMartImagePrice(config) {
     const model = modelName(config);
     if (model === "nano-banana-2.1") return NANO21_FIXED_PRICE_USD[apiMartResolutionKey(config)];
-    if (model === "nano-banana-3") return NANO3_PRICE_USD[apiMartResolutionKey(config)];
+    if (model === "nano-banana-3") return (apiMartNano3Mode(config) === "official" ? NANO3_PRICE_USD : NANO3_FIXED_PRICE_USD)[apiMartResolutionKey(config)];
     if (model === "gpt-image-2.6") {
         return apiMartGptImageQuality(config) === APIMART_GPT_FIXED_QUALITY
             ? GPT26_FIXED_PRICE_USD[apiMartResolutionKey(config)]
@@ -265,7 +288,7 @@ export function apiMartImageRequestSpec(config, prompt, imageUrls = []) {
         return {
             endpoint: "/images/generations",
             body: {
-                model: APIMART_NANO3_BACKEND_MODEL,
+                model: apiMartNano3BackendModel(config),
                 prompt: apiMartNano3Layers(config) ? `${text}\n\n${APIMART_NANO3_LAYER_PROMPT}` : text,
                 size,
                 resolution: apiMartResolution(config),

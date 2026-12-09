@@ -15,7 +15,8 @@ test("the 固定/官方 selector only shows when there is more than one mode", (
     const uses = bundle.match(/APIMART_GPT_MODE_OPTIONS(?!=)/g) || [];
     const guarded = bundle.match(/APIMART_GPT_MODE_OPTIONS\.length>1/g) || [];
     // every render site is guarded (definitions and the guards themselves aside)
-    assert.equal(guarded.length, 3);
+    // GPT: settings, image popover, toolbar; Nano Banana 3: image popover, toolbar
+    assert.equal(guarded.length, 5);
     assert.ok(uses.length >= 6);
 });
 
