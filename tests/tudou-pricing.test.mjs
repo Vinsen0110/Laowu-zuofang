@@ -38,7 +38,7 @@ const context = vm.createContext({
     lwSellPrice: () => 0.3,
 });
 for (const name of [
-    "$S", "pr", "jMe", "isTudouNano21Model", "isTudouSite",
+    "$S", "pr", "jMe", "isTudouNano21Model", "isTudouNano3Model", "isTudouSite",
     "tudouResolution", "tudouQuality", "tudouImagePrice", "vX", "pke",
 ]) {
     vm.runInContext(functionSource(name), context);

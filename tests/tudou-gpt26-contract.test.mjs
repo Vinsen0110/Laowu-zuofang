@@ -27,17 +27,17 @@ function functionSource(name) {
 
 const context = vm.createContext({ VR: "::", DP: "runninghub", __lwIsAdmin: true });
 for (const name of [
-    "$S", "pr", "ES", "v5", "jMe", "isTudouNano21Model", "tudouResolution", "tudouQuality",
+    "$S", "pr", "ES", "v5", "jMe", "isTudouNano21Model", "isTudouNano3Model", "tudouResolution", "tudouQuality",
     "tudouGpt25Variant", "tudouBackendModel", "tudouImagePrice",
 ]) {
     vm.runInContext(functionSource(name), context);
 }
 
 test("土豆 offers GPT image 2.6 instead of 2.5", () => {
-    assert.match(bundle, /TUDOU_SITE_MODELS=\["nano-banana-2\.1","nano-banana-pro","gpt-image-2\.6"\]/);
-    assert.match(bundle, /TUDOU_IMAGE_MODELS=\["nano-banana-2\.1","nano-banana-pro","gpt-image-2\.6"\]/);
+    assert.match(bundle, /TUDOU_SITE_MODELS=\["nano-banana-3","nano-banana-pro","gpt-image-2\.6"\]/);
+    assert.match(bundle, /TUDOU_IMAGE_MODELS=\["nano-banana-3","nano-banana-pro","gpt-image-2\.6"\]/);
     assert.match(bundle, /`\$\{TUDOU_SITE_ID\}::gpt-image-2\.6`/);
-    assert.deepEqual(CHANNELS.find((c) => c.id === "tudou").models, ["nano-banana-2.1", "nano-banana-pro", "gpt-image-2.6", "gemini-3.8-flash"]);
+    assert.deepEqual(CHANNELS.find((c) => c.id === "tudou").models, ["nano-banana-3", "nano-banana-pro", "gpt-image-2.6", "gemini-3.8-flash"]);
 });
 
 test("the canvas shows GPT image 2.6 and no longer labels GPT image 2.5", () => {

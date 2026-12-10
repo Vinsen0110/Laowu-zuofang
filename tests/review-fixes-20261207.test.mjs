@@ -43,8 +43,9 @@ test("the balance cron cannot be run from outside, and names no supplier", async
 test("ledger notes reach users with channel numbers, not supplier names", async () => {
     assert.equal(scrubText("tudou nano-banana-pro 2k"), "渠道 1 nano-banana-pro 2k");
     assert.equal(scrubText("apimart gemini-4-argon 文本"), "渠道 2 gemini-4-argon 文本");
+    // Users no longer get the note at all: the menu shows the price table's names (account-ledger-view.test.mjs).
     const http = await read("account/http.js");
-    assert.match(http, /me\.role === "admin" \? items : items\.map\(\(i\) => \(\{ \.\.\.i, note: scrubText\(i\.note\) \}\)\)/);
+    assert.match(http, /\.\.\.\(me\.role === "admin" \? \{ note \} : \{\}\)/);
 });
 
 test("a text request needs a balance that covers its own input", () => {
@@ -90,12 +91,12 @@ test("a dropped connection during a status check is retried on all three channel
         fetchImpl: dropOnce([{ taskId: "t1", status: "QUEUED" }, offline(), { taskId: "t1", status: "SUCCESS", results: [{ url: "https://img.test/b.png" }] }]),
     }), ["https://img.test/b.png"]);
     const grsai = dropOnce([{ code: 0, data: { id: "t1" } }, offline(), { code: 0, data: { id: "t1", status: "succeeded", results: [{ url: "https://img.test/c.png" }] } }]);
-    assert.deepEqual(await runGrsaiImageGeneration({ apiKey: "k", model: "nano-banana-2.1", size: "1:1", quality: "1k" }, "cat", [], { sleep: noSleep, fetchImpl: grsai }), ["https://img.test/c.png"]);
+    assert.deepEqual(await runGrsaiImageGeneration({ apiKey: "k", model: "nano-banana-pro", size: "1:1", quality: "1k" }, "cat", [], { sleep: noSleep, fetchImpl: grsai }), ["https://img.test/c.png"]);
 });
 
 test("channel errors show the site's own reason, never [object Object] or key advice", async () => {
     const refused = async () => json({ error: { code: "insufficient", message: "余额不足，请先兑换充值" } }, 402);
-    await assert.rejects(runGrsaiImageGeneration({ apiKey: "k", model: "nano-banana-2.1", size: "1:1", quality: "1k" }, "cat", [], { fetchImpl: refused }), /余额不足，请先兑换充值/);
+    await assert.rejects(runGrsaiImageGeneration({ apiKey: "k", model: "nano-banana-pro", size: "1:1", quality: "1k" }, "cat", [], { fetchImpl: refused }), /余额不足，请先兑换充值/);
     await assert.rejects(runRunningHubImageGeneration({ apiKey: "k" }, "cat", [], { fetchImpl: refused }), /余额不足，请先兑换充值/);
     globalThis.__lwIsAdmin = false;
     try {

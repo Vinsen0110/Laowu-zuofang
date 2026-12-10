@@ -28,20 +28,19 @@ test("builds asynchronous Nano Banana Pro request with shared canvas parameters"
     });
 });
 
-test("routes Nano Banana 2.1 explicitly and preserves display credit conversion", () => {
-    assert.deepEqual(GRSAI_SITE_MODELS, ["nano-banana-2.1", "nano-banana-pro", "gpt-image-2.6"]);
+test("routes Nano Banana Pro explicitly; 2.1 is no longer offered (2026-12-10)", () => {
+    assert.deepEqual(GRSAI_SITE_MODELS, ["nano-banana-pro", "gpt-image-2.6"]);
     for (const quality of ["1k", "2k", "4k"]) {
         for (const size of ["auto", "1:1", "1:4", "4:1", "1:8", "8:1"]) {
-            const config = { model: "grsai::nano-banana-2.1", quality, size };
+            const config = { model: "grsai::nano-banana-pro", quality, size };
             const spec = grsaiImageRequestSpec(config, " draw ", ["https://example.com/ref.png"]);
             assert.equal(spec.endpoint, "/v1/api/generate");
-            assert.deepEqual(spec.body, {
-                model: "nano-banana-2.1", prompt: "draw", images: ["https://example.com/ref.png"],
-                aspectRatio: size, replyType: "async", imageSize: quality.toUpperCase(),
-            });
-            assert.equal(grsaiImagePrice(config), 0.12);
+            assert.equal(spec.body.model, "nano-banana-pro");
+            assert.equal(spec.body.aspectRatio, size);
+            assert.equal(spec.body.imageSize, quality.toUpperCase());
         }
     }
+    assert.throws(() => grsaiImageRequestSpec({ model: "grsai::nano-banana-2.1" }, "draw"), /不支持/);
     assert.equal(grsaiImagePrice({ model: "nano-banana-pro" }), 0.18);
     assert.equal(grsaiImagePrice({ model: "gpt-image-2-vip" }), 0.2);
     assert.throws(() => grsaiImageRequestSpec({ model: "unknown-model" }, "draw"), /不支持/);
@@ -60,7 +59,7 @@ test("parses async result states and polls until success", async () => {
     assert.deepEqual(parseGrsaiTask({ data: { id: "task-1", status: "violation", message: "blocked" } }), { status: "failed", taskId: "task-1", error: "blocked" });
     const calls = [];
     const urls = await runGrsaiImageGeneration(
-        { baseUrl: GRSAI_ORIGIN, apiKey: "sk-test", model: "nano-banana-2.1", size: "1:1", quality: "1k" },
+        { baseUrl: GRSAI_ORIGIN, apiKey: "sk-test", model: "nano-banana-pro", size: "1:1", quality: "1k" },
         "draw it",
         [],
         {
@@ -77,7 +76,7 @@ test("parses async result states and polls until success", async () => {
     assert.deepEqual(urls, ["https://cdn.example/result.png"]);
     assert.equal(calls[0].url, `${GRSAI_ORIGIN}/v1/api/generate`);
     assert.equal(calls[0].init.method, "POST");
-    assert.equal(JSON.parse(calls[0].init.body).model, "nano-banana-2.1");
+    assert.equal(JSON.parse(calls[0].init.body).model, "nano-banana-pro");
     assert.equal(calls.filter(call => call.init.method === "POST").length, 1);
     assert.equal(calls[1].url, `${GRSAI_ORIGIN}/v1/api/result?id=task-1`);
     assert.equal(calls[1].init.method, "GET");

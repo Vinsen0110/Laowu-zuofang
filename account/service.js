@@ -279,11 +279,21 @@ export async function chargeUpToBalance(db, userId, amountMilli, { kind = "usage
     return rows[0] ? Number(rows[0].take) : 0;
 }
 
-export async function ledger(db, userId, limit = 30) {
+// Newest first. `before` (a record id) pages back through older records; `kinds` keeps only
+// those kinds (usage, refund, redeem, admin).
+export async function ledger(db, userId, limit = 30, before = null, kinds = null) {
+    const cursor = Number(before);
     const rows = await db.query(
         `SELECT id, delta_milli, balance_after, kind, note, created_at
-         FROM lw_ledger WHERE user_id = $1 ORDER BY id DESC LIMIT $2`,
-        [userId, Math.min(Math.max(Number(limit) || 30, 1), 200)],
+         FROM lw_ledger WHERE user_id = $1 AND ($3::bigint IS NULL OR id < $3::bigint)
+           AND ($4::text[] IS NULL OR kind = ANY($4::text[]))
+         ORDER BY id DESC LIMIT $2`,
+        [
+            userId,
+            Math.min(Math.max(Number(limit) || 30, 1), 200),
+            Number.isSafeInteger(cursor) && cursor > 0 ? cursor : null,
+            Array.isArray(kinds) && kinds.length ? kinds.map(String) : null,
+        ],
     );
     return rows.map((r) => ({
         id: Number(r.id),

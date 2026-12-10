@@ -61,7 +61,7 @@ function runtime(hostname = "www.vinsen.top") {
     });
     vm.runInContext(constSource("TUDOU_GPT_ASPECT_RATIOS"), context);
     vm.runInContext(constSource("TUDOU_GPT26_PIXELS"), context);
-    for (const name of ["isTudouNano21Model", "tudouResolution", "tudouQuality", "tudouGpt25Variant", "tudouBackendModel",
+    for (const name of ["isTudouNano21Model", "isTudouNano3Model", "tudouResolution", "tudouQuality", "tudouGpt25Variant", "tudouBackendModel",
         "tudouGptSize", "isTudouGpt26", "tudouGpt26Size", "tudouResultUrl", "tudouNanoSize", "tudouGptImagePayload", "_Me", "Qq", "submitTudouGptImages"]) {
         vm.runInContext(functionSource(name), context);
     }
@@ -147,4 +147,24 @@ test("the image proxy accepts only 土豆's R2 image-hub links besides ai-tudou.
     assert.match(server, /\/\^pub-\[0-9a-f\]\{32\}\\\.r2\\\.dev\$\/\.test\(target\.hostname\) && target\.pathname\.startsWith\("\/image-hub\/"\)/);
     const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
     assert.match(html, /\/\^pub-\[0-9a-f\]\{32\}\\\.r2\\\.dev\$\/\.test\(target\.hostname\) && target\.pathname\.indexOf\("\/image-hub\/"\) === 0/);
+});
+
+// 2026-12-10: 土豆 opened gemini-nano-banana-3-async (1K/2K ¥0.088, 4K ¥0.12, 8K ¥0.20 per image).
+test("土豆香蕉 3 goes to the same async endpoint, with 8K; 2.1 and Pro stay at 4K", async () => {
+    const { context, calls } = runtime();
+    await context.submitTudouGptImages({ provider: "tudou", model: "tudou::nano-banana-3", systemPrompt: "", size: "9:16", quality: "8k" }, "castle", [], 1);
+    assert.equal(calls[0].url, "https://api.ai-tudou.net/v1/images/generations/async");
+    assert.deepEqual(JSON.parse(JSON.stringify(calls[0].posted.body)), { model: "gemini-nano-banana-3-async", prompt: "castle", size: "9:16", resolution: "8k" });
+    // The relay prices it as gemini-nano-banana-3 at 8k.
+    assert.deepEqual(describeRequest(new URL(calls[0].url), calls[0].posted.body), { model: "gemini-nano-banana-3", spec: "8k", count: 1 });
+    assert.equal(context.tudouResolution({ model: "tudou::nano-banana-3", quality: "4k" }), "4k");
+    assert.equal(context.tudouResolution({ model: "tudou::nano-banana-pro", quality: "8k" }), "4k", "only 香蕉 3 has 8K; a leftover 8K means the largest size, as the toolbar shows");
+    assert.equal(context.tudouResolution({ model: "tudou::gpt-image-2.6", quality: "8k" }), "4k");
+});
+
+test("土豆香蕉 3 shows no Mart-only options (modes, thinking, layers) and is listed for 土豆", () => {
+    assert.match(bundle, /:pr\(t\.model\)\.toLowerCase\(\)==="nano-banana-3"&&!isTudouSite\(u\)\?y\.jsxs\(y\.Fragment,\{children:\[APIMART_GPT_MODE_OPTIONS/);
+    assert.match(bundle, /isTudouNano21Model\(n\)\?"gemini-nano-banana-2\.1":isTudouNano3Model\(n\)\?"gemini-nano-banana-3":jMe\(n\)/);
+    assert.match(bundle, /if\(isTudouNano3Model\(t\)\)return r==="8k"\?\.2:r==="4k"\?\.12:\.088;/);
+    assert.match(bundle, /displayModel:isTudouNano21Model\(e\)\?"nano-banana-2\.1":isTudouNano3Model\(e\)\?"nano-banana-3":"nano-banana-pro"/);
 });

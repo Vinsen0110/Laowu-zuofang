@@ -8,7 +8,8 @@ import { getDatabase } from "./db.js";
 import { checkLowBalances } from "./alerts.js";
 import { ADMIN_ONLY_CHANNELS, relay } from "./relay.js";
 import { recordClientLog } from "./client-log.js";
-import { scrubText, verifyImageToken } from "./mask.js";
+import { describeLedgerEntry } from "./ledger-view.js";
+import { verifyImageToken } from "./mask.js";
 import { consumeCode, markVerified, requestCode, resetPassword } from "./verify.js";
 import {
     AccountError,
@@ -38,6 +39,9 @@ import {
     userFromSession,
     yuanToMilli,
 } from "./service.js";
+
+// The record window's tabs: 扣费 (charges and layer top-up charges), 退回, 充值 (codes and admin changes).
+const LEDGER_FILTERS = { usage: ["usage"], refund: ["refund"], topup: ["redeem", "admin"] };
 
 const COOKIE = "lw_session";
 let mailKeyLoaded = false;
@@ -256,9 +260,17 @@ export async function handleAccountRequest(request, { db: injectedDb } = {}) {
             return json(200, { items });
         }
         if (path === "/ledger" && method === "GET") {
-            // Notes are written with the channel's internal name; users only ever see "渠道 N".
-            const items = await ledger(db, me.id, url.searchParams.get("limit"));
-            return json(200, { items: me.role === "admin" ? items : items.map((i) => ({ ...i, note: scrubText(i.note) })) });
+            // Each record goes out as the price table names it (tag, title, detail). The stored
+            // note names the supplier and its model id, so only the admin gets it.
+            const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 20, 1), 100);
+            const kinds = LEDGER_FILTERS[url.searchParams.get("kind")] || null;
+            const rows = await ledger(db, me.id, limit + 1, url.searchParams.get("before"), kinds);
+            const items = rows.slice(0, limit).map(({ note, ...item }) => ({
+                ...item,
+                ...describeLedgerEntry({ ...item, note }),
+                ...(me.role === "admin" ? { note } : {}),
+            }));
+            return json(200, { items, more: rows.length > limit });
         }
         if (path === "/redeem" && method === "POST") {
             const { code } = await body(request);

@@ -27,7 +27,14 @@
   let mode = "login"; // login | register
   let open = false;
   let busy = false;
+  // The balance-record window (opened from the account menu).
   let ledgerItems = [];
+  let ledgerMore = false;
+  let ledgerLoading = false;
+  let ledgerOpen = false;
+  let ledgerFilter = "all";
+  let ledgerError = "";
+  let ledgerHost = null;
   let editingName = false;
   let siteBalances = null; // admin only: upstream balances of the site's keys
   let siteBalanceTimer = null;
@@ -179,13 +186,43 @@ a.lw-acct-siterow:hover{border-color:var(--a-primary)}
 .lw-am-submit:disabled{opacity:.4;cursor:default}
 .lw-am-note{margin-top:6px;color:var(--a-muted);font-size:11.5px;line-height:16px}
 .lw-am-redeem .lw-acct-msg{margin-top:8px}
-.lw-am-ledger{margin-top:4px;max-height:168px;overflow:auto}
-.lw-am-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:5px 0;font-size:12px}
-.lw-am-row-note{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lw-am-row-time{margin-left:6px;color:var(--a-muted);font-size:11px}
-.lw-am-row-amt{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--a-muted)}
-.lw-am-row-amt.is-plus{color:var(--a-primary)}
+.lw-acct-panel.is-menu{max-height:calc(100vh - 68px);overflow:auto}
 .lw-am-empty{padding:4px 0;color:var(--a-muted);font-size:12px}
+/* ---------- balance-record window ---------- */
+.lw-ledger{--a-bg:var(--lw-white,#fff);--a-text:var(--lw-ink-cool-900,#1f2937);--a-muted:var(--lw-slate-cool-500,#64748b);--a-border:var(--lw-cool-gray-180,#e2e8f0);--a-soft:var(--lw-cool-gray-50,#f8fafc);--a-primary:var(--lw-green-teal-700,#22795a);--a-primary-hover:var(--lw-green-teal-800,#1b604a);--a-err-bg:var(--lw-red-tint-50,#fef2f2);--a-err:var(--lw-red-wine-700,#b91c1c);position:fixed;inset:0;z-index:2147483001;display:none;place-items:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:var(--a-text);letter-spacing:0}
+.dark .lw-ledger{--a-bg:var(--lw-ink-cool-850,#1e2430);--a-text:var(--lw-cool-gray-60,#f1f5f9);--a-muted:var(--lw-cool-gray-350,#94a3b8);--a-border:var(--lw-ink-cool-700,#334155);--a-soft:var(--lw-ink-cool-950,#11151c);--a-primary:var(--lw-green-teal-650,#26875f);--a-primary-hover:var(--lw-green-teal-600,#2e9a6d);--a-err-bg:var(--lw-red-wine-950,#3b0d0d);--a-err:var(--lw-red-tint-300,#fca5a5)}
+.lw-ledger.is-open{display:grid}
+.lw-ledger-backdrop{position:absolute;inset:0;background:rgb(15 23 42 / .28)}
+.lw-ledger-box{position:relative;display:flex;flex-direction:column;width:min(460px,calc(100vw - 32px));height:min(640px,calc(100vh - 64px));border:1px solid var(--a-border);border-radius:14px;background:var(--a-bg);box-shadow:0 24px 64px rgb(15 23 42 / .22);overflow:hidden}
+.lw-ledger-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 16px 10px}
+.lw-ledger-title{font-size:15px;font-weight:600;line-height:22px}
+.lw-ledger-balance{margin-top:1px;color:var(--a-muted);font-size:12px;line-height:17px;font-variant-numeric:tabular-nums}
+.lw-ledger-x{display:grid;place-items:center;width:28px;height:28px;margin:-3px -5px 0 0;padding:0;border:0;border-radius:7px;background:none;color:var(--a-muted);cursor:pointer}
+.lw-ledger-x:hover,.lw-ledger-x:focus-visible{background:var(--a-soft);color:var(--a-text);outline:none}
+.lw-ledger-tabs{display:flex;gap:4px;padding:0 16px 10px;border-bottom:1px solid var(--a-border)}
+.lw-ledger-tab{height:26px;padding:0 11px;border:0;border-radius:6px;background:none;color:var(--a-muted);font-family:inherit;font-size:12.5px;font-weight:500;cursor:pointer}
+.lw-ledger-tab:hover{background:var(--a-soft);color:var(--a-text)}
+.lw-ledger-tab[aria-selected="true"]{background:var(--a-text);color:var(--a-bg)}
+.lw-ledger-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 16px 10px}
+.lw-ledger-day{position:sticky;top:0;z-index:1;padding:10px 0 4px;background:var(--a-bg);color:var(--a-muted);font-size:11.5px;font-weight:600;line-height:16px}
+.lw-ledger-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--a-border);font-size:13px;line-height:18px}
+.lw-ledger-day+.lw-ledger-row{border-top:0}
+.lw-ledger-tag{flex:0 0 auto;min-width:30px;padding:0 5px;border-radius:4px;background:var(--a-soft);color:var(--a-muted);font-size:11px;line-height:18px;font-weight:600;text-align:center}
+.lw-ledger-tag.is-plus{background:color-mix(in srgb,var(--a-primary) 12%,transparent);color:var(--a-primary)}
+.lw-ledger-main{min-width:0;flex:1}
+.lw-ledger-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.lw-ledger-meta{overflow:hidden;color:var(--a-muted);font-size:11.5px;line-height:16px;text-overflow:ellipsis;white-space:nowrap}
+.lw-ledger-side{flex:0 0 auto;text-align:right}
+.lw-ledger-amt{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lw-ledger-amt.is-plus{color:var(--a-primary)}
+.dark .lw-ledger-tag.is-plus,.dark .lw-ledger-amt.is-plus{color:color-mix(in srgb,var(--a-primary) 50%,#fff)}
+.dark .lw-ledger-tag.is-plus{background:color-mix(in srgb,var(--a-primary) 28%,transparent)}
+.lw-ledger-bal{color:var(--a-muted);font-size:11.5px;line-height:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lw-ledger-state{padding:18px 0 8px;color:var(--a-muted);font-size:12px;text-align:center}
+.lw-ledger-state.is-error{color:var(--a-err)}
+.lw-ledger-more{display:block;height:30px;margin:10px auto 2px;padding:0 14px;border:1px solid var(--a-border);border-radius:8px;background:var(--a-bg);color:var(--a-text);font-family:inherit;font-size:12.5px;cursor:pointer}
+.lw-ledger-more:hover{background:var(--a-soft)}
+.lw-ledger-foot{padding:9px 16px;border-top:1px solid var(--a-border);color:var(--a-muted);font-size:11.5px;line-height:16px}
 .lw-am-item{display:flex;align-items:center;gap:10px;width:100%;height:32px;padding:0 10px;border:0;border-radius:7px;background:none;color:var(--a-text);font-family:inherit;font-size:13px;font-weight:500;line-height:1;text-align:left;text-decoration:none;cursor:pointer;transition:background .1s}
 .lw-am-item:hover,.lw-am-item:focus-visible{background:var(--a-soft);outline:none}
 .lw-am-item svg{flex:0 0 auto;color:var(--a-muted)}
@@ -494,7 +531,6 @@ button.lw-gate-face:hover{transform:scale(1.04)}
       rememberAccount(result.user, result.deviceToken);
       welcomeMotion = true;
       setUser(result.user);
-      await loadLedger();
     } catch (error) {
       box?.classList.remove("is-signing");
       // Only a clear "no" from the server means the token is spent or revoked: then keep the
@@ -622,7 +658,8 @@ button.lw-gate-face:hover{transform:scale(1.04)}
     try {
       const data = await api("/me");
       setUser(data.user);
-      if (user?.role === "admin" && open) await loadLedger();
+      if (user && ledgerOpen) await loadLedger({ merge: true });
+      else renderLedger();
     } catch (_) {
       loaded = true;
       render();
@@ -630,14 +667,159 @@ button.lw-gate-face:hover{transform:scale(1.04)}
     return user;
   }
 
-  async function loadLedger() {
+  // Every user's balance records: charges, refunds, layer top-up charges and top-ups, in their
+  // own window because the list only grows. `merge` (balance refresh, redeem) keeps the older
+  // pages already loaded and adds what is new.
+  const LEDGER_FILTERS = [["all", "全部"], ["usage", "扣费"], ["refund", "退回"], ["topup", "充值"]];
+  const ledgerQuery = (filter) => (filter === "all" ? "" : `&kind=${filter}`);
+
+  async function loadLedger({ merge = false } = {}) {
+    if (!ledgerOpen || !user) return;
+    const filter = ledgerFilter;
+    if (!merge) { ledgerLoading = true; ledgerError = ""; renderLedger(); }
     try {
-      ledgerItems = (await api("/ledger?limit=20")).items || [];
-    } catch (_) { ledgerItems = []; }
-    render();
+      const page = await api(`/ledger?limit=30${ledgerQuery(filter)}`);
+      if (filter !== ledgerFilter) return;
+      const items = page.items || [];
+      const newest = ledgerItems[0]?.id || 0;
+      const fresh = items.filter((i) => i.id > newest);
+      if (merge && newest && fresh.length < items.length) ledgerItems = [...fresh, ...ledgerItems];
+      else { ledgerItems = items; ledgerMore = !!page.more; }
+    } catch (_) {
+      if (filter !== ledgerFilter) return;
+      if (!merge) { ledgerItems = []; ledgerMore = false; ledgerError = "记录没有加载出来，请稍后再试"; }
+    }
+    ledgerLoading = false;
+    renderLedger();
   }
 
-  const KIND_TEXT = { redeem: "兑换码充值", admin: "管理员调整", usage: "生成消费", refund: "失败退款" };
+  async function loadMoreLedger() {
+    const last = ledgerItems[ledgerItems.length - 1];
+    if (!last || ledgerLoading || !ledgerMore) return;
+    const filter = ledgerFilter;
+    ledgerLoading = true;
+    renderLedger();
+    try {
+      const page = await api(`/ledger?limit=30&before=${encodeURIComponent(last.id)}${ledgerQuery(filter)}`);
+      if (filter !== ledgerFilter) return;
+      const seen = new Set(ledgerItems.map((i) => i.id));
+      ledgerItems = [...ledgerItems, ...(page.items || []).filter((i) => !seen.has(i.id))];
+      ledgerMore = !!page.more;
+    } catch (_) { /* keep what is shown; the button stays */ }
+    ledgerLoading = false;
+    renderLedger();
+  }
+
+  function openLedger() {
+    open = false;
+    message = null;
+    ledgerOpen = true;
+    ledgerFilter = "all";
+    ledgerItems = [];
+    ledgerMore = false;
+    render();
+    loadLedger();
+    setTimeout(() => ledgerHost?.querySelector(".lw-ledger-x")?.focus(), 0);
+  }
+
+  function closeLedger() {
+    if (!ledgerOpen) return;
+    ledgerOpen = false;
+    renderLedger();
+    host?.querySelector(".lw-acct-chip")?.focus();
+  }
+
+  function setLedgerFilter(filter) {
+    if (filter === ledgerFilter || !LEDGER_FILTERS.some(([id]) => id === filter)) return;
+    ledgerFilter = filter;
+    ledgerItems = [];
+    ledgerMore = false;
+    const list = ledgerHost?.querySelector(".lw-ledger-list");
+    if (list) list.scrollTop = 0;
+    loadLedger();
+  }
+
+  function dayText(t) {
+    const d = new Date(t);
+    if (Number.isNaN(d.getTime())) return "";
+    const today = new Date();
+    const key = (x) => `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`;
+    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+    if (key(d) === key(today)) return "今天";
+    if (key(d) === key(yesterday)) return "昨天";
+    return d.getFullYear() === today.getFullYear() ? `${d.getMonth() + 1}月${d.getDate()}日` : `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+  }
+
+  function clockText(t) {
+    const d = new Date(t);
+    if (Number.isNaN(d.getTime())) return "";
+    const pad = (x) => String(x).padStart(2, "0");
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  const PLUS_TAGS = new Set(["退回", "充值", "补发"]);
+
+  function ledgerView() {
+    const isAdmin = user.role === "admin";
+    let lastDay = "";
+    const rows = ledgerItems.map((i) => {
+      const plus = i.amount > 0;
+      const day = dayText(i.createdAt);
+      const head = day !== lastDay ? `<div class="lw-ledger-day">${esc(day)}</div>` : "";
+      lastDay = day;
+      const meta = [clockText(i.createdAt), i.detail].filter(Boolean).join(" · ");
+      return `${head}
+        <div class="lw-ledger-row"${isAdmin && i.note ? ` title="${esc(i.note)}"` : ""}>
+          <span class="lw-ledger-tag ${PLUS_TAGS.has(i.tag) ? "is-plus" : ""}">${esc(i.tag || "")}</span>
+          <div class="lw-ledger-main">
+            <div class="lw-ledger-name" title="${esc(i.title || "")}">${esc(i.title || "")}</div>
+            <div class="lw-ledger-meta" title="${esc(meta)}">${esc(meta)}</div>
+          </div>
+          <div class="lw-ledger-side">
+            <div class="lw-ledger-amt ${plus ? "is-plus" : ""}">${plus ? "+" : "−"}${esc(money(Math.abs(i.amount)).slice(1))}</div>
+            <div class="lw-ledger-bal">余额 ${esc(money(i.balanceAfter).slice(1))}</div>
+          </div>
+        </div>`;
+    }).join("");
+    const state = ledgerError
+      ? `<div class="lw-ledger-state is-error">${esc(ledgerError)}</div>`
+      : ledgerLoading && !ledgerItems.length ? `<div class="lw-ledger-state">正在加载…</div>`
+      : !ledgerItems.length ? `<div class="lw-ledger-state">${ledgerFilter === "all" ? "还没有记录" : "这一类还没有记录"}</div>`
+      : ledgerMore ? (ledgerLoading ? `<div class="lw-ledger-state">正在加载…</div>` : `<button type="button" class="lw-ledger-more" data-act="ledger-more">加载更早的记录</button>`)
+      : `<div class="lw-ledger-state">已经是全部记录</div>`;
+    return `
+      <div class="lw-ledger-backdrop" data-act="ledger-close"></div>
+      <div class="lw-ledger-box" role="dialog" aria-modal="true" aria-labelledby="lw-ledger-title">
+        <div class="lw-ledger-head">
+          <div><div class="lw-ledger-title" id="lw-ledger-title">扣费记录</div>${isAdmin ? "" : `<div class="lw-ledger-balance">当前余额 ${esc(money(user.balance))}</div>`}</div>
+          <button type="button" class="lw-ledger-x" data-act="ledger-close" aria-label="关闭" title="关闭">${ICON.close}</button>
+        </div>
+        <div class="lw-ledger-tabs" role="tablist">${LEDGER_FILTERS.map(([id, label]) => `<button type="button" class="lw-ledger-tab" role="tab" data-act="ledger-filter" data-filter="${id}" aria-selected="${ledgerFilter === id}">${label}</button>`).join("")}</div>
+        <div class="lw-ledger-list">${rows}${state}</div>
+        <div class="lw-ledger-foot">按价格表扣费，生成失败会自动退回。</div>
+      </div>`;
+  }
+
+  function renderLedger() {
+    if (!ledgerHost) return;
+    if (!ledgerOpen || !user) {
+      ledgerOpen = false;
+      if (ledgerHost.childElementCount) ledgerHost.innerHTML = "";
+      ledgerHost.classList.remove("is-open");
+      return;
+    }
+    const active = document.activeElement;
+    const focusKey = active && ledgerHost.contains(active) ? `${active.dataset.act || ""}|${active.dataset.filter || ""}` : "";
+    const top = ledgerHost.querySelector(".lw-ledger-list")?.scrollTop || 0;
+    ledgerHost.innerHTML = ledgerView();
+    ledgerHost.classList.add("is-open");
+    const list = ledgerHost.querySelector(".lw-ledger-list");
+    if (list && top) list.scrollTop = top;
+    if (focusKey) {
+      const [act, filter] = focusKey.split("|");
+      ledgerHost.querySelector(`[data-act="${act}"]${filter ? `[data-filter="${filter}"]` : ""}`)?.focus();
+    }
+  }
 
   let cooldownUntil = 0;
   let codeSentTo = "";
@@ -743,6 +925,9 @@ button.lw-gate-face:hover{transform:scale(1.04)}
     reset: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
     moon: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>',
     snow: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M4.2 6.5l15.6 9M4.2 17.5l15.6-9"/><path d="m9.5 3.5 2.5 2 2.5-2M9.5 20.5l2.5-2 2.5 2"/></svg>',
+    receipt: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-2.3-1.5L14.3 21 12 19.5 9.7 21l-2.4-1.5L5 21Z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>',
+    chevron: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>',
+    close: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
     ext: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>',
   };
 
@@ -800,13 +985,6 @@ button.lw-gate-face:hover{transform:scale(1.04)}
 
   function userView() {
     const isAdmin = user.role === "admin";
-    const rows = ledgerItems.length
-      ? ledgerItems.map((i) => `
-        <div class="lw-am-row">
-          <span class="lw-am-row-note" title="${esc(i.note || KIND_TEXT[i.kind] || i.kind)}">${esc(i.note || KIND_TEXT[i.kind] || i.kind)}<span class="lw-am-row-time">${esc(timeText(i.createdAt))}</span></span>
-          <span class="lw-am-row-amt ${i.amount > 0 ? "is-plus" : ""}">${i.amount > 0 ? "+" : "−"}${esc(money(Math.abs(i.amount)).slice(1))}</span>
-        </div>`).join("")
-      : `<div class="lw-am-empty">还没有记录</div>`;
     const who = editingName
       ? `<form class="lw-am-rename" data-form="name"><input class="lw-am-field" name="displayName" maxlength="20" value="${esc(user.displayName || "")}" aria-label="昵称" autocomplete="off"><button class="lw-am-submit" type="submit">保存</button></form>`
       : `<div class="lw-am-id"><div class="lw-am-name"><span>${esc(user.displayName || user.email)}</span><button type="button" class="lw-am-icon" data-act="rename" title="改名" aria-label="改名">${ICON.pencil}</button></div><div class="lw-am-email">${esc(user.email)}</div></div>`;
@@ -827,13 +1005,9 @@ button.lw-gate-face:hover{transform:scale(1.04)}
           <div class="lw-am-note">按价格表扣费，生成失败会自动退回。</div>
         </form>
       </div>`}
-      ${isAdmin ? `<div class="lw-am-sep"></div>
-      <div class="lw-am-sec">
-        <div class="lw-am-label">最近记录</div>
-        <div class="lw-am-ledger">${rows}</div>
-      </div>` : ""}
       <div class="lw-am-sep"></div>
       <div style="padding:4px 0">
+        <button type="button" class="lw-am-item" data-act="ledger-open">${ICON.receipt}扣费记录<span class="lw-am-kbd">${ICON.chevron}</span></button>
         <button type="button" class="lw-am-item" data-act="avatar-pick">${ICON.image}更换头像</button>
         ${user.avatar ? `<button type="button" class="lw-am-item" data-act="avatar-reset">${ICON.reset}恢复默认头像</button>` : ""}
         ${isAdmin ? `<a class="lw-am-item" href="/admin.html" target="_blank" rel="noopener">${ICON.admin}管理后台<span class="lw-am-kbd">${ICON.ext}</span></a>` : ""}
@@ -1078,7 +1252,6 @@ button.lw-gate-face:hover{transform:scale(1.04)}
     message = null;
     render();
     if (open) {
-      if (user?.role === "admin") loadLedger();
       const first = host.querySelector(".lw-acct-panel input");
       if (first) setTimeout(() => first.focus(), 0);
     }
@@ -1130,13 +1303,12 @@ button.lw-gate-face:hover{transform:scale(1.04)}
         cooldownUntil = 0;
         mode = "login";
         setUser(result.user);
-        await loadLedger();
       } else if (kind === "redeem") {
         const result = await api("/redeem", { method: "POST", body: { code: data.code } });
         message = { type: "ok", text: `充值成功：+${money(result.amount)}` };
         user = { ...user, balance: result.balance };
         setUser(user);
-        await loadLedger();
+        await loadLedger({ merge: true });
       }
     } catch (error) {
       message = { type: "error", text: error.message };
@@ -1178,6 +1350,7 @@ button.lw-gate-face:hover{transform:scale(1.04)}
       el.closest(".lw-pw")?.querySelector("input")?.focus();
     }
     else if (act === "avatar-pick") { pickAvatar(); }
+    else if (act === "ledger-open") { openLedger(); }
     else if (act === "project-blank" || act === "project-import") {
       // The folder picker needs this click's user activation, so press the start screen's own button now.
       document.querySelector(`.startup-entry [data-project-action="${act === "project-blank" ? "blank" : "import"}"]`)?.click();
@@ -1205,6 +1378,9 @@ button.lw-gate-face:hover{transform:scale(1.04)}
       // The canvas needs a signed-in account, so go back to the sign-in screen.
       if (document.querySelector(".laowu-canvas-viewport, .react-flow")) { location.reload(); return; }
       ledgerItems = [];
+      ledgerMore = false;
+      ledgerOpen = false;
+      renderLedger();
       entryRedeemOpen = false;
       message = null;
       setUser(null);
@@ -1223,12 +1399,28 @@ button.lw-gate-face:hover{transform:scale(1.04)}
     document.body.appendChild(host);
     host.addEventListener("click", onClick);
     host.addEventListener("submit", onSubmit);
+    ledgerHost = document.createElement("div");
+    ledgerHost.className = "lw-ledger";
+    document.body.appendChild(ledgerHost);
+    ledgerHost.addEventListener("click", (e) => {
+      const el = e.target.closest("[data-act]");
+      if (!el) return;
+      if (el.dataset.act === "ledger-close") closeLedger();
+      else if (el.dataset.act === "ledger-filter") setLedgerFilter(el.dataset.filter);
+      else if (el.dataset.act === "ledger-more") loadMoreLedger();
+    });
+    // Scrolling near the end loads the next page (scroll does not bubble: capture it).
+    ledgerHost.addEventListener("scroll", (e) => {
+      const list = e.target;
+      if (list.classList?.contains("lw-ledger-list") && list.scrollHeight - list.scrollTop - list.clientHeight < 120) loadMoreLedger();
+    }, true);
     // Capture phase: the toolbar, the Agent panel and the price table stop this event from
     // bubbling, and a click on them must still close the menu.
     document.addEventListener("pointerdown", (e) => {
       if (open && !host.contains(e.target)) setOpen(false);
     }, true);
     document.addEventListener("keydown", (e) => {
+      if (ledgerOpen && e.key === "Escape") { closeLedger(); return; }
       if (open && e.key === "Escape") {
         setOpen(false);
         host.querySelector(".lw-acct-chip")?.focus();

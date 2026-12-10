@@ -212,6 +212,14 @@
       const knownModels = [...new Set(models.map((model) => String(model).replace(/^.*::/, "")))];
       knownModels.forEach((model) => {
         if (["nano-banana-pro-2k", "nano-banana-pro-4k"].includes(model)) return;
+        if (model === "nano-banana-3" && provider === "tudou") {
+          // 土豆香蕉 3: one flat price per size, no thinking or modes; 8K on a row of its own.
+          add(model, "Nano Banana 3");
+          let price8k = null;
+          try { price8k = calculate({ ...config, ...channel, channels: [channel], model: `${channel.id}::${model}`, imageModel: `${channel.id}::${model}`, quality: "8k", count: 1, channelMode: "local" }, false); } catch (_) {}
+          rows.push({ site, providerId: provider, model: "Nano Banana 3", quality: "每张", currency, price: price8k, videoPrices: [{ label: "8K", price: price8k }] });
+          return;
+        }
         if (model === "nano-banana-3") {
           // Two lines like GPT: 固定 (flat per image, thinking included) for everyone, 官方 for admins.
           const thinking = [{ value: "minimal", label: "Minimal" }, { value: "medium", label: "Medium" }, { value: "high", label: "High" }];
@@ -226,7 +234,6 @@
           });
           return;
         }
-        if (model === "nano-banana-2.1") return add(model, "Nano Banana 2.1");
         if (model === "nano-banana-pro") return add(model, "Nano Banana Pro");
         if (["gpt-image-2", "gpt-image-2.6"].includes(model) && provider === "apimart") {
           const label = model === "gpt-image-2.6" ? "GPT Image 2.6" : "GPT Image 2";

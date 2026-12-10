@@ -22,7 +22,7 @@ test("login cover lists Nano Banana Pro / 3, 8K and video models", () => {
     assert.match(ui, /<b>视频<\/b><span>Seedance 2\.5<\/span><span>MiniMax H3<\/span><span>HappyWan<\/span>/);
     assert.doesNotMatch(ui, /<span>GPT Image 2\.6<\/span>|<span>最高 4K<\/span>/);
     for (const cls of ["lw-gate-tagrow", "lw-gate-note"]) assert.match(ui, new RegExp(`\\.${cls}\\{`));
-    assert.match(html, /account-ui\.js\?v=20261209-cover-01/);
+    assert.match(html, /account-ui\.js\?v=20261210-ledger-02/);
     assert.match(html, /canvas-layout\.js\?v=20261209-dock-02/);
 });
 

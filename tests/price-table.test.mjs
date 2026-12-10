@@ -67,8 +67,8 @@ test("price table observer work is coalesced to one attach per animation frame",
   assert.match(script, /if \(document\.hidden\) return;/);
 });
 
-test("price table lists Nano Banana 2.1 for every site that offers it, and has no Soon group", () => {
-  assert.match(script, /if \(model === "nano-banana-2\.1"\) return add\(model, "Nano Banana 2\.1"\)/);
+test("price table no longer lists Nano Banana 2.1 (taken off every channel 2026-12-10), and has no Soon group", () => {
+  assert.doesNotMatch(script, /Nano Banana 2\.1/);
   assert.doesNotMatch(script, /soon/i);
 });
 

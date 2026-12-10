@@ -33,6 +33,8 @@ export const ADMIN_ONLY_MODELS = {
     apimart: new Set(["gpt-image-2.6-flare", "gpt-image-2.6-sunburst", "gemini-nano-banana-3"]),
 };
 export const isAdminOnlyModel = (channel, model) => Boolean(ADMIN_ONLY_MODELS[channel]?.has(model));
+// Models no channel offers any more (土豆 gemini-nano-banana-2.1, Mart …-2.1-ext, Grsai nano-banana-2.1).
+export const isRetiredModel = (model) => /^(gemini-)?nano-banana-2\.1(-ext)?$/i.test(String(model || ""));
 // Models that may return more images than asked for (Nano Banana 3 layers): each extra image
 // is charged at the plain price of its size when the finished task comes back.
 export const EXTRA_IMAGE_MODELS = {
@@ -383,6 +385,10 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
             }
         }
         const { model, spec, count, unit: per, extraImages = 0 } = describeRequest(target, payload);
+        // 香蕉 2.1 was taken off every channel on 2026-12-10; a page opened before then may still ask for it.
+        if (isRetiredModel(model)) {
+            throw new AccountError(410, "model_retired", "Nano Banana 2.1 已下线，请刷新页面后换用 Nano Banana 3 或 Nano Banana Pro");
+        }
         // Reference videos/audio add their own length to the upstream bill; not sold yet.
         if (isVideoModel(model) && (payload?.video_urls?.length || payload?.audio_urls?.length)) {
             throw new AccountError(400, "video_refs_off", "暂不支持参考视频和参考音频，请只连接图片");

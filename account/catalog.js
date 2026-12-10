@@ -33,13 +33,18 @@ function fromBuilder(channel, origin, build, price, currency, label, config) {
 function tudouRows() {
     const rows = [];
     for (const [name, backend, prices] of [
-        ["Nano Banana 2.1", "gemini-nano-banana-2.1", [0.088, 0.088, 0.11]],
+        // 香蕉 2.1 was taken off every channel on 2026-12-10.
+        // 香蕉 3 went async on 2026-12-10 (1K/2K ¥0.088, 4K ¥0.12, 8K ¥0.20 per image).
+        ["Nano Banana 3", "gemini-nano-banana-3", [0.088, 0.088, 0.12]],
         ["Nano Banana Pro", "gemini-3-pro-image-preview", [0.1, 0.1, 0.14]],
     ]) {
         // Async endpoint (since 2026-12); describe.js prices "<backend>-async" as <backend>.
         RES.forEach((r, i) => rows.push(row("tudou", name, `${TUDOU_ORIGIN}/v1/images/generations/async`,
             { model: `${backend}-async`, resolution: r }, prices[i], "CNY")));
     }
+    // Its 8K gets a row of its own, like Mart's (the admin table has 1K / 2K / 4K columns).
+    rows.push({ ...row("tudou", "Nano Banana 3 · 8K", `${TUDOU_ORIGIN}/v1/images/generations/async`,
+        { model: "gemini-nano-banana-3-async", resolution: "8k" }, 0.2, "CNY"), wide: true });
     // 土豆 2.6 costs the same for both variants, every resolution and quality, so it has one
     // catch-all price (spec ""), saved for Flare and, through `also`, for Sunburst. It is a
     // fixed per-image price, so it shares the "固定" row with Mart.
@@ -54,7 +59,6 @@ function apimartRows() {
     const rows = [];
     const add = (label, patch) => RES.forEach((quality) => rows.push(fromBuilder("apimart", `${APIMART_ORIGIN}/v1`, apiMartImageRequestSpec, apiMartImagePrice, "USD", label,
         { provider: "apimart", size: "1:1", quality, allowOfficial: true, ...patch })));
-    add("Nano Banana 2.1", { model: "apimart::nano-banana-2.1" });
     // Nano Banana 3 固定 (nano-banana-3-ext): a flat price per image, thinking included, so any
     // thinking level falls back to these rows. Its 8K gets a row of its own (the admin table has
     // 1K / 2K / 4K columns, so it shows as one wide cell). The official line (gemini-nano-banana-3)
@@ -94,7 +98,7 @@ function runningHubRows() {
 
 function grsaiRows() {
     const rows = [];
-    for (const [label, model] of [["Nano Banana 2.1", "nano-banana-2.1"], ["Nano Banana Pro", "nano-banana-pro"]]) {
+    for (const [label, model] of [["Nano Banana Pro", "nano-banana-pro"]]) {
         RES.forEach((quality) => rows.push(fromBuilder("grsai", GRSAI_ORIGIN, grsaiImageRequestSpec, grsaiImagePrice, "CNY", label,
             { provider: "grsai", size: "1:1", quality, model: `grsai::${model}` })));
     }

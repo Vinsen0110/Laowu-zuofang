@@ -2,8 +2,8 @@
 // provider request the canvas sends and reads it with the relay's
 // describeRequest, so the price shown is exactly what the relay charges.
 
-import { APIMART_ORIGIN, apiMartImageRequestSpec, apiMartVideoRequestSpec, isApiMartVideoModel } from "./apimart-api.js?v=20261210-layers-04";
-import { GRSAI_ORIGIN, grsaiImageRequestSpec } from "./grsai-api.js?v=20261207-fix-01";
+import { APIMART_ORIGIN, apiMartImageRequestSpec, apiMartVideoRequestSpec, isApiMartVideoModel } from "./apimart-api.js?v=20261210-no21-01";
+import { GRSAI_ORIGIN, grsaiImageRequestSpec } from "./grsai-api.js?v=20261210-no21-01";
 import { RUNNINGHUB_ORIGIN, runningHubImageRequestSpec } from "./runninghub-api.js?v=20261207-fix-01";
 import { describeRequest } from "./account/describe.js?v=20261209-nano3opts-04";
 
@@ -13,12 +13,16 @@ const modelName = (value) => String(value || "").split("::").at(-1).trim();
 
 // GPT image 2.6 on Tudou supports 1K/2K/4K and low/medium/high.
 const isTudouGpt26 = (config) => modelName(config?.model || config?.imageModel).toLowerCase() === "gpt-image-2.6";
+// 土豆香蕉 3 (async, 2026-12-10) also has 8K.
+const isTudouNano3 = (config) => ["nano-banana-3", "gemini-nano-banana-3"].includes(modelName(config?.model || config?.imageModel).toLowerCase());
 
 function tudouResolution(config) {
     const q = String(config?.quality || "").trim().toLowerCase();
     const resolution = q === "low" || q === "standard" ? "1k"
         : q === "medium" || q === "hd" ? "2k"
         : q === "high" ? "4k"
+        // 8K is 香蕉 3 only; a leftover 8K on another model means its largest size (as on Mart).
+        : q === "8k" ? (isTudouNano3(config) ? "8k" : "4k")
         : ["1k", "2k", "4k"].includes(q) ? q : "1k";
     return resolution;
 }
@@ -35,6 +39,9 @@ function tudouRequest(config) {
     const resolution = tudouResolution(config);
     if (model === "nano-banana-2.1" || model === "gemini-nano-banana-2.1") {
         return { target: `${TUDOU_ORIGIN}/v1beta/models/gemini-nano-banana-2.1:generateContent`, body: { generationConfig: { imageConfig: { imageSize: resolution.toUpperCase() } } } };
+    }
+    if (model === "nano-banana-3" || model === "gemini-nano-banana-3") {
+        return { target: `${TUDOU_ORIGIN}/v1beta/models/gemini-nano-banana-3:generateContent`, body: { generationConfig: { imageConfig: { imageSize: resolution.toUpperCase() } } } };
     }
     if (model.startsWith("nano-banana-pro") || model === "gemini-3-pro-image-preview") {
         return { target: `${TUDOU_ORIGIN}/v1beta/models/gemini-3-pro-image-preview:generateContent`, body: { generationConfig: { imageConfig: { imageSize: resolution.toUpperCase() } } } };

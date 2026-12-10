@@ -82,7 +82,8 @@ test("Nano Banana 3 has a 固定 line for everyone and a 官方 line for admins,
     for (const [quality, usd] of [["1k", 0.02688], ["2k", 0.04032], ["4k", 0.09072], ["8k", 0.27216]]) {
         assert.equal(apiMartImagePrice({ model: NB3, quality, allowOfficial: true, apimartNano3Mode: "official" }), usd, quality);
     }
-    assert.equal(priceCatalog().filter((r) => r.model === "gemini-nano-banana-3").length, 0);
+    // (土豆 sells its own gemini-nano-banana-3 since 2026-12-10; Mart's official line has no rows.)
+    assert.equal(priceCatalog().filter((r) => r.channel === "apimart" && r.model === "gemini-nano-banana-3").length, 0);
 });
 
 test("Nano Banana 3 固定 cost, admin price rows and selling price agree", () => {
