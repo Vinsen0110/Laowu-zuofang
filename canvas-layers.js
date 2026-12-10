@@ -20,6 +20,21 @@ export function layerLabel(node) {
 }
 
 // Offsets from the generating node (item 0) for items of the given sizes, in reading order.
+// Grid (the preferred look, chosen by the user 12-10): left to right, 3 to a row (2 x 2 for 4),
+// every column and row lined up by the widest / tallest picture in it.
+export function layerGrid(sizes) {
+    const n = sizes.length;
+    const cols = n <= 3 ? n : n === 4 ? 2 : 3;
+    const colWidth = [], rowHeight = [];
+    sizes.forEach((size, k) => {
+        const c = k % cols, r = Math.floor(k / cols);
+        colWidth[c] = Math.max(colWidth[c] || 0, size.width);
+        rowHeight[r] = Math.max(rowHeight[r] || 0, size.height);
+    });
+    const at = (list, i, gap) => list.slice(0, i).reduce((sum, v) => sum + v + gap, 0);
+    return sizes.map((_, k) => ({ x: at(colWidth, k % cols, GAP_X), y: at(rowHeight, Math.floor(k / cols), GAP_Y) }));
+}
+
 // Column: one column top to bottom for up to 4 layers, two columns beyond (first filled first).
 export function layerColumn(sizes) {
     const rows = sizes.length <= 4 ? sizes.length : Math.ceil(sizes.length / 2);
@@ -71,9 +86,10 @@ function slide(rects, obstacles, axis, step) {
     return null;
 }
 
-// Positions for the new layers (items 1..n of sizes) around the anchor: under it if nothing is in
-// the way, else in a row to its right; if both are blocked, the column slid down or the row slid
-// right, whichever moves less. The layers always stay lined up with the anchor.
+// Positions for the new layers (items 1..n of sizes) around the anchor: the grid starting at the
+// anchor if nothing is in the way, else one column under it, else one row to its right; if all are
+// blocked, the layers make their own grid, slid down under the anchor or right beside it, whichever
+// moves less. The layers always stay lined up with the anchor.
 function arrange(anchor, sizes, others) {
     const at = (layout) => layout(sizes).slice(1).map((offset, i) => ({
         x: anchor.position.x + offset.x, y: anchor.position.y + offset.y,
@@ -81,19 +97,21 @@ function arrange(anchor, sizes, others) {
     }));
     const anchorRect = { ...rectOf(anchor), width: sizes[0].width, height: sizes[0].height };
     const boxes = others.map(rectOf);
-    const column = at(layerColumn), row = at(layerRow);
-    for (const rects of [column, row]) if (blockIsClear([anchorRect, ...rects], boxes)) return rects;
+    for (const layout of [layerGrid, layerColumn, layerRow]) {
+        const rects = at(layout);
+        if (blockIsClear([anchorRect, ...rects], boxes)) return rects;
+    }
     // Blocked: the layers form their own tidy block, left edge under the anchor (sliding down)
     // or top edge level with it (sliding right).
     const own = (layout, x, y) => layout(sizes.slice(1)).map((offset, i) => ({
         x: x + offset.x, y: y + offset.y, width: sizes[i + 1].width, height: sizes[i + 1].height,
     }));
-    const below = own(layerColumn, anchorRect.x, anchorRect.y + anchorRect.height + GAP_Y);
-    const beside = own(layerRow, anchorRect.x + anchorRect.width + GAP_X, anchorRect.y);
+    const below = own(layerGrid, anchorRect.x, anchorRect.y + anchorRect.height + GAP_Y);
+    const beside = own(layerGrid, anchorRect.x + anchorRect.width + GAP_X, anchorRect.y);
     const step = Math.max(20, Math.round(Math.min(sizes[0].width, sizes[0].height) / 8));
     const obstacles = [anchorRect, ...boxes];
     const options = [slide(below, obstacles, "y", step), slide(beside, obstacles, "x", step)].filter(Boolean);
-    if (!options.length) return column;
+    if (!options.length) return at(layerGrid);
     return options.reduce((a, b) => (b.d < a.d ? b : a)).rects;
 }
 

@@ -34,7 +34,21 @@ test("Nano Banana 3 thinking, background and layers reach the request", () => {
     for (const bg of ["transparent", "opaque"]) assert.equal(body({ apimartBackground: bg }).background, bg);
     const layered = body({ apimartNanoLayers: "on" });
     assert.equal(layered.prompt, `一只猫\n\n${APIMART_NANO3_LAYER_PROMPT}`);
+    // The user's own words come first; the layer instruction keeps the background first and, when the
+    // user names what to split out ("分离图中的锅"), splits out only that (12-10 report: everything was split).
+    assert.match(APIMART_NANO3_LAYER_PROMPT, /背景单独一张，每个要拆出的物体各单独一张/);
+    assert.match(APIMART_NANO3_LAYER_PROMPT, /指定了哪些，就只拆这些，其余内容都留在背景那张里/);
+    assert.doesNotMatch(APIMART_NANO3_LAYER_PROMPT, /^请把画面拆分成独立的图层，分别输出为单独的图片：背景单独一张，每个主要前景物体各单独一张/);
     assert.equal(layered.n, 1);
+    // Layers only split into several pictures on a transparent background (12-10 real tests), so a
+    // layered request is always transparent, whatever the background menu says.
+    assert.equal(layered.background, "transparent");
+    for (const bg of ["auto", "opaque", "transparent"]) assert.equal(body({ apimartNanoLayers: "on", apimartBackground: bg }).background, "transparent");
+    assert.equal("background" in body({ apimartNanoLayers: "off" }), false, "no layers: Mart's auto default is still sent as no field");
+    // The toolbar: turning layers on also picks transparent, and the background menu shows transparent while layers are on.
+    assert.match(bundle, /import\{apiMartNano3Thinking,apiMartNano3Layers,apiMartNano3Mode,/);
+    assert.match(bundle, /value:apiMartNano3Layers\(t\)\?"transparent":apiMartGptBackground\(t\),items:APIMART_GPT_BACKGROUND_OPTIONS/);
+    assert.match(bundle, /onChange:C=>a\(e\.id,C==="on"\?\{apimartNanoLayers:C,apimartBackground:"transparent"\}:\{apimartNanoLayers:C\}\)/);
     // 固定 is a flat price per image: any thinking level sells at the plain resolution price.
     const target = new URL("https://api.apimart.ai/v1/images/generations");
     assert.equal(describeRequest(target, body({ quality: "2k", gptImageQuality: "high" })).spec, "2k/high");
@@ -114,12 +128,15 @@ test("canvas: Nano Banana 3 has thinking, background and layer choices; layer im
     // background reuses the GPT list (自动 / 不透明 / 透明), thinking shows its value with the GPT quality icon
     assert.match(bundle, /items:APIMART_GPT_BACKGROUND_OPTIONS,widthClass:"w-\[84px\]",onOpenChange:f,onChange:C=>a\(e\.id,\{apimartBackground:C\}\)/);
     assert.match(bundle, /items:lwNano3ThinkingOptions,icon:y\.jsx\(Ig,/);
-    assert.match(bundle, /APIMART_GPT_BACKGROUND_OPTIONS\.map\(k=>y\.jsx\(GL,\{selected:apiMartGptBackground\(e\)===k\.value/);
-    assert.match(bundle, /lwNano3LayerOptions=\[\{value:"off",label:"不分层"\},\{value:"on",label:"分层"\}\]/);
+        assert.match(bundle, /lwNano3LayerOptions=\[\{value:"off",label:"不分层"\},\{value:"on",label:"分层"\}\]/);
     // toolbar and settings popover
     assert.equal(bundle.split("items:lwNano3ThinkingOptions").length - 1, 1);
     assert.equal(bundle.split("lwNano3ThinkingOptions.map(").length - 1, 1);
-    assert.match(bundle, /onChange:C=>a\(e\.id,\{apimartNanoLayers:C\}\)\}\)\]\}\):null/);
+    assert.match(bundle, /onChange:C=>a\(e\.id,C==="on"\?\{apimartNanoLayers:C,apimartBackground:"transparent"\}:\{apimartNanoLayers:C\}\)\}\)\]\}\):null/);
+    // settings popover: same rule as the toolbar (layers on picks and shows transparent)
+    assert.ok(bundle.includes('selected:(apiMartNano3Layers(e)?"transparent":apiMartGptBackground(e))===k.value'));
+    assert.ok(bundle.includes('selected:(apiMartNano3Layers(e)?"on":"off")===k.value'));
+    assert.ok(bundle.includes('S==="apimartNanoLayers"&&C==="on"?{apimartNanoLayers:C,apimartBackground:"transparent"}:{[S]:C}'));
     // 固定 / 官方: admins only (the list has one item for users), toolbar and popover, remembered per node
     assert.ok(bundle.includes('APIMART_GPT_MODE_OPTIONS.length>1?y.jsx(n$,{value:apiMartNano3Mode(t),items:APIMART_GPT_MODE_OPTIONS,'));
     assert.ok(bundle.includes('onChange:C=>a(e.id,{apimartNano3Mode:C})'));
