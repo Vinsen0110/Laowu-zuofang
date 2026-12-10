@@ -50,7 +50,9 @@ test("image input nodes (not generation nodes) show the hover toolbar with crop 
     assert.match(bundle, /pv=vc&&!Ye&&!QM\(vc\)&&Yt===vc\.id\?vc:null/);
     // Finished videos too (their bar only has Download and Save to assets).
     assert.match(bundle, /if\(\(lwNode\?\.type===Ne\.Image&&!QM\(lwNode\)\|\|lwNode\?\.type===Ne\.Video\)&&lwNode\.metadata\?\.content\)\{Zt\(K\),cv\(K\);return\}/);
-    assert.match(bundle, /ge=new Set\(\["reversePrompt","crop","split"\]\)/);
+    // 12-10: 涂鸦编辑 is back on the bar (it had no way in since the 10-23 trim) — input pictures only, as the user asked.
+    assert.match(bundle, /ge=new Set\(\["reversePrompt","doodle","crop","split"\]\)/);
+    assert.match(bundle, /ve=ne\?\[\.\.\.ye,\.\.\.Re\]\.filter\(je=>ge\.has\(je\.id\)\)/);
 });
 
 test("the settings modal has a single frame on the newer antd markup", () => {

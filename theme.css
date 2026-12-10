@@ -1188,3 +1188,7 @@
 .lw-cfg-seg{display:inline-flex;flex:none;padding:3px;border-radius:10px;background:var(--lw-theme-toolbar-active-bg)}
 .lw-cfg-seg button{height:28px;padding:0 14px;border:0;border-radius:8px;background:none;color:var(--lw-stone-500);font:inherit;font-size:13px;cursor:pointer}
 .lw-cfg-seg button[aria-pressed="true"]{background:var(--lw-theme-toolbar-panel);color:inherit;font-weight:600;box-shadow:0 1px 2px rgb(var(--lw-black-rgb) / .08)}
+
+/* 涂鸦画板打开时，右上角头像和余额栏退到遮罩后面（和画布一起变暗），
+   不然窗口不够宽时会盖住画板右上的「按标注改图」和关闭按钮。 */
+body:has([data-doodle-editor]) .lw-acct{z-index:999}
