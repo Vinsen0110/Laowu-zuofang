@@ -175,7 +175,7 @@ test("a dropped database connection is logged, not fatal; one update dialog at a
     assert.equal(db.match(/pool\.on\("error"/g)?.length, 1);
     const notice = await read("update-notice.js");
     assert.match(notice, /if \(dialog \|\| checking \|\| Date\.now\(\) < snoozeUntil\) return false;/);
-    assert.match(notice, /function show\(\) \{\s*if \(dialog\) return;/);
+    assert.match(notice, /function show\(notes = \[\]\) \{\s*if \(dialog\) return;/);
     assert.match(notice, /const saved = state\(\) === "saved" \|\| \(sawSaving && state\(\) === "dirty"\);/);
 });
 

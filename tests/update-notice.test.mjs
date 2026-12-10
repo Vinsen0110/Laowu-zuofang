@@ -87,3 +87,40 @@ test("stylesheets below the script are not mistaken for a new version", async ()
     assert.equal(await context.__lwUpdateNotice.check(), false);
     assert.equal(shown, false);
 });
+
+// 2026-12-10：用户要求「以后这种更新可以跟着更新的弹窗吗」——弹窗里列出这次更新了什么。
+// 内容写在 index.html 的 <script type="application/json" id="lw-update-notes">，for 必须是这次的打包文件版本。
+test("index.html carries this release's notes, tied to the bundle it loads", () => {
+    const { notesInHtml } = load().__lwUpdateNotice;
+    const bundle = html.match(/\.\/assets\/(index-[^"]+\.js\?v=[^"]+)"/)[1];
+    const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
+    assert.equal(block.for, bundle, "update the notes (and their for) whenever the bundle version changes");
+    assert.ok(block.items.length >= 1 && block.items.length <= 6);
+    for (const item of block.items) assert.ok(typeof item === "string" && item.length <= 80);
+    assert.deepEqual([...notesInHtml(html)], block.items);
+    // notes written for another bundle version are left out, so old notes never show for a newer release
+    const bumped = html.replace(/(\.\/assets\/index-[^"?]+\.js\?v=)[^"]+/g, "$1next-01");
+    assert.deepEqual([...notesInHtml(bumped)], []);
+    assert.deepEqual([...notesInHtml("<html></html>")], []);
+    assert.deepEqual([...notesInHtml(html.replace(/(id="lw-update-notes">)[\s\S]*?(<\/script>)/, "$1{oops$2"))], [], "broken JSON: no list");
+});
+
+test("the dialog lists the notes (escaped), and has no list when there are none", async () => {
+    const context = load();
+    const { dialogHtml } = context.__lwUpdateNotice;
+    const withNotes = dialogHtml({ notes: ["分层结果按格子排", "<b>x</b>"] });
+    assert.match(withNotes, /<div class="lw-update-notes"><p class="lw-update-notes-title">这次更新<\/p><ul><li>分层结果按格子排<\/li><li>&lt;b&gt;x&lt;\/b&gt;<\/li><\/ul><\/div>/);
+    assert.doesNotMatch(dialogHtml({}), /lw-update-notes/);
+
+    // a real check: the new index.html's notes reach the dialog
+    let appended = null;
+    const element = () => ({ addEventListener() {}, firstElementChild: { focus() {} }, querySelector: () => null });
+    context.document.createElement = element;
+    context.document.body = { appendChild(el) { appended = el; } };
+    const next = html
+        .replace(/(\.\/assets\/index-[^"?]+\.js\?v=)[^"]+/g, "$1next-01")
+        .replace(/(id="lw-update-notes">)[\s\S]*?(<\/script>)/, `$1${JSON.stringify({ for: html.match(/\.\/assets\/(index-[^"?]+\.js)\?v=/)[1] + "?v=next-01", items: ["新功能一", "修好了二"] })}$2`);
+    context.fetch = async () => ({ ok: true, text: async () => next });
+    assert.equal(await context.__lwUpdateNotice.check(), true);
+    assert.match(appended.innerHTML, /<li>新功能一<\/li><li>修好了二<\/li>/);
+});

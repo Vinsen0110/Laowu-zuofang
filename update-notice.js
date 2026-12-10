@@ -3,6 +3,10 @@
 // this fetches index.html again; if it now points at files this page did not load (a new
 // ?v= or a new bundle name), it asks the user to save and refresh. "保存并刷新" saves the
 // open project first (same as the left Save button) and only reloads once that worked.
+// The new index.html may carry a short list of what changed (12-10, user's request):
+//   <script type="application/json" id="lw-update-notes">{"for":"index-….js?v=…","items":["…"]}</script>
+// It is shown under the title, but only when "for" names the bundle that index.html loads, so a list
+// left over from an earlier release is never shown for a later one.
 (function () {
   "use strict";
 
@@ -28,6 +32,23 @@
     }
     return found;
   }
+  const NOTES = /<script\b[^>]*\bid="lw-update-notes"[^>]*>([\s\S]*?)<\/script>/;
+  const MAX_NOTES = 6;
+  function notesInHtml(html) {
+    const text = String(html || "");
+    const match = text.match(NOTES);
+    if (!match) return [];
+    let data;
+    try { data = JSON.parse(match[1]); } catch (_) { return []; }
+    const target = typeof data?.for === "string" ? data.for.trim() : "";
+    if (!target || !text.includes(`./assets/${target}"`)) return [];
+    return (Array.isArray(data.items) ? data.items : [])
+      .filter((item) => typeof item === "string" && item.trim())
+      .map((item) => item.trim().slice(0, 80))
+      .slice(0, MAX_NOTES);
+  }
+  const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
   // Only files that are new count; extra tags the app added itself are ignored.
   function changedAssets(html, loaded) {
     const fresh = assetsInHtml(html);
@@ -50,18 +71,20 @@
     if (dialog || checking || Date.now() < snoozeUntil) return false;
     lastCheck = Date.now();
     checking = true;
-    let changed;
+    let changed, notes;
     try {
       const response = await fetch(new URL("./", location.href), { cache: "no-store", credentials: "same-origin" });
       if (!response.ok) return false;
-      changed = changedAssets(await response.text(), loadedNow());
+      const html = await response.text();
+      changed = changedAssets(html, loadedNow());
       if (!changed.length) return false;
+      notes = notesInHtml(html);
     } catch (_) {
       return false;
     } finally {
       checking = false;
     }
-    show();
+    show(notes);
     return true;
   }
 
@@ -78,8 +101,8 @@
   // logo, and the pink/lavender kitty silhouettes from the login page.
   const css = `
 .lw-update-mask{position:fixed;inset:0;z-index:2147483200;display:flex;align-items:center;justify-content:center;padding:16px;background:rgb(15 23 42 / .22);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);animation:lw-update-fade .16s ease-out}
-.lw-update{--u-bg:var(--lw-white);--u-ink:var(--lw-ink-cool-900);--u-muted:var(--lw-slate-cool-500);--u-line:var(--lw-cool-gray-180);--u-soft:var(--lw-cool-gray-50);--u-hover:var(--lw-cool-gray-80);--u-kitty-a:#fce7f3;--u-kitty-b:#ede9fe;--u-warn:var(--lw-amber-600);--u-err:var(--lw-red-wine-700);--u-err-bg:var(--lw-red-tint-50);box-sizing:border-box;position:relative;width:100%;max-width:380px;overflow:hidden;outline:none;border:1px solid var(--u-line);border-radius:16px;background:var(--u-bg);color:var(--u-ink);font:400 13px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;box-shadow:0 18px 50px rgb(15 23 42 / .18);animation:lw-update-rise .2s cubic-bezier(.2,.8,.2,1)}
-.dark .lw-update{--u-bg:var(--lw-ink-cool-850);--u-ink:var(--lw-cool-gray-60);--u-muted:var(--lw-cool-gray-350);--u-line:var(--lw-ink-cool-700);--u-soft:var(--lw-ink-cool-950);--u-hover:var(--lw-ink-cool-800);--u-kitty-a:#3a2232;--u-kitty-b:#2a2540;--u-warn:var(--lw-amber-500);--u-err:var(--lw-red-tint-300);--u-err-bg:var(--lw-red-wine-950);box-shadow:0 18px 50px rgb(0 0 0 / .5)}
+.lw-update{--u-bg:var(--lw-white);--u-ink:var(--lw-ink-cool-900);--u-muted:var(--lw-slate-cool-500);--u-line:var(--lw-cool-gray-180);--u-soft:var(--lw-cool-gray-50);--u-hover:var(--lw-cool-gray-80);--u-kitty-a:#fce7f3;--u-kitty-b:#ede9fe;--u-warn:var(--lw-amber-600);--u-accent:#2d6bf5;--u-err:var(--lw-red-wine-700);--u-err-bg:var(--lw-red-tint-50);box-sizing:border-box;position:relative;width:100%;max-width:380px;overflow:hidden;outline:none;border:1px solid var(--u-line);border-radius:16px;background:var(--u-bg);color:var(--u-ink);font:400 13px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;box-shadow:0 18px 50px rgb(15 23 42 / .18);animation:lw-update-rise .2s cubic-bezier(.2,.8,.2,1)}
+.dark .lw-update{--u-bg:var(--lw-ink-cool-850);--u-ink:var(--lw-cool-gray-60);--u-muted:var(--lw-cool-gray-350);--u-line:var(--lw-ink-cool-700);--u-soft:var(--lw-ink-cool-950);--u-hover:var(--lw-ink-cool-800);--u-kitty-a:#3a2232;--u-kitty-b:#2a2540;--u-warn:var(--lw-amber-500);--u-accent:#6d9bff;--u-err:var(--lw-red-tint-300);--u-err-bg:var(--lw-red-wine-950);box-shadow:0 18px 50px rgb(0 0 0 / .5)}
 .lw-update *{box-sizing:border-box}
 .lw-update-kitties{position:absolute;inset:0 0 auto;height:130px;pointer-events:none}
 .lw-update-kitties i{position:absolute;display:block;background:linear-gradient(140deg,var(--u-kitty-a),var(--u-kitty-b));-webkit-mask:url(./kitty.png) center/contain no-repeat;mask:url(./kitty.png) center/contain no-repeat}
@@ -87,6 +110,13 @@
 .lw-update-logo{display:block;width:76px;height:76px;margin:-6px auto 14px;object-fit:contain}
 .lw-update h2{margin:0;text-align:center;font-size:18px;font-weight:700;line-height:26px;color:inherit}
 .lw-update-lead{margin:6px 0 0;text-align:center;color:var(--u-muted)}
+.lw-update-notes{margin:16px 0 0;padding:12px 14px 13px;border:1px solid var(--u-line);border-radius:12px;text-align:left}
+.lw-update-notes-title{margin:0 0 6px;font-size:12px;font-weight:700;line-height:18px;color:var(--u-muted)}
+.lw-update-notes ul{margin:0;padding:0;list-style:none}
+.lw-update-notes li{position:relative;padding-left:14px;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.lw-update-notes li+li{margin-top:4px}
+.lw-update-notes li::before{content:"";position:absolute;left:2px;top:.68em;width:5px;height:5px;border-radius:50%;background:var(--u-accent)}
+.lw-update-notes+.lw-update-rows{margin-top:10px}
 .lw-update-rows{margin:18px 0 0;padding:4px 14px;list-style:none;border-radius:12px;background:var(--u-soft)}
 .lw-update-rows li{display:flex;align-items:center;gap:10px;min-height:38px;font-size:13px}
 .lw-update-rows li+li{border-top:1px solid var(--u-line)}
@@ -140,13 +170,19 @@
     if (row) row.innerHTML = saveRowHtml(globalThis.__lwSaveStatus?.state);
   }
 
-  function dialogHtml({ busy = 0, saveState } = {}) {
+  function notesHtml(notes) {
+    if (!Array.isArray(notes) || !notes.length) return "";
+    return `<div class="lw-update-notes"><p class="lw-update-notes-title">这次更新</p><ul>${notes.map((note) => `<li>${escapeHtml(note)}</li>`).join("")}</ul></div>`;
+  }
+
+  function dialogHtml({ busy = 0, saveState, notes = [] } = {}) {
     return `<div class="lw-update" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="lw-update-title" aria-describedby="lw-update-lead">
 <div class="lw-update-kitties" aria-hidden="true">${KITTIES.map(([x, y, size, rot, op]) => `<i style="left:${x}%;top:${y}px;width:${size}px;height:${size}px;rotate:${rot}deg;opacity:${op}"></i>`).join("")}</div>
 <div class="lw-update-body">
 <img class="lw-update-logo" src="./kitty.png" alt="">
 <h2 id="lw-update-title">老屋作坊有新版本了</h2>
 <p class="lw-update-lead" id="lw-update-lead">刷新就能用上新版本，画布会先自动保存，不会丢失。</p>
+${notesHtml(notes)}
 <ul class="lw-update-rows">
 <li data-row="save">${saveRowHtml(saveState)}</li>
 ${busy ? `<li><span class="k">生成中</span><span class="v is-warn">${ICON_BUSY}<span>${busy} 个任务未完成，刷新会中断</span></span></li>` : ""}
@@ -158,11 +194,11 @@ ${busy ? `<li><span class="k">生成中</span><span class="v is-warn">${ICON_BUS
 </div>`;
   }
 
-  function show() {
+  function show(notes = []) {
     if (dialog) return; // never two at once: the one underneath could not be closed
     dialog = document.createElement("div");
     dialog.className = "lw-update-mask";
-    dialog.innerHTML = dialogHtml({ busy: generatingCount(), saveState: globalThis.__lwSaveStatus?.state });
+    dialog.innerHTML = dialogHtml({ busy: generatingCount(), saveState: globalThis.__lwSaveStatus?.state, notes });
     dialog.addEventListener("click", (event) => {
       const act = event.target.closest?.("button")?.dataset.act;
       if (act === "later") later();
@@ -232,10 +268,10 @@ ${busy ? `<li><span class="k">生成中</span><span class="v is-warn">${ICON_BUS
   // Local preview only: http://127.0.0.1:4176/?update-demo opens the dialog to check its look
   // (again after opening a project, so it can be seen on top of the canvas).
   if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname || "") && new URLSearchParams(location.search || "").has("update-demo")) {
-    const demo = () => setTimeout(() => { if (!dialog) show(); }, 1500);
+    const demo = () => setTimeout(() => { if (!dialog) show(notesInHtml(document.documentElement.outerHTML)); }, 1500);
     demo();
     globalThis.addEventListener?.("hashchange", demo);
   }
 
-  globalThis.__lwUpdateNotice = { check, changedAssets, assetsInHtml, dialogHtml };
+  globalThis.__lwUpdateNotice = { check, changedAssets, assetsInHtml, notesInHtml, dialogHtml };
 })();
