@@ -150,11 +150,12 @@ export function freeSpotRight(nodes, anchor, size, gap = DOODLE_GAP) {
     return { x, y: y0 };
 }
 
-// The biggest picture the editor draws on. Safari refuses a canvas over 4096 × 4096 pixels in all
-// (a 3072 × 5504 picture opened blank there), and the editor keeps two full-size canvases, which
-// for an 8K picture is several hundred MB. Bigger pictures are scaled down to fit before editing.
-export const DOODLE_MAX_SIDE = 4096;
-export const DOODLE_MAX_AREA = 16_000_000;
+// The biggest picture the editor draws on. A 3072 × 5504 picture opened blank (Safari refuses a
+// canvas over 4096², and Chrome drew nothing either), and the editor keeps two or three canvases of
+// this size. Reference pictures are sent at 2048 px at most anyway, so annotating at that size loses
+// nothing for 按标注改图. Bigger pictures are scaled down to fit before editing.
+export const DOODLE_MAX_SIDE = 2048;
+export const DOODLE_MAX_AREA = 4_200_000;
 
 export function doodleWorkingSize(width, height) {
     const w = Math.max(1, Number(width) || 1);
@@ -177,4 +178,75 @@ export function doodleWorkingImage(img, doc = globalThis.document) {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img, 0, 0, size.width, size.height);
     return canvas;
+}
+
+// What the editor draws: the picture decoded the way the canvas makes its previews (which do show
+// in the user's browser): createImageBitmap from the file, resized while decoding, so the full-size
+// picture never goes onto a canvas. `img` is the loaded <img> (for its size, and the fallback).
+export async function loadDoodleImage(img, src, deps = {}) {
+    const fetchFn = deps.fetch || globalThis.fetch;
+    const decode = deps.createImageBitmap || globalThis.createImageBitmap;
+    const size = doodleWorkingSize(img?.naturalWidth || img?.width, img?.naturalHeight || img?.height);
+    if (typeof decode === "function" && typeof fetchFn === "function" && src) {
+        try {
+            const res = await fetchFn(src);
+            if (res.ok) {
+                const blob = await res.blob();
+                const bitmap = size.scale < 1
+                    ? await decode(blob, { resizeWidth: size.width, resizeHeight: size.height, resizeQuality: "high" })
+                    : await decode(blob);
+                if (bitmap?.width && bitmap?.height) {
+                    if (bitmap.width <= size.width + 1 && bitmap.height <= size.height + 1) return bitmap;
+                    // The browser ignored the resize: scale the bitmap down on a canvas instead.
+                    const copy = doodleWorkingImage(bitmap, deps.document);
+                    if (copy !== bitmap) bitmap.close?.();
+                    return copy;
+                }
+            }
+        } catch (_) { /* fall back to the <img> below */ }
+    }
+    return doodleWorkingImage(img, deps.document);
+}
+
+// After the first draw of a picture: if the editor canvas came out empty although the picture is
+// not, draw once more on the next frame and send a short report (canvas-health.js) so the cause
+// can be found from the server log. Returns true when it was empty. `deps.again` marks the check
+// after that second draw (reported as doodle-blank-retry).
+const checkedPictures = new WeakSet();
+export function doodleCanvasLooksBlank(canvas, image, deps = {}) {
+    if (!canvas || !image) return false;
+    if (!deps.again) {
+        if (checkedPictures.has(image)) return false;
+        checkedPictures.add(image);
+    }
+    const doc = deps.document || globalThis.document;
+    try {
+        const ctx = canvas.getContext("2d");
+        const w = canvas.width, h = canvas.height;
+        let painted = 0;
+        for (const fx of [0.25, 0.5, 0.75]) {
+            for (const fy of [0.25, 0.5, 0.75]) {
+                if (ctx.getImageData(Math.floor(w * fx), Math.floor(h * fy), 1, 1).data[3] !== 0) painted += 1;
+            }
+        }
+        if (painted) return false;
+        const thumb = doc.createElement("canvas");
+        thumb.width = thumb.height = 16;
+        const tctx = thumb.getContext("2d");
+        tctx.drawImage(image, 0, 0, 16, 16);
+        const data = tctx.getImageData(0, 0, 16, 16).data;
+        let opaque = 0;
+        for (let i = 3; i < data.length; i += 4) if (data[i] > 0) opaque += 1;
+        if (!opaque) return false; // a see-through picture (e.g. a layer), nothing wrong
+        (deps.report || globalThis.__lwHealthReport)?.(deps.again ? "doodle-blank-retry" : "doodle-blank", {
+            canvas: `${w}x${h}`,
+            picture: `${image.naturalWidth || image.width}x${image.naturalHeight || image.height}`,
+            kind: image.constructor?.name || typeof image,
+            lost: typeof ctx.isContextLost === "function" ? ctx.isContextLost() : null,
+            thumbOpaque: opaque,
+        });
+        return true;
+    } catch (_) {
+        return false; // cross-site picture: cannot be read back, nothing to check
+    }
 }
