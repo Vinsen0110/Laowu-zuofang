@@ -6,7 +6,7 @@
         <meta name="description" content="老屋作坊创作工具" />
         <link rel="icon" type="image/png" href="./kitty.png" />
         <link rel="preload" href="./assets/index-DT58oPsm.css" as="style" crossorigin>
-        <link rel="modulepreload" href="./assets/index-B2KJ37fm.js?v=20261210-polish-08" crossorigin>
+        <link rel="modulepreload" href="./assets/index-B2KJ37fm.js?v=20261210-nodock-01" crossorigin>
         <link rel="preload" href="./icons/gemini.svg" as="image" type="image/svg+xml" />
         <link rel="preload" href="./icons/openai.svg" as="image" type="image/svg+xml" />
         <link rel="preload" href="./icons/bytedance.svg" as="image" type="image/svg+xml" />
@@ -768,7 +768,7 @@
                 else document.addEventListener("DOMContentLoaded", observe, { once: true });
             })();
         </script>
-        <script type="module" crossorigin src="./assets/index-B2KJ37fm.js?v=20261210-polish-08"></script>
+        <script type="module" crossorigin src="./assets/index-B2KJ37fm.js?v=20261210-nodock-01"></script>
       <script type="module" src="./display-model-names.js?v=20261209-nano3-01"></script>
       <script type="module" src="./canvas-price-table.js?v=20261210-no21-01"></script>
       <script src="./prevent-canvas-drag-download.js?v=20260827-01"></script>
@@ -777,11 +777,11 @@
       <script src="./canvas-polish.js?v=20261210-polish-01"></script>
       <script src="./canvas-health.js?v=20261206-sleep-01"></script>
       <!-- 更新提醒里「这次更新」的内容：每次上线改 items，并把 for 改成这次的打包文件版本（测试会检查） -->
-      <script type="application/json" id="lw-update-notes">{"for": "index-B2KJ37fm.js?v=20261210-polish-08", "items": ["渠道 1 的 Nano Banana 3 支持透明背景和分层，分层按实际返回的图层张数计费", "输入框的光标会顺滑移动、柔和闪烁，带一点光晕，颜色跟着面板：生图粉色、视频蓝色、文本绿色（设置 → 外观 里可关）", "默认字体换得更清晰：英文用 Google Sans，Windows 上的中文改用思源黑体，不再是系统默认的粗糙字体"]}</script>
+      <script type="application/json" id="lw-update-notes">{"for": "index-B2KJ37fm.js?v=20261210-nodock-01", "items": ["去掉了画布底部的工具条：双击画布空白处新建图片、视频、文本节点，把图片、视频或音频拖进画布就能上传", "打开弹窗时，右上角的余额不再挡住弹窗内容"]}</script>
       <script src="./update-notice.js?v=20261210-polish-01"></script>
       <script src="./winter-snow.js?v=20261207-fix-02" defer></script>
       <script src="./canvas-assistant.js?v=20261210-polish-01" defer></script>
-      <script src="./canvas-layout.js?v=20261210-polish-01" defer></script>
+      <script src="./canvas-layout.js?v=20261210-nodock-02" defer></script>
       <script src="./canvas-smooth-caret.js?v=20261210-polish-03" defer></script>
       <link rel="stylesheet" crossorigin href="./assets/index-DT58oPsm.css">
       <link rel="stylesheet" href="./theme.css?v=20261210-polish-01">
@@ -792,8 +792,9 @@
         .canvas-site-menu-label { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
         .canvas-site-menu-note { font-size: 11px; font-weight: 500; opacity: .6; }
         body:has(.canvas-image-viewer) .lw-acct { display: none !important; }
-        /* 打开画布设置时头像不藏，和右上角其他按钮一样压在遮罩下面 */
-        body:has(.ant-modal-wrap:not([style*="display: none"]) .laowu-config-modal) .lw-acct { z-index: 999 !important; }
+        /* 打开任何弹窗（设置、清空画布确认等）时，头像和管理员的渠道余额不藏，和右上角其他按钮一样压在遮罩下面，
+           不再挡住弹窗内容和右上角的关闭按钮（12-10 用户反馈素材弹窗被余额挡住） */
+        body:has(.ant-modal-wrap:not([style*="display: none"])) .lw-acct { z-index: 999 !important; }
         /* antd 按钮点击后的扩散光环（看起来像一圈灰色外框）关掉 */
         .ant-wave { display: none !important; }
         .canvas-refund-hint { margin-top: -4px; color: var(--lw-stone-500); font-size: 11px; line-height: 1.5; }

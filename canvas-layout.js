@@ -1,7 +1,9 @@
 // 2026-12-06 画布布局 L2（用户在「布局与设置方案」里选定）：
 //   左上  工程卡片：工程名 + 保存状态，点开是 保存 / 打开其他工程 / 新建空白工程
 //   右上  站点·价格表（原左下状态条挪过来）+ Agent + 设置 + 头像（account-ui.js 的账户按钮）
-//   底部  居中创作工具条：图片 / 视频 / 文本 / 上传 / 素材
+//   底部  原来的创作工具条（图片 / 视频 / 文本 / 上传 / 素材）12-10 按用户要求去掉了：新建节点双击空白处，
+//         上传把文件拖进画布。「素材」先挪到左上，用户看过后说「直接去掉素材」（它只列这台浏览器里记录过的
+//         AI 生成图，视频和上传的都不算，容易让人以为图丢了），现在画布上没有素材入口。
 //   左下  缩放条：− 比例 + / 适应窗口 / 小地图 / 快捷键
 //   右下  帧率表保持不动（用户要求所有人可见）
 // 新按钮只是去点原来的按钮或调用 __lwCanvasApi，原来的功能和逻辑都没改；旧的左侧竖条和 Agent 边缘标签只是藏起来。
@@ -33,13 +35,6 @@
 .lw-l2-right{top:14px;height:46px;padding:0 6px;gap:2px}
 .lw-l2-right button{height:34px;padding:0 10px;font-weight:600;font-size:13px}
 .lw-l2-right button.is-on{background:var(--l2-hover)}
-.lw-l2-dock{left:50%;bottom:18px;transform:translateX(-50%);height:58px;padding:0 8px;gap:2px;border-radius:16px}
-.lw-l2-dock button{flex-direction:column;gap:3px;width:52px;height:48px;font-size:11px;color:var(--l2-muted)}
-.lw-l2-dock button svg{width:18px;height:18px}
-.lw-l2-dock [data-kind="image"] svg{color:var(--lw-node-image-gen)}
-.lw-l2-dock [data-kind="video"] svg{color:var(--lw-node-video)}
-.lw-l2-dock [data-kind="text"] svg{color:var(--lw-node-text)}
-.lw-l2-dock [data-act] svg{color:var(--l2-ink)}
 .lw-l2-sep{width:1px;height:22px;margin:0 4px;background:var(--l2-line)}
 .lw-l2-zoom{left:14px;bottom:18px;height:42px;padding:0 4px;gap:1px}
 .lw-l2-zoom button{width:32px;height:32px}
@@ -67,7 +62,7 @@
 .lw-l2-on .lw-as{top:72px !important}
 .lw-l2-agent .lw-acct-sitestack{visibility:hidden !important}
 .lw-l2-on .canvas-balance-stack{top:68px !important;left:auto !important;right:var(--l2-acct-right,14px) !important}
-@media (max-width:760px){.lw-l2-dock button{width:44px}.lw-l2-name b{max-width:120px}}
+@media (max-width:760px){.lw-l2-name b{max-width:120px}}
 `;
 
   const ICON = {
@@ -76,11 +71,6 @@
     folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     minus: '<path d="M5 12h14"/>',
-    image: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.5-3.5a2 2 0 0 0-2.8 0L6 20"/>',
-    video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
-    text: '<path d="M5 6h14M12 6v13M9 19h6"/>',
-    upload: '<path d="M12 16V4M7 9l5-5 5 5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
-    grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     fit: '<path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/>',
     map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Z"/><path d="M9 3v15M15 6v15"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.4M12 17h.01"/>',
@@ -121,14 +111,6 @@
         <button type="button" data-l2="agent" title="老屋 Agent">${svg("chat")}Agent</button>
         <button type="button" data-l2="settings" title="设置" aria-label="设置（新布局）">${svg("gear")}</button>
       </div>
-      <div class="lw-l2-card lw-l2-dock" role="toolbar" aria-label="新建">
-        <button type="button" data-kind="image" title="新建图片生成节点">${svg("image")}图片</button>
-        <button type="button" data-kind="video" title="新建视频生成节点">${svg("video")}视频</button>
-        <button type="button" data-kind="text" title="新建文本节点">${svg("text")}文本</button>
-        <button type="button" data-act="upload" title="上传图片、视频或音频">${svg("upload")}上传</button>
-        <span class="lw-l2-sep"></span>
-        <button type="button" data-act="assets" title="当前画布素材">${svg("grid")}素材</button>
-      </div>
       <div class="lw-l2-card lw-l2-zoom" role="toolbar" aria-label="缩放">
         <button type="button" data-l2="out" title="缩小">${svg("minus")}</button>
         <button type="button" class="lw-l2-pct" data-l2="reset" title="恢复 100%">100%</button>
@@ -166,44 +148,6 @@
     api()?.openFolder?.(mode);
   }
 
-  // 新节点跟着当前视角：先试画面正中（略偏上，给下方的参数面板留位置）；被占了就找离正中最近、
-  // 不和别的节点重叠的位置，优先找完全在画面里的；画面里放不下才用画面外最近的空位，并把视角
-  // 移过去一点。不会再跳到很远的地方。
-  function createNode(kind) {
-    const a = api();
-    if (!a?.create) return;
-    const others = (a.nodes?.() || []).map((n) => ({ ...n }));
-    const v = a.viewport?.() || { x: 0, y: 0, k: 1 };
-    const k = v.k || 1;
-    const rect = document.querySelector(".laowu-canvas-viewport")?.getBoundingClientRect();
-    const W = rect?.width || window.innerWidth, H = rect?.height || window.innerHeight;
-    const node = a.create(kind, { x: (W / 2 - v.x) / k, y: (H / 2 - v.y) / k - 90 / k });
-    const w = node.width, h = node.height, gap = 40;
-    const margin = 16 / k;
-    const view = { x0: -v.x / k + margin, y0: -v.y / k + margin, x1: (W - v.x) / k - margin, y1: (H - v.y) / k - margin };
-    const hits = (x, y) => others.some((n) => x < n.position.x + n.width + gap && x + w + gap > n.position.x && y < n.position.y + n.height + gap && y + h + gap > n.position.y);
-    const inView = (x, y) => x >= view.x0 && y >= view.y0 && x + w <= view.x1 && y + h <= view.y1;
-    const home = node.position;
-    let placed = home;
-    if (hits(home.x, home.y)) {
-      const step = Math.max(20, Math.min(w, h) / 5);
-      const reachX = Math.max(3 * (w + gap), view.x1 - view.x0), reachY = Math.max(3 * (h + gap), view.y1 - view.y0);
-      let seen = null, seenDist = Infinity, near = null, nearDist = Infinity;
-      for (let dy = -reachY; dy <= reachY; dy += step) {
-        for (let dx = -reachX; dx <= reachX; dx += step) {
-          const x = home.x + dx, y = home.y + dy, dist = dx * dx + dy * dy;
-          if (dist >= nearDist && dist >= seenDist) continue;
-          if (hits(x, y)) continue;
-          if (inView(x, y)) { if (dist < seenDist) { seen = { x, y }; seenDist = dist; } }
-          else if (dist < nearDist) { near = { x, y }; nearDist = dist; }
-        }
-      }
-      placed = seen || near || home;
-      a.move(node.id, placed.x, placed.y);
-    }
-    setTimeout(() => { a.select?.([node.id]); a.open?.(node.id); if (!inView(placed.x, placed.y)) a.focus?.(node.id); }, 120);
-  }
-
   function onClick(event) {
     const btn = event.target.closest("button");
     if (!btn) return;
@@ -221,9 +165,6 @@
     if (key === "out") { a?.zoomTo?.(k / 1.2); return; }
     if (key === "reset") { a?.zoomTo?.(1); return; }
     if (key === "fit") { a?.fit?.(); return; }
-    if (btn.dataset.kind) { createNode(btn.dataset.kind); return; }
-    if (btn.dataset.act === "upload") { document.querySelector('input[type="file"][accept^="image/*,video/*"]')?.click(); return; }
-    if (btn.dataset.act === "assets") { pressOld("素材"); }
   }
 
   function saveText() {

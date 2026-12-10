@@ -5,12 +5,14 @@ import test from "node:test";
 const read = (f) => readFile(new URL(`../${f}`, import.meta.url), "utf8");
 const [layout, bundle, ui, html] = await Promise.all([read("canvas-layout.js"), read("assets/index-B2KJ37fm.js"), read("account-ui.js"), read("index.html")]);
 
-test("dock-created nodes stay in the current view and never move the camera when they fit", () => {
-    const body = layout.slice(layout.indexOf("function createNode(kind)"), layout.indexOf("function onClick(event)"));
-    assert.match(body, /const inView = \(x, y\) => x >= view\.x0/);
-    assert.match(body, /placed = seen \|\| near \|\| home;/);
-    assert.match(body, /if \(!inView\(placed\.x, placed\.y\)\) a\.focus\?\.\(node\.id\)/);
-    assert.doesNotMatch(body, /col < 8/, "the old search that walked off to the right is gone");
+test("no bottom dock and no 素材 button (user removed both 12-10); new nodes come from double-click, uploads from drop", () => {
+    assert.doesNotMatch(layout, /lw-l2-dock|function createNode|data-kind=|data-act="upload"|data-l2="assets"|pressOld\("素材"\)/);
+    const card = layout.slice(layout.indexOf('<div class="lw-l2-card lw-l2-proj">'), layout.indexOf('<div class="lw-l2-card lw-l2-menu"'));
+    assert.doesNotMatch(card, /素材|lw-l2-sep/, "the project card holds only the project button");
+    // what replaces the dock: double-click on blank canvas opens the add-node menu; dropping files adds them (audio too)
+    assert.match(bundle, /onCanvasDoubleClick:h1,/);
+    assert.match(bundle, /label:"\\u56FE\\u7247\\u8F93\\u5165",onClick:\(\)=>t\("image-input"\)/);
+    assert.match(bundle, /filter\(Se=>Se\.type\.startsWith\("image\/"\)\|\|Se\.type\.startsWith\("video\/"\)\|\|gm\(Se\)\)/);
 });
 
 test("plain text nodes have the prompt preset picker too", () => {
@@ -23,7 +25,7 @@ test("login cover lists Nano Banana Pro / 3, 8K and video models", () => {
     assert.doesNotMatch(ui, /<span>GPT Image 2\.6<\/span>|<span>最高 4K<\/span>/);
     for (const cls of ["lw-gate-tagrow", "lw-gate-note"]) assert.match(ui, new RegExp(`\\.${cls}\\{`));
     assert.match(html, /account-ui\.js\?v=20261210-polish-01/);
-    assert.match(html, /canvas-layout\.js\?v=20261210-polish-01/);
+    assert.match(html, /canvas-layout\.js\?v=20261210-nodock-02/);
 });
 
 test("text nodes look like image nodes when idle: thin grey frame, green glow only on hover or selection", () => {
@@ -32,9 +34,10 @@ test("text nodes look like image nodes when idle: thin grey frame, green glow on
     assert.doesNotMatch(bundle, /fe\?"rgb\(var\(--lw-green-500-rgb\) \/ \.72\)":D\.node\.stroke/);
 });
 
-test("opening canvas settings keeps the avatar visible (under the mask) instead of hiding it", async () => {
+test("any open dialog puts the avatar and balances under the mask instead of over the dialog", async () => {
     const html = await read("index.html");
-    assert.match(html, /\.laowu-config-modal\) \.lw-acct \{ z-index: 999 !important; \}/);
+    assert.match(html, /body:has\(\.ant-modal-wrap:not\(\[style\*="display: none"\]\)\) \.lw-acct \{ z-index: 999 !important; \}/);
+    assert.doesNotMatch(html, /\.laowu-config-modal\) \.lw-acct/, "not only the settings dialog");
     assert.doesNotMatch(html, /\.laowu-config-modal\) \.lw-acct \{ display: none/);
     assert.match(html, /body:has\(\.canvas-image-viewer\) \.lw-acct \{ display: none !important; \}/);
 });
