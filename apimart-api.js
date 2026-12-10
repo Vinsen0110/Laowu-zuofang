@@ -16,7 +16,11 @@ export const APIMART_NANO3_MODES = ["fixed", "official"];
 // Nano Banana 3 thinking (thinking_level) is kept in the node's gptImageQuality field.
 export const APIMART_NANO3_THINKING = ["minimal", "medium", "high"];
 // Layers are asked for in the prompt (Mart has no field for it); the model then returns one image per layer.
-export const APIMART_NANO3_LAYER_PROMPT = "请把画面拆分成独立的图层，分别输出为单独的图片：背景单独一张，每个主要前景物体各单独一张，前景图层使用透明背景。";
+// The first image is the background (it stays in the node); when the user's prompt names what to split
+// out ("分离图中的锅"), only that is split out and everything else stays in the background (12-10).
+// Two real 12-10 tests with "第 1 张是背景…" wordings returned only the background (pot removed), so the
+// sentence keeps the original "背景单独一张，…各单独一张" shape that did return several images.
+export const APIMART_NANO3_LAYER_PROMPT = "请把画面拆分成独立的图层，分别输出为单独的图片：背景单独一张，每个要拆出的物体各单独一张，物体图层使用透明背景。要拆出哪些物体：上面的要求里指定了哪些，就只拆这些，其余内容都留在背景那张里；没有指定时，拆出每个主要前景物体。";
 export const APIMART_NANO21_UPLOAD_MAX_BYTES = 20_000_000;
 export const APIMART_NANO21_REFERENCE_TOTAL_MAX_BYTES = 50_000_000;
 export const APIMART_GPT_FIXED_BACKEND_MODEL = "gpt-image-2";
@@ -284,12 +288,15 @@ export function apiMartImageRequestSpec(config, prompt, imageUrls = []) {
         let size;
         try { size = nano21Size(String(config?.size || "auto").trim().toLowerCase()); } catch { throw new Error(`Nano Banana 3 不支持尺寸比例 ${config?.size}`); }
         const thinking = apiMartNano3Thinking(config);
-        const background = apiMartGptBackground(config);
+        const layers = apiMartNano3Layers(config);
+        // Layers only come back as several pictures with a transparent background (12-10 real tests:
+        // "自动" returned one picture with the object removed), so layers always ask for transparent.
+        const background = layers ? "transparent" : apiMartGptBackground(config);
         return {
             endpoint: "/images/generations",
             body: {
                 model: apiMartNano3BackendModel(config),
-                prompt: apiMartNano3Layers(config) ? `${text}\n\n${APIMART_NANO3_LAYER_PROMPT}` : text,
+                prompt: layers ? `${text}\n\n${APIMART_NANO3_LAYER_PROMPT}` : text,
                 size,
                 resolution: apiMartResolution(config),
                 n: 1,
