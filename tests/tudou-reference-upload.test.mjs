@@ -91,8 +91,9 @@ test("only 土豆's upload host counts as a 土豆 link", () => {
 
 test("the canvas sends 土豆 references through tudouReferenceSource, not Cloudinary", async () => {
     const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta.url), "utf8");
-    assert.match(bundle, /import\{tudouReferenceSource\}from"\.\.\/tudou-reference-upload\.js\?v=/);
-    assert.match(bundle, /withTudouReferenceAspectRatio\(a,n\),g=await Promise\.all\(n\.map\(v=>tudouReferenceSource\(v,\{signal:o\?\.signal/);
+    assert.match(bundle, /import\{tudouReferenceSource,tudouInlineReferences\}from"\.\.\/tudou-reference-upload\.js\?v=/);
+    // 香蕉 3 going native (transparent / layers / thinking) sends the pictures inline instead: tudou-nano3-native.test.mjs.
+    assert.match(bundle, /withTudouReferenceAspectRatio\(a,n\),nativeOptions=tudouNano3NativeOptions\(h\);if\(nativeOptions\)\{[^]*?nativeOptions\)\}const g=await Promise\.all\(n\.map\(v=>tudouReferenceSource\(v,\{signal:o\?\.signal/);
     assert.match(bundle, /lwReferencesReady\(o\);return await submitTudouGptImages\(h,l,g,i,o\?\.signal,o\?\.onProgress\)/);
     assert.doesNotMatch(bundle, /cloudinary|tudou-reference-images|inlineTudouGeminiReferences/i);
 });

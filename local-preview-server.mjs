@@ -23,6 +23,7 @@ const mimeTypes = {
     ".png": "image/png",
     ".svg": "image/svg+xml",
     ".webp": "image/webp",
+    ".woff2": "font/woff2",
 };
 
 function sendJson(response, status, message) {

@@ -9,7 +9,7 @@
   "use strict";
 
   const CSS = `
-.lw-l2{--l2-bg:var(--lw-theme-toolbar-panel);--l2-line:var(--lw-theme-toolbar-border);--l2-ink:var(--lw-theme-toolbar-item);--l2-hover:var(--lw-theme-toolbar-active-bg);--l2-muted:var(--lw-slate-cool-500,#6b7280);font:13px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--l2-ink)}
+.lw-l2{--l2-bg:var(--lw-theme-toolbar-panel);--l2-line:var(--lw-theme-toolbar-border);--l2-ink:var(--lw-theme-toolbar-item);--l2-hover:var(--lw-theme-toolbar-active-bg);--l2-muted:var(--lw-slate-cool-500,#6b7280);font:13px/1.4 var(--lw-font-ui,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif);color:var(--l2-ink)}
 .lw-l2-card{position:fixed;z-index:900;display:flex;align-items:center;border:1px solid var(--l2-line);border-radius:14px;background:var(--l2-bg);box-shadow:0 10px 30px rgb(var(--lw-stone-900-rgb) / .08);backdrop-filter:blur(10px)}
 .lw-l2 button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;border-radius:9px}
 .lw-l2 button:hover{background:var(--l2-hover)}

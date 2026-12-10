@@ -61,6 +61,8 @@ function runtime(hostname = "www.vinsen.top") {
     });
     vm.runInContext(constSource("TUDOU_GPT_ASPECT_RATIOS"), context);
     vm.runInContext(constSource("TUDOU_GPT26_PIXELS"), context);
+    // 香蕉 3 with transparent background / layers / thinking goes native: tudou-nano3-native.test.mjs.
+    context.tudouNano3NativeOptions = () => null;
     for (const name of ["isTudouNano21Model", "isTudouNano3Model", "tudouResolution", "tudouQuality", "tudouGpt25Variant", "tudouBackendModel",
         "tudouGptSize", "isTudouGpt26", "tudouGpt26Size", "tudouResultUrl", "tudouNanoSize", "tudouGptImagePayload", "_Me", "Qq", "submitTudouGptImages"]) {
         vm.runInContext(functionSource(name), context);
@@ -162,8 +164,8 @@ test("土豆香蕉 3 goes to the same async endpoint, with 8K; 2.1 and Pro stay 
     assert.equal(context.tudouResolution({ model: "tudou::gpt-image-2.6", quality: "8k" }), "4k");
 });
 
-test("土豆香蕉 3 shows no Mart-only options (modes, thinking, layers) and is listed for 土豆", () => {
-    assert.match(bundle, /:pr\(t\.model\)\.toLowerCase\(\)==="nano-banana-3"&&!isTudouSite\(u\)\?y\.jsxs\(y\.Fragment,\{children:\[APIMART_GPT_MODE_OPTIONS/);
+test("土豆香蕉 3 shows thinking, background and layers but not Mart's 固定/官方, and is listed for 土豆", () => {
+    assert.match(bundle, /:pr\(t\.model\)\.toLowerCase\(\)==="nano-banana-3"\?y\.jsxs\(y\.Fragment,\{children:\[APIMART_GPT_MODE_OPTIONS\.length>1&&!isTudouSite\(u\)\?/);
     assert.match(bundle, /isTudouNano21Model\(n\)\?"gemini-nano-banana-2\.1":isTudouNano3Model\(n\)\?"gemini-nano-banana-3":jMe\(n\)/);
     assert.match(bundle, /if\(isTudouNano3Model\(t\)\)return r==="8k"\?\.2:r==="4k"\?\.12:\.088;/);
     assert.match(bundle, /displayModel:isTudouNano21Model\(e\)\?"nano-banana-2\.1":isTudouNano3Model\(e\)\?"nano-banana-3":"nano-banana-pro"/);

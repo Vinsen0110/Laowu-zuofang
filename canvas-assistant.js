@@ -44,7 +44,7 @@
 - 你可以说出画面里用户选的模型名字（如 Gemini 3.8 Flash、Nano Banana Pro），但不要补充它们是从哪里调用的。`;
 
   const css = `
-.lw-as{--as-bg:var(--lw-white);--as-ink:var(--lw-ink-cool-900);--as-muted:var(--lw-slate-cool-500);--as-line:var(--lw-cool-gray-180);--as-soft:var(--lw-cool-gray-50);--as-hover:var(--lw-cool-gray-80);--as-accent:var(--lw-brand-blue-500);--as-accent-soft:var(--lw-brand-blue-50);--as-warn:var(--lw-amber-600);--as-err:var(--lw-red-wine-700);--as-err-bg:var(--lw-red-tint-50);--as-ok:var(--lw-success-fill,#059669);position:fixed;top:20px;right:20px;bottom:20px;z-index:2147482500;display:flex;flex-direction:column;width:392px;max-width:calc(100vw - 40px);border:1px solid var(--as-line);border-radius:16px;background:var(--as-bg);color:var(--as-ink);font:400 13px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;box-shadow:0 18px 50px rgb(15 23 42 / .14);overflow:hidden;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .2s}
+.lw-as{--as-bg:var(--lw-white);--as-ink:var(--lw-ink-cool-900);--as-muted:var(--lw-slate-cool-500);--as-line:var(--lw-cool-gray-180);--as-soft:var(--lw-cool-gray-50);--as-hover:var(--lw-cool-gray-80);--as-accent:var(--lw-brand-blue-500);--as-accent-soft:var(--lw-brand-blue-50);--as-warn:var(--lw-amber-600);--as-err:var(--lw-red-wine-700);--as-err-bg:var(--lw-red-tint-50);--as-ok:var(--lw-success-fill,#059669);position:fixed;top:20px;right:20px;bottom:20px;z-index:2147482500;display:flex;flex-direction:column;width:392px;max-width:calc(100vw - 40px);border:1px solid var(--as-line);border-radius:16px;background:var(--as-bg);color:var(--as-ink);font:400 13px/1.6 var(--lw-font-ui,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif);box-shadow:0 18px 50px rgb(15 23 42 / .14);overflow:hidden;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .2s}
 .dark .lw-as{--as-bg:var(--lw-ink-cool-850);--as-ink:var(--lw-cool-gray-60);--as-muted:var(--lw-cool-gray-350);--as-line:var(--lw-ink-cool-700);--as-soft:var(--lw-ink-cool-950);--as-hover:var(--lw-ink-cool-800);--as-accent:var(--lw-brand-blue-300);--as-accent-soft:rgb(45 107 245 / .14);--as-warn:var(--lw-amber-500);--as-err:var(--lw-red-tint-300);--as-err-bg:var(--lw-red-wine-950);box-shadow:0 18px 50px rgb(0 0 0 / .5)}
 .lw-as.is-closed{transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none}
 .lw-as *{box-sizing:border-box}
@@ -74,11 +74,11 @@
 .lw-as .lw-as-ref.is-missing{background:var(--as-soft);color:var(--as-muted);text-decoration:line-through}
 .lw-as-tags{position:fixed;inset:0;z-index:55;pointer-events:none;overflow:hidden}
 .lw-as-tags[hidden]{display:none}
-.lw-as-tag{position:absolute;left:0;top:0;padding:1px 7px;border-radius:999px;background:var(--lw-ink-cool-900);color:var(--lw-white);font:600 11px/16px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;box-shadow:0 1px 3px rgb(15 23 42 / .25);white-space:nowrap}
+.lw-as-tag{position:absolute;left:0;top:0;padding:1px 7px;border-radius:999px;background:var(--lw-ink-cool-900);color:var(--lw-white);font:600 11px/16px var(--lw-font-ui,-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif);box-shadow:0 1px 3px rgb(15 23 42 / .25);white-space:nowrap}
 .lw-as-tag[hidden]{display:none}
 .dark .lw-as-tag{background:var(--lw-cool-gray-60);color:var(--lw-ink-cool-900)}
 .lw-as-text code{padding:1px 5px;border-radius:5px;background:var(--as-soft);font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
-.lw-as-text pre{position:relative;margin:6px 0;padding:10px 12px;border:1px solid var(--as-line);border-radius:10px;background:var(--as-soft);white-space:pre-wrap;font:12.5px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+.lw-as-text pre{position:relative;margin:6px 0;padding:10px 12px;border:1px solid var(--as-line);border-radius:10px;background:var(--as-soft);white-space:pre-wrap;font:12.5px/1.6 var(--lw-font-ui,-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif)}
 .lw-as-steps{margin:0;padding:4px 0;list-style:none;border:1px solid var(--as-line);border-radius:12px;background:var(--as-soft)}
 .lw-as-steps li{display:grid;grid-template-columns:14px 1fr;align-items:center;column-gap:9px;padding:5px 12px;font-size:12.5px}
 .lw-as-steps .s-ok{color:var(--as-ok)}
