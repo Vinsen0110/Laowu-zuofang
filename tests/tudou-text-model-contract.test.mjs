@@ -25,6 +25,5 @@ test("Tudou text requests keep the existing single-key Chat Completions route an
 
 test("Tudou's text model stays out of the image price table", () => {
     assert.doesNotMatch(priceTable, /gemini-3\.8-flash/);
-    assert.match(priceTable, /if \(model === "nano-banana-2\.1"\)/);
     assert.match(priceTable, /if \(model === "nano-banana-pro"\)/);
 });

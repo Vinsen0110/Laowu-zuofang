@@ -25,12 +25,12 @@ test("nobody gets an image-host (图床) settings page; users get a refund hint 
     assert.match(bundle, /globalThis\.__lwIsAdmin===true\|\|\/已退回\/\.test\(e\.metadata\?\.errorDetails\|\|""\)\?null:y\.jsx\("div",\{className:"canvas-refund-hint"/);
 });
 
-test("account chip: no focus refresh, no ledger for users, logout guard", () => {
+test("account chip: no focus refresh, records for everyone, logout guard", () => {
     assert.doesNotMatch(accountUi, /addEventListener\("focus"/);
     // Users still see a balance the admin changed: on returning to the tab and once a minute.
     assert.match(accountUi, /if \(!user \|\| user\.role === "admin" \|\| document\.visibilityState !== "visible"\) return;/);
     assert.match(accountUi, /document\.addEventListener\("visibilitychange", \(\) => recheckBalance\(10_000\)\);/);
-    assert.match(accountUi, /\$\{isAdmin \? `<div class="lw-am-sep"><\/div>\s*<div class="lw-am-sec">\s*<div class="lw-am-label">最近记录/);
+    assert.match(accountUi, /data-act="ledger-open">\$\{ICON\.receipt\}扣费记录/);
     assert.match(accountUi, /还有图片正在生成/);
 });
 

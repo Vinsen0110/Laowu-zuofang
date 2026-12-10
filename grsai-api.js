@@ -1,7 +1,8 @@
 export const GRSAI_ORIGIN = "https://grsaiapi.com";
 export const GRSAI_SITE_ID = "grsai";
 export const GRSAI_SITE_NAME = "Grsai";
-export const GRSAI_SITE_MODELS = ["nano-banana-2.1", "nano-banana-pro", "gpt-image-2.6"];
+// Nano Banana 2.1 was taken off every channel on 2026-12-10.
+export const GRSAI_SITE_MODELS = ["nano-banana-pro", "gpt-image-2.6"];
 export const GRSAI_IMAGE_MODELS = GRSAI_SITE_MODELS;
 export const GRSAI_TEXT_MODELS = [];
 
