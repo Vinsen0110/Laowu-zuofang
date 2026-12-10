@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { cleanClientLog } from "../account/client-log.js";
 import {
-    DOODLE_PROMPT, compactSketchOperations, doodleGenerationNode, doodleSession, doodleWorkingImage, doodleWorkingSize,
+    DOODLE_PROMPT, compactSketchOperations, doodleCanvasLooksBlank, doodleGenerationNode, doodleSession, doodleWorkingImage, doodleWorkingSize,
+    loadDoodleImage,
     drawSketchShape, freeSpotRight, isSketchShape, shapeIsBigEnough, sketchShapeOutline,
 } from "../canvas-doodle.js";
 
@@ -81,16 +83,15 @@ test("new pictures go right of the original, and below the last one when that sp
     assert.deepEqual(freeSpotRight([src, first, second], src, size), { x: 656, y: -456 });
 });
 
-test("big pictures are scaled down before editing (a 3072 × 5504 one opened blank in Safari)", () => {
+test("big pictures are scaled down before editing (a 3072 × 5504 one opened blank)", () => {
     assert.deepEqual(doodleWorkingSize(1024, 1536), { width: 1024, height: 1536, scale: 1 });
-    assert.deepEqual(doodleWorkingSize(4096, 2304), { width: 4096, height: 2304, scale: 1 });
+    assert.deepEqual(doodleWorkingSize(2048, 1152), { width: 2048, height: 1152, scale: 1 });
     const tall = doodleWorkingSize(3072, 5504);
-    assert.deepEqual([tall.width, tall.height], [2286, 4096]);
+    assert.deepEqual([tall.width, tall.height], [1143, 2048]);
     const square = doodleWorkingSize(4096, 4096);
-    assert.ok(square.width * square.height <= 16_000_000 && square.width === square.height);
+    assert.deepEqual([square.width, square.height], [2048, 2048]);
     const eightK = doodleWorkingSize(10880, 6120);
-    assert.equal(eightK.width, 4096);
-    assert.ok(eightK.width * eightK.height <= 16_777_216);
+    assert.deepEqual([eightK.width, eightK.height], [2048, 1152]);
 
     const small = { naturalWidth: 800, naturalHeight: 600 };
     assert.equal(doodleWorkingImage(small, {}), small, "small pictures are used as they are");
@@ -98,8 +99,57 @@ test("big pictures are scaled down before editing (a 3072 × 5504 one opened bla
     const doc = { createElement: () => ({ getContext: () => ({ drawImage: (...a) => drawn.push(a) }) }) };
     const big = { naturalWidth: 3072, naturalHeight: 5504 };
     const copy = doodleWorkingImage(big, doc);
-    assert.deepEqual([copy.width, copy.height], [2286, 4096]);
-    assert.deepEqual(drawn, [[big, 0, 0, 2286, 4096]]);
+    assert.deepEqual([copy.width, copy.height], [1143, 2048]);
+    assert.deepEqual(drawn, [[big, 0, 0, 1143, 2048]]);
+});
+
+test("the picture is decoded like the canvas previews: createImageBitmap from the file, resized while decoding", async () => {
+    const calls = [];
+    const fetch = async (src) => { calls.push(["fetch", src]); return { ok: true, blob: async () => "BLOB" }; };
+    const createImageBitmap = async (blob, opts) => {
+        calls.push(["decode", blob, opts]);
+        return opts ? { width: opts.resizeWidth, height: opts.resizeHeight } : { width: 800, height: 600 };
+    };
+    const big = await loadDoodleImage({ naturalWidth: 3072, naturalHeight: 5504 }, "blob:x", { fetch, createImageBitmap });
+    assert.deepEqual([big.width, big.height], [1143, 2048]);
+    assert.deepEqual(calls, [["fetch", "blob:x"], ["decode", "BLOB", { resizeWidth: 1143, resizeHeight: 2048, resizeQuality: "high" }]]);
+    calls.length = 0;
+    const small = await loadDoodleImage({ naturalWidth: 800, naturalHeight: 600 }, "blob:y", { fetch, createImageBitmap });
+    assert.deepEqual([small.width, small.height], [800, 600]);
+    assert.deepEqual(calls[1], ["decode", "BLOB", undefined]);
+
+    // The browser ignored the resize: the full-size bitmap is scaled down on a canvas and closed.
+    let closed = false;
+    const drawn = [];
+    const document = { createElement: () => ({ getContext: () => ({ drawImage: (...a) => drawn.push(a) }) }) };
+    const full = { width: 3072, height: 5504, close: () => { closed = true; } };
+    const scaled = await loadDoodleImage({ naturalWidth: 3072, naturalHeight: 5504 }, "blob:z",
+        { fetch, createImageBitmap: async () => full, document });
+    assert.deepEqual([scaled.width, scaled.height], [1143, 2048]);
+    assert.equal(drawn[0][0], full);
+    assert.ok(closed);
+
+    // Cannot fetch (a cross-site link): fall back to the loaded <img>.
+    const img = { naturalWidth: 800, naturalHeight: 600 };
+    assert.equal(await loadDoodleImage(img, "https://x/y.png", { fetch: async () => { throw new Error("cors"); }, createImageBitmap }), img);
+});
+
+test("an empty editor canvas is drawn again and reported; see-through pictures are not", () => {
+    const fakeCanvas = (alpha) => ({ width: 100, height: 200, getContext: () => ({ getImageData: () => ({ data: [0, 0, 0, alpha] }), isContextLost: () => false }) });
+    const thumbDoc = (alpha) => ({ createElement: () => ({ getContext: () => ({ drawImage() {}, getImageData: () => ({ data: new Array(16 * 16 * 4).fill(alpha) }) }) }) });
+    const reports = [];
+    const report = (kind, data) => reports.push([kind, data]);
+    const picture = { width: 1143, height: 2048 };
+    assert.equal(doodleCanvasLooksBlank(fakeCanvas(255), { width: 1, height: 1 }, { report, document: thumbDoc(255) }), false);
+    assert.equal(doodleCanvasLooksBlank(fakeCanvas(0), picture, { report, document: thumbDoc(255) }), true);
+    assert.equal(reports[0][0], "doodle-blank");
+    assert.equal(reports[0][1].canvas, "100x200");
+    assert.equal(reports[0][1].picture, "1143x2048");
+    assert.equal(doodleCanvasLooksBlank(fakeCanvas(0), picture, { report, document: thumbDoc(255) }), false, "checked once per picture");
+    assert.equal(doodleCanvasLooksBlank(fakeCanvas(0), picture, { report, document: thumbDoc(255), again: true }), true);
+    assert.equal(reports[1][0], "doodle-blank-retry");
+    assert.equal(doodleCanvasLooksBlank(fakeCanvas(0), { width: 5, height: 5 }, { report, document: thumbDoc(0) }), false, "a transparent layer");
+    assert.equal(reports.length, 2);
 });
 
 test("saved marks are rounded to 0.1 px", () => {
@@ -115,8 +165,11 @@ test("the instruction asks for the marks to be gone in the result", () => {
 });
 
 test("bundle: 涂鸦编辑 is on the input picture bar (not generated pictures) and the editor uses the shapes", () => {
-    assert.match(bundle, /from"\.\.\/canvas-doodle\.js\?v=20261210-doodle-03"/);
-    assert.match(bundle, /r\.onload=\(\)=>\{if\(n\)return;const lwImg=lwDoodleWorkingImage\(r\),lwM=Math\.max\(lwImg\.naturalWidth\|\|lwImg\.width\|\|1,/);
+    assert.match(bundle, /from"\.\.\/canvas-doodle\.js\?v=20261210-doodle-04"/);
+    assert.match(bundle, /r\.onload=\(\)=>\{if\(n\)return;lwLoadDoodleImage\(r,e\)\.then\(lwImg=>\{if\(n\)return;const lwM=Math\.max\(lwImg\.naturalWidth\|\|lwImg\.width\|\|1,/);
+    // measured without the opening zoom animation (getBoundingClientRect gave 320 × 280 mid-animation)
+    assert.match(bundle, /n=\(\)=>\{setViewportSize\(\{width:Math\.max\(320,e\.clientWidth\),height:Math\.max\(280,e\.clientHeight\)\}\)\}/);
+    assert.match(bundle, /lwDoodleCanvasLooksBlank\(e,image\)&&requestAnimationFrame\(\(\)=>\{canvasRef\.current===e&&\(renderSketchCanvas\(e,image,operationsRef\.current,layerRef\.current\),lwDoodleCanvasLooksBlank\(e,image,\{again:!0\}\)\)\}\)/);
     assert.match(bundle, /setImage\(lwImg\),setError\(""\)\}/);
     assert.match(bundle, /ge=new Set\(\["reversePrompt","doodle","crop","split"\]\)/);
     assert.match(bundle, /visible:e=>e\.type===Ne\.Image&&!!e\.metadata\?\.content&&e\.metadata\?\.status!=="loading",run:\(e,t\)=>t\.onDoodleEdit\(e\)/);
@@ -151,10 +204,16 @@ test("bundle: saving wires the picture to its original, keeps the marks, and 按
     assert.match(bundle, /\},\[e,lwAgentCreate\]\),_u=c\.useCallback/);
     assert.match(bundle, /saveDoodle=c\.useCallback\(async\(O,K,lwInfo,lwDS\)=>\{if\(!O\?\.metadata\?\.content\|\|QM\(O\)\)return;/, "generated pictures are still refused");
     assert.match(bundle, /pv=vc&&!Ye&&!QM\(vc\)&&Yt===vc\.id\?vc:null/, "generated pictures get no hover bar, so no 涂鸦");
-    assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261210-doodle-07/g) || []).length, 2);
+    assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261210-doodle-08/g) || []).length, 2);
 });
 
 test("the account corner sits behind the doodle dialog, so it cannot cover 按标注改图 on narrower windows", () => {
     assert.match(theme, /body:has\(\[data-doodle-editor\]\) \.lw-acct\{z-index:999\}/);
     assert.match(html, /theme\.css\?v=20261210-doodle-01/);
+});
+
+test("the server log takes the editor's empty-canvas reports", () => {
+    assert.deepEqual(cleanClientLog({ kind: "doodle-blank", canvas: "1143x2048", picture: "1143x2048", lost: false }),
+        { kind: "doodle-blank", canvas: "1143x2048", picture: "1143x2048", lost: false });
+    assert.equal(cleanClientLog({ kind: "doodle-blank-retry" }).kind, "doodle-blank-retry");
 });
