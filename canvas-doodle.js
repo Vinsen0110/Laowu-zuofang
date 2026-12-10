@@ -149,3 +149,32 @@ export function freeSpotRight(nodes, anchor, size, gap = DOODLE_GAP) {
     }
     return { x, y: y0 };
 }
+
+// The biggest picture the editor draws on. Safari refuses a canvas over 4096 × 4096 pixels in all
+// (a 3072 × 5504 picture opened blank there), and the editor keeps two full-size canvases, which
+// for an 8K picture is several hundred MB. Bigger pictures are scaled down to fit before editing.
+export const DOODLE_MAX_SIDE = 4096;
+export const DOODLE_MAX_AREA = 16_000_000;
+
+export function doodleWorkingSize(width, height) {
+    const w = Math.max(1, Number(width) || 1);
+    const h = Math.max(1, Number(height) || 1);
+    const scale = Math.min(1, DOODLE_MAX_SIDE / Math.max(w, h), Math.sqrt(DOODLE_MAX_AREA / (w * h)));
+    if (scale >= 1) return { width: w, height: h, scale: 1 };
+    return { width: Math.max(1, Math.floor(w * scale)), height: Math.max(1, Math.floor(h * scale)), scale };
+}
+
+// The picture itself when it is small enough, otherwise a scaled-down canvas copy of it.
+export function doodleWorkingImage(img, doc = globalThis.document) {
+    const size = doodleWorkingSize(img?.naturalWidth || img?.width, img?.naturalHeight || img?.height);
+    if (size.scale >= 1 || !doc) return img;
+    const canvas = doc.createElement("canvas");
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return img;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, size.width, size.height);
+    return canvas;
+}

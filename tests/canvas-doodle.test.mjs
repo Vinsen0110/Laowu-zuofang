@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-    DOODLE_PROMPT, compactSketchOperations, doodleGenerationNode, doodleSession, drawSketchShape,
-    freeSpotRight, isSketchShape, shapeIsBigEnough, sketchShapeOutline,
+    DOODLE_PROMPT, compactSketchOperations, doodleGenerationNode, doodleSession, doodleWorkingImage, doodleWorkingSize,
+    drawSketchShape, freeSpotRight, isSketchShape, shapeIsBigEnough, sketchShapeOutline,
 } from "../canvas-doodle.js";
 
 // 2026-12-10：用户要求「涂鸦」能当标注用：工具栏里找得到（10-23 精简工具栏后它没了入口），
@@ -81,6 +81,27 @@ test("new pictures go right of the original, and below the last one when that sp
     assert.deepEqual(freeSpotRight([src, first, second], src, size), { x: 656, y: -456 });
 });
 
+test("big pictures are scaled down before editing (a 3072 × 5504 one opened blank in Safari)", () => {
+    assert.deepEqual(doodleWorkingSize(1024, 1536), { width: 1024, height: 1536, scale: 1 });
+    assert.deepEqual(doodleWorkingSize(4096, 2304), { width: 4096, height: 2304, scale: 1 });
+    const tall = doodleWorkingSize(3072, 5504);
+    assert.deepEqual([tall.width, tall.height], [2286, 4096]);
+    const square = doodleWorkingSize(4096, 4096);
+    assert.ok(square.width * square.height <= 16_000_000 && square.width === square.height);
+    const eightK = doodleWorkingSize(10880, 6120);
+    assert.equal(eightK.width, 4096);
+    assert.ok(eightK.width * eightK.height <= 16_777_216);
+
+    const small = { naturalWidth: 800, naturalHeight: 600 };
+    assert.equal(doodleWorkingImage(small, {}), small, "small pictures are used as they are");
+    const drawn = [];
+    const doc = { createElement: () => ({ getContext: () => ({ drawImage: (...a) => drawn.push(a) }) }) };
+    const big = { naturalWidth: 3072, naturalHeight: 5504 };
+    const copy = doodleWorkingImage(big, doc);
+    assert.deepEqual([copy.width, copy.height], [2286, 4096]);
+    assert.deepEqual(drawn, [[big, 0, 0, 2286, 4096]]);
+});
+
 test("saved marks are rounded to 0.1 px", () => {
     const [m] = compactSketchOperations([{ type: "stroke", translateX: 1.234, points: [{ x: 1.26, y: 2.04 }] }]);
     assert.deepEqual(m.points, [{ x: 1.3, y: 2 }]);
@@ -94,7 +115,9 @@ test("the instruction asks for the marks to be gone in the result", () => {
 });
 
 test("bundle: 涂鸦编辑 is on the input picture bar (not generated pictures) and the editor uses the shapes", () => {
-    assert.match(bundle, /from"\.\.\/canvas-doodle\.js\?v=20261210-doodle-02"/);
+    assert.match(bundle, /from"\.\.\/canvas-doodle\.js\?v=20261210-doodle-03"/);
+    assert.match(bundle, /r\.onload=\(\)=>\{if\(n\)return;const lwImg=lwDoodleWorkingImage\(r\),lwM=Math\.max\(lwImg\.naturalWidth\|\|lwImg\.width\|\|1,/);
+    assert.match(bundle, /setImage\(lwImg\),setError\(""\)\}/);
     assert.match(bundle, /ge=new Set\(\["reversePrompt","doodle","crop","split"\]\)/);
     assert.match(bundle, /visible:e=>e\.type===Ne\.Image&&!!e\.metadata\?\.content&&e\.metadata\?\.status!=="loading",run:\(e,t\)=>t\.onDoodleEdit\(e\)/);
     // drawing, clicking and the selection box know the shapes
@@ -109,7 +132,10 @@ test("bundle: 涂鸦编辑 is on the input picture bar (not generated pictures) 
     // line width and text size follow the picture size
     assert.match(bundle, /setBrushSize\(Math\.max\(4,Math\.min\(40,Math\.round\(lwM\/120\/2\)\*2\)\)\),setFontSize\(/);
     // buttons stay top right: 取消 / 保存为新图片 / 按标注改图
-    assert.match(bundle, /"data-doodle-actions":!0,className:"flex shrink-0 items-center gap-2 pr-8"/);
+    assert.match(bundle, /"data-doodle-actions":!0,className:"ml-auto flex shrink-0 items-center gap-2 pr-8"/);
+    // narrow windows: the buttons drop to their own row instead of sliding over the tools
+    assert.match(bundle, /"data-doodle-toolbar":!0,className:"mb-3 flex flex-wrap items-start gap-2"/);
+    assert.match(bundle, /className:"flex min-w-0 flex-wrap items-center gap-2",style:\{flex:"1 1 520px"\},children:\[y\.jsx\(Bd,\{value:tool,/);
     assert.match(bundle, /onClick:\(\)=>save\("edit"\),children:"按标注改图"\}\)/);
     assert.match(bundle, /onClick:\(\)=>save\("save"\),children:"\\u4FDD\\u5B58\\u4E3A\\u65B0\\u56FE\\u7247"\}\)/);
     assert.match(bundle, /await r\(await sketchCanvasBlob\(e\),\{operations:cloneSketchOperations\(n\),edit:lwEdit\}\)/);
@@ -125,7 +151,7 @@ test("bundle: saving wires the picture to its original, keeps the marks, and 按
     assert.match(bundle, /\},\[e,lwAgentCreate\]\),_u=c\.useCallback/);
     assert.match(bundle, /saveDoodle=c\.useCallback\(async\(O,K,lwInfo,lwDS\)=>\{if\(!O\?\.metadata\?\.content\|\|QM\(O\)\)return;/, "generated pictures are still refused");
     assert.match(bundle, /pv=vc&&!Ye&&!QM\(vc\)&&Yt===vc\.id\?vc:null/, "generated pictures get no hover bar, so no 涂鸦");
-    assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261210-doodle-05/g) || []).length, 2);
+    assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261210-doodle-07/g) || []).length, 2);
 });
 
 test("the account corner sits behind the doodle dialog, so it cannot cover 按标注改图 on narrower windows", () => {
