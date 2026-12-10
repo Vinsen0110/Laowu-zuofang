@@ -138,8 +138,8 @@ test("canvas: Nano Banana 3 has thinking, background and layer choices; layer im
     assert.ok(bundle.includes('selected:(apiMartNano3Layers(e)?"transparent":apiMartGptBackground(e))===k.value'));
     assert.ok(bundle.includes('selected:(apiMartNano3Layers(e)?"on":"off")===k.value'));
     assert.ok(bundle.includes('S==="apimartNanoLayers"&&C==="on"?{apimartNanoLayers:C,apimartBackground:"transparent"}:{[S]:C}'));
-    // 固定 / 官方: admins only (the list has one item for users), toolbar and popover, remembered per node
-    assert.ok(bundle.includes('APIMART_GPT_MODE_OPTIONS.length>1?y.jsx(n$,{value:apiMartNano3Mode(t),items:APIMART_GPT_MODE_OPTIONS,'));
+    // 固定 / 官方: admins only (the list has one item for users), Mart only, toolbar and popover, remembered per node
+    assert.ok(bundle.includes('APIMART_GPT_MODE_OPTIONS.length>1&&!isTudouSite(u)?y.jsx(n$,{value:apiMartNano3Mode(t),items:APIMART_GPT_MODE_OPTIONS,'));
     assert.ok(bundle.includes('onChange:C=>a(e.id,{apimartNano3Mode:C})'));
     assert.ok(bundle.includes('selected:apiMartNano3Mode(e)===k.value,theme:n,onClick:()=>t("apimartNano3Mode",k.value)'));
     assert.match(bundle, /apimartNano3Mode:String\(e\?\.apimartNano3Mode\|\|"fixed"\)\.toLowerCase\(\)==="official"\?"official":"fixed"/);

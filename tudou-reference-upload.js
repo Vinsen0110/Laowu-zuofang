@@ -172,6 +172,33 @@ async function uploadTudouReference(blob, options) {
     }
 }
 
+// 土豆香蕉 3 on the Gemini-native endpoint (transparent background, layers, thinking) takes the
+// pictures themselves (inlineData), not links. Google takes about 20 MB per request, so all the
+// references together stay within 14 MB before base64 (which adds a third).
+export const TUDOU_INLINE_TOTAL_MAX_BYTES = 14 * 1024 * 1024;
+
+async function blobDataUrl(blob) {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return `data:${blob.type || "image/png"};base64,${btoa(binary)}`;
+}
+
+// The references as data: URLs, each squeezed (a copy) into its share of the limit.
+// options: as tudouReferenceSource.
+export async function tudouInlineReferences(references, options = {}) {
+    const each = Math.floor(TUDOU_INLINE_TOTAL_MAX_BYTES / Math.max(1, references.length));
+    const out = [];
+    for (const reference of references) {
+        checkAbort(options.signal);
+        options.onProgress?.({ stage: "preparing", progress: 2 });
+        const original = await readReferenceBlob(reference, options);
+        out.push(await blobDataUrl(await fitTudouReference(original, each, options)));
+    }
+    checkAbort(options.signal);
+    return out;
+}
+
 // One reference for a 土豆 request: its 土豆 upload link.
 // options: { signal, onProgress, readStoredBlob, readStoredUrl, fetchImpl }
 export async function tudouReferenceSource(reference, options = {}) {

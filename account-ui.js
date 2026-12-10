@@ -41,7 +41,7 @@
   let message = null; // { type: "error" | "ok", text }
 
   const css = `
-.lw-acct{--a-bg:var(--lw-white,#fff);--a-text:var(--lw-ink-cool-900,#1f2937);--a-muted:var(--lw-slate-cool-500,#64748b);--a-border:var(--lw-cool-gray-180,#e2e8f0);--a-soft:var(--lw-cool-gray-50,#f8fafc);--a-primary:var(--lw-green-teal-700,#22795a);--a-primary-hover:var(--lw-green-teal-800,#1b604a);--a-err-bg:var(--lw-red-tint-50,#fef2f2);--a-err:var(--lw-red-wine-700,#b91c1c);position:fixed;top:12px;left:12px;z-index:2147483000;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:var(--a-text);letter-spacing:0}
+.lw-acct{--a-bg:var(--lw-white,#fff);--a-text:var(--lw-ink-cool-900,#1f2937);--a-muted:var(--lw-slate-cool-500,#64748b);--a-border:var(--lw-cool-gray-180,#e2e8f0);--a-soft:var(--lw-cool-gray-50,#f8fafc);--a-primary:var(--lw-green-teal-700,#22795a);--a-primary-hover:var(--lw-green-teal-800,#1b604a);--a-err-bg:var(--lw-red-tint-50,#fef2f2);--a-err:var(--lw-red-wine-700,#b91c1c);position:fixed;top:12px;left:12px;z-index:2147483000;font-family:var(--lw-font-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif);color:var(--a-text);letter-spacing:0}
 .dark .lw-acct{--a-bg:var(--lw-ink-cool-850,#1e2430);--a-text:var(--lw-cool-gray-60,#f1f5f9);--a-muted:var(--lw-cool-gray-350,#94a3b8);--a-border:var(--lw-ink-cool-700,#334155);--a-soft:var(--lw-ink-cool-950,#11151c);--a-primary:var(--lw-green-teal-650,#26875f);--a-primary-hover:var(--lw-green-teal-600,#2e9a6d);--a-err-bg:var(--lw-red-wine-950,#3b0d0d);--a-err:var(--lw-red-tint-300,#fca5a5)}
 .lw-acct *{box-sizing:border-box}
 .lw-acct-chip{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px 0 6px;border:1px solid var(--a-border);border-radius:999px;background:var(--a-bg);color:var(--a-text);font-weight:600;font-size:13px;font-family:inherit;cursor:pointer;box-shadow:0 4px 14px rgb(15 23 42 / .08);transition:border-color .15s,box-shadow .15s}
@@ -118,7 +118,7 @@
 .lw-acct-chip.is-admin:hover{border-color:transparent}
 .lw-acct-chip.is-admin .lw-acct-avatar{background:linear-gradient(135deg,#f59e0b,#fbbf24);color:#111827}
 .lw-acct-sitestack{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-top:6px}
-.lw-refund-note{position:fixed;top:64px;left:50%;z-index:2147483001;max-width:calc(100vw - 32px);padding:10px 16px;border:1px solid var(--lw-green-teal-200,#b7e4cf);border-radius:12px;background:var(--lw-green-teal-50,#ecfdf5);color:var(--lw-green-teal-800,#1b604a);font:600 13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;box-shadow:0 10px 30px rgb(15 23 42 / .12);opacity:0;transform:translate(-50%,-8px);pointer-events:none;transition:opacity .2s,transform .2s}
+.lw-refund-note{position:fixed;top:64px;left:50%;z-index:2147483001;max-width:calc(100vw - 32px);padding:10px 16px;border:1px solid var(--lw-green-teal-200,#b7e4cf);border-radius:12px;background:var(--lw-green-teal-50,#ecfdf5);color:var(--lw-green-teal-800,#1b604a);font:600 13px/1.5 var(--lw-font-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif);box-shadow:0 10px 30px rgb(15 23 42 / .12);opacity:0;transform:translate(-50%,-8px);pointer-events:none;transition:opacity .2s,transform .2s}
 .lw-refund-note.is-on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .lw-refund-note.is-warn{border-color:var(--lw-amber-200,#fde68a);background:var(--lw-amber-50,#fffbeb);color:var(--lw-amber-800,#92400e)}
 .lw-refund-note a{color:inherit;font-weight:800;text-decoration:underline}
@@ -189,7 +189,7 @@ a.lw-acct-siterow:hover{border-color:var(--a-primary)}
 .lw-acct-panel.is-menu{max-height:calc(100vh - 68px);overflow:auto}
 .lw-am-empty{padding:4px 0;color:var(--a-muted);font-size:12px}
 /* ---------- balance-record window ---------- */
-.lw-ledger{--a-bg:var(--lw-white,#fff);--a-text:var(--lw-ink-cool-900,#1f2937);--a-muted:var(--lw-slate-cool-500,#64748b);--a-border:var(--lw-cool-gray-180,#e2e8f0);--a-soft:var(--lw-cool-gray-50,#f8fafc);--a-primary:var(--lw-green-teal-700,#22795a);--a-primary-hover:var(--lw-green-teal-800,#1b604a);--a-err-bg:var(--lw-red-tint-50,#fef2f2);--a-err:var(--lw-red-wine-700,#b91c1c);position:fixed;inset:0;z-index:2147483001;display:none;place-items:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:var(--a-text);letter-spacing:0}
+.lw-ledger{--a-bg:var(--lw-white,#fff);--a-text:var(--lw-ink-cool-900,#1f2937);--a-muted:var(--lw-slate-cool-500,#64748b);--a-border:var(--lw-cool-gray-180,#e2e8f0);--a-soft:var(--lw-cool-gray-50,#f8fafc);--a-primary:var(--lw-green-teal-700,#22795a);--a-primary-hover:var(--lw-green-teal-800,#1b604a);--a-err-bg:var(--lw-red-tint-50,#fef2f2);--a-err:var(--lw-red-wine-700,#b91c1c);position:fixed;inset:0;z-index:2147483001;display:none;place-items:center;font-family:var(--lw-font-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif);color:var(--a-text);letter-spacing:0}
 .dark .lw-ledger{--a-bg:var(--lw-ink-cool-850,#1e2430);--a-text:var(--lw-cool-gray-60,#f1f5f9);--a-muted:var(--lw-cool-gray-350,#94a3b8);--a-border:var(--lw-ink-cool-700,#334155);--a-soft:var(--lw-ink-cool-950,#11151c);--a-primary:var(--lw-green-teal-650,#26875f);--a-primary-hover:var(--lw-green-teal-600,#2e9a6d);--a-err-bg:var(--lw-red-wine-950,#3b0d0d);--a-err:var(--lw-red-tint-300,#fca5a5)}
 .lw-ledger.is-open{display:grid}
 .lw-ledger-backdrop{position:absolute;inset:0;background:rgb(15 23 42 / .28)}
@@ -230,7 +230,7 @@ a.lw-acct-siterow:hover{border-color:var(--a-primary)}
 .lw-am-item.is-danger:hover{color:var(--a-err)}
 .lw-am-item.is-danger:hover svg{color:var(--a-err)}
 /* ---------- split sign-in page (signed out) ---------- */
-.lw-gate{--g-ink:var(--lw-ink-cool-900,#16181d);--g-muted:var(--lw-slate-cool-500,#6b7280);--g-line:var(--lw-cool-gray-180,#e6e7eb);--g-bg:var(--lw-white,#fff);--g-brand:var(--lw-green-teal-700,#1f7a55);position:fixed;inset:0;z-index:2147482000;display:grid;grid-template-columns:1.1fr 1fr;background:var(--g-bg);color:var(--g-ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.lw-gate{--g-ink:var(--lw-ink-cool-900,#16181d);--g-muted:var(--lw-slate-cool-500,#6b7280);--g-line:var(--lw-cool-gray-180,#e6e7eb);--g-bg:var(--lw-white,#fff);--g-brand:var(--lw-green-teal-700,#1f7a55);position:fixed;inset:0;z-index:2147482000;display:grid;grid-template-columns:1.1fr 1fr;background:var(--g-bg);color:var(--g-ink);font-family:var(--lw-font-ui,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif)}
 .dark .lw-gate{--g-ink:var(--lw-cool-gray-60,#f1f5f9);--g-muted:var(--lw-cool-gray-350,#94a3b8);--g-line:var(--lw-ink-cool-700,#334155);--g-bg:var(--lw-ink-cool-950,#11151c);--g-brand:var(--lw-green-teal-600,#2e9a6d)}
 .lw-gate-art{position:relative;overflow:hidden;background:#0f1115}
 .lw-gate-wall{position:absolute;inset:-90px;display:grid;grid-template-columns:repeat(4,1fr);align-items:start;gap:12px;padding:12px;transform:rotate(-8deg) scale(1.12)}
@@ -413,7 +413,7 @@ button.lw-gate-face:hover{transform:scale(1.04)}
     if (devtoolsLocked) return;
     devtoolsLocked = true;
     document.documentElement.innerHTML = '<head><meta charset="utf-8"><title>老屋作坊</title></head>'
-      + '<body style="margin:0;display:grid;place-items:center;height:100vh;font:16px -apple-system,PingFang SC,Microsoft YaHei,sans-serif;background:#f7f7f8;color:#18181b">'
+      + '<body style="margin:0;display:grid;place-items:center;height:100vh;font:16px var(--lw-font-ui,-apple-system,PingFang SC,Microsoft YaHei,sans-serif);background:#f7f7f8;color:#18181b">'
       + '<div style="text-align:center"><p style="font-size:18px;font-weight:600;margin:0 0 8px">请关闭开发者工具</p><p style="margin:0;color:#71717a">关闭后刷新页面即可继续使用</p></div></body>';
   }
   function startDevtoolsGuard() {

@@ -745,6 +745,12 @@
 }
 .canvas-generation-panel.is-video [contenteditable],
 .canvas-generation-panel.is-video textarea { caret-color: var(--lw-video-accent) !important; }
+/* 2026-12-10 用户：「光标颜色可以跟着当前板块的主题色吗」。生图面板本来就是粉色（--lw-prompt-caret），
+   文本面板改成文本节点的绿色，所有视频面板（不只 Mart）都是视频蓝。lw-kind-* 由打包按面板类型加上。 */
+.canvas-generation-panel.lw-kind-text [contenteditable],
+.canvas-generation-panel.lw-kind-text textarea { caret-color: var(--lw-node-text) !important; }
+.canvas-generation-panel.lw-kind-video [contenteditable],
+.canvas-generation-panel.lw-kind-video textarea { caret-color: var(--lw-video-accent) !important; }
 .canvas-generation-panel.is-video [contenteditable]:focus,
 .canvas-generation-panel.is-video textarea:focus { --tw-ring-color: var(--lw-video-ring) !important; }
 .canvas-generation-panel.is-video .canvas-reference-strip {

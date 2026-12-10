@@ -5,7 +5,7 @@
 // take it from the user's balance, call the provider with the site's own key,
 // and refund automatically when the provider rejects the request.
 
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 import { background, checkLowBalances } from "./alerts.js";
 import { channelConfig } from "./channels.js";
@@ -40,6 +40,13 @@ export const isRetiredModel = (model) => /^(gemini-)?nano-banana-2\.1(-ext)?$/i.
 export const EXTRA_IMAGE_MODELS = {
     apimart: new Set(["gemini-nano-banana-3", "nano-banana-3-ext"]),
 };
+// 土豆香蕉 3 returns layers only from its Gemini-native endpoint, which answers at once: there the
+// extra images are counted as the answer passes through (watchNativeImages), at the same price.
+export const NATIVE_EXTRA_IMAGE_MODELS = {
+    tudou: new Set(["gemini-nano-banana-3"]),
+};
+const mayReturnExtraImages = (channel, model, target) => EXTRA_IMAGE_MODELS[channel]?.has(model)
+    || (NATIVE_EXTRA_IMAGE_MODELS[channel]?.has(model) && /:generateContent$/.test(target.pathname));
 // Text and 老屋 Agent requests are billed at 2x actual upstream token cost (CNY per 1M tokens).
 export const TEXT_PRICE_MULTIPLIER = 2;
 export const MIN_TEXT_CHARGE_MILLI = 10; // minimum ฿0.01 per successful text/Agent call
@@ -259,23 +266,95 @@ async function forUser(upstream, request, onJson, refunded = () => 0, { rewrite 
     return passThrough(upstream);
 }
 
-// A synchronous Gemini call can answer 200 without an image (e.g. blocked by
-// safety). Watch the stream as it passes through and refund if no image came.
-function refundIfNoImage(upstream, refund) {
+// Hashes of the pictures a Gemini request sends (inlineData), to spot one handed back unchanged.
+export function inlineInputHashes(payload) {
+    const hashes = new Set();
+    for (const content of Array.isArray(payload?.contents) ? payload.contents : []) {
+        for (const part of Array.isArray(content?.parts) ? content.parts : []) {
+            const data = (part?.inlineData || part?.inline_data)?.data;
+            if (typeof data === "string" && data) hashes.add(createHash("sha256").update(data).digest("hex"));
+        }
+    }
+    return hashes;
+}
+
+// Counts the pictures of a synchronous Gemini answer as its text streams by, without holding it.
+// Thought pictures (a part with "thought": true) and a reference handed back unchanged are
+// counted apart: neither is a new image. feed(text) any number of times, then finish().
+export function nativeImageCounter(inputHashes = new Set()) {
+    const START = /"inline_?[dD]ata"\s*:\s*\{[^{}]*?"data"\s*:\s*"/;
+    const THOUGHT_BEFORE = /"thought"\s*:\s*true\s*,\s*$/;
+    const THOUGHT_AFTER = /^[^{}]*\}\s*,\s*"thought"\s*:\s*true/;
+    const seen = { images: 0, thoughts: 0, echoes: 0 };
+    let mode = "seek";
+    let buf = "";
+    let hash = null;
+    let current = null;
+    const classify = (after) => {
+        if (current.thought || THOUGHT_AFTER.test(after)) seen.thoughts += 1;
+        else if (inputHashes.has(current.digest)) seen.echoes += 1;
+        else seen.images += 1;
+        current = null;
+        mode = "seek";
+    };
+    const step = (ending) => {
+        for (;;) {
+            if (mode === "seek") {
+                const m = START.exec(buf);
+                if (!m) {
+                    buf = buf.slice(-512);
+                    return;
+                }
+                current = { thought: THOUGHT_BEFORE.test(buf.slice(Math.max(0, m.index - 64), m.index)) };
+                hash = createHash("sha256");
+                buf = buf.slice(m.index + m[0].length);
+                mode = "data";
+            } else if (mode === "data") {
+                const end = buf.indexOf('"');
+                if (end === -1) {
+                    hash.update(buf);
+                    buf = "";
+                    return;
+                }
+                hash.update(buf.slice(0, end));
+                current.digest = hash.digest("hex");
+                hash = null;
+                buf = buf.slice(end + 1);
+                mode = "after";
+            } else {
+                if (buf.length < 160 && !ending) return;
+                classify(buf.slice(0, 160));
+            }
+        }
+    };
+    return {
+        feed(text) {
+            buf += text;
+            step(false);
+        },
+        finish(text = "") {
+            buf += text;
+            step(true);
+            if (mode === "data") seen.images += 1; // cut off mid-picture: still an image the platform made
+            return { ...seen };
+        },
+    };
+}
+
+// A synchronous Gemini call can answer 200 without an image (e.g. blocked by safety): refund then.
+// Pictures beyond the paid ones (土豆香蕉 3 layers) are charged once the answer is complete.
+function watchNativeImages(upstream, { refund, inputHashes, chargeExtra }) {
     const decoder = new TextDecoder();
-    let tail = "";
-    let sawImage = false;
+    const counter = nativeImageCounter(inputHashes);
     const watch = new TransformStream({
         transform(chunk, controller) {
-            if (!sawImage) {
-                const text = tail + decoder.decode(chunk, { stream: true });
-                if (/"inline_?[dD]ata"\s*:/.test(text)) sawImage = true;
-                tail = text.slice(-32);
-            }
+            counter.feed(decoder.decode(chunk, { stream: true }));
             controller.enqueue(chunk);
         },
         async flush() {
-            if (!sawImage) await refund("平台未返回图片");
+            const seen = counter.finish(decoder.decode());
+            if (!seen.images) await refund("平台未返回图片");
+            else await chargeExtra?.(seen.images);
         },
     });
     return new Response(upstream.body.pipeThrough(watch), { status: upstream.status, headers: copyHeaders(upstream) });
@@ -351,6 +430,25 @@ function settleTextStream(upstream, settle) {
     return new Response(watched, { status: upstream.status, headers: copyHeaders(upstream) });
 }
 
+// Native image calls (…:generateContent) answer only when every picture is done: Nano Banana 3 layers took 218 s at
+// 1K in the 12-10 test, and bigger sizes take longer. Node's built-in fetch gives up after 5 minutes without response
+// headers (the user would see a failure while the platform still bills us), so these calls get 15 minutes.
+// Node does not export its fetch agent class, so it is taken from the global agent (there once fetch has loaded).
+export const LONG_WAIT_MS = 15 * 60 * 1000;
+let longWaitAgent;
+export async function longWaitDispatcher() {
+    if (longWaitAgent !== undefined) return longWaitAgent;
+    const key = Symbol.for("undici.globalDispatcher.1");
+    try {
+        if (!globalThis[key]) await fetch("data:,").catch(() => {});
+        const Agent = globalThis[key]?.constructor;
+        longWaitAgent = typeof Agent === "function" ? new Agent({ headersTimeout: LONG_WAIT_MS, bodyTimeout: LONG_WAIT_MS }) : null;
+    } catch {
+        longWaitAgent = null;
+    }
+    return longWaitAgent;
+}
+
 export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
     const url = new URL(request.url);
     const masked = url.searchParams.get("t");
@@ -374,6 +472,7 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
 
     let charge = null;
     let usageBill = null;
+    let inputHashes = null;
     if (method === "POST" && !FREE_PATH.test(target.pathname)) {
         let payload = null;
         const type = request.headers.get("content-type") || "";
@@ -436,10 +535,11 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
                 if (balance === null) throw new AccountError(402, "insufficient", "余额不足，请先兑换充值");
                 // Extra layer images cost the plain picture price of this size: the thinking (e.g. "1k/high")
                 // was paid once with the first image. Unpriced plain size → the paid unit price.
-                const extraImageMilli = EXTRA_IMAGE_MODELS[channel]?.has(model)
+                const extraImageMilli = mayReturnExtraImages(channel, model, target)
                     ? (spec.includes("/") ? await findPrice(db, channel, model, spec.split("/")[0]) : unit) ?? unit
                     : 0;
                 charge = { amount, note, ref, ...(extraImageMilli ? { paidImages: count, extraImageMilli } : {}) };
+                if (/:generateContent$/.test(target.pathname)) inputHashes = inlineInputHashes(payload);
             }
         }
     }
@@ -456,12 +556,14 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
 
     let upstream;
     try {
+        const dispatcher = /:generateContent$/.test(target.pathname) ? await longWaitDispatcher() : null;
         upstream = await fetchImpl(target, {
             method,
             headers: forwardHeaders(request, config.apiKey),
             body,
             redirect: "manual",
             signal: request.signal,
+            ...(dispatcher ? { dispatcher } : {}),
         });
     } catch (error) {
         await refund("连接失败");
@@ -469,7 +571,21 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
     }
     if (upstream.status >= 400) await refund(`平台返回 ${upstream.status}`);
     if (charge && upstream.status < 300 && upstream.body && /:generateContent$/.test(target.pathname)) {
-        return refundIfNoImage(upstream, refund);
+        const paid = charge;
+        background(checkLowBalances(db, { ids: [channel] }));
+        return watchNativeImages(upstream, {
+            refund,
+            inputHashes: inputHashes || new Set(),
+            chargeExtra: async (images) => {
+                const extra = images - Number(paid.paidImages || 1);
+                if (!(paid.extraImageMilli > 0) || extra <= 0) return;
+                await chargeUpToBalance(db, user.id, extra * paid.extraImageMilli, {
+                    kind: "usage",
+                    note: `${paid.note}（分层多出 ${extra} 张）`,
+                    ref: `${paid.ref}:extra`,
+                }).catch((error) => console.error("Extra image charge failed:", paid.ref, error));
+            },
+        });
     }
     // After a charged generation, check that site's balance (throttled) and email the admin if low.
     if (charge && upstream.status < 300) background(checkLowBalances(db, { ids: [channel] }));
