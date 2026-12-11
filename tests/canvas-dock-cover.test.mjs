@@ -41,3 +41,10 @@ test("any open dialog puts the avatar and balances under the mask instead of ove
     assert.doesNotMatch(html, /\.laowu-config-modal\) \.lw-acct \{ display: none/);
     assert.match(html, /body:has\(\.canvas-image-viewer\) \.lw-acct \{ display: none !important; \}/);
 });
+
+test("pressing on a connection line and dragging no longer paints the whole canvas blue (browser selection blocked, click still selects)", () => {
+    const start = bundle.indexOf("function MTe(");
+    const body = bundle.slice(start, bundle.indexOf("function TTe(", start));
+    assert.match(body, /"data-connection-id":e\.id[\s\S]*onPointerDown:j=>\{j\.button===0&&j\.preventDefault\(\)\},onMouseDown:j=>\{j\.button===0&&j\.preventDefault\(\)\},onClick:j=>\{if\(j\.stopPropagation\(\),j\.altKey\)\{l\?\.\(\);return\}i\(\)\}/);
+    assert.match(html, /index-B2KJ37fm\.js\?v=20261211-line-01/);
+});
