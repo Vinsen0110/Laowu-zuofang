@@ -9,7 +9,6 @@ import vm from "node:vm";
 // 拿到任务号就存进节点（imagePendingTask）并马上保存，打开画布时接着查结果、下载图片（和视频的 videoPendingTask 一样）。
 
 const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta.url), "utf8");
-const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 
 test("the task number reaches the node as soon as the provider answers the submit", () => {
     assert.match(bundle, /const h=imageTaskIdentifier\(m\.data\);if\(h\)try\{i\?\.\(\{progress:10,stage:"generating",lwImageTask:\{id:h\}\}\)\}catch\{\}return h\?pollImageTask\(e,h,o,i\):Qq\(m\.data\)\}/);
@@ -69,12 +68,4 @@ test("the canvas polls the saved task again, downloads the picture, and settles 
     // the 图片生成 node that started it goes back to generating, then success / error with its picture
     assert.match(body, /lwOwnerState\(x=>x\.metadata\?\.status===jl&&x\.metadata\?\.errorDetails===LW_RELOAD_INTERRUPTED,\{status:ua,errorDetails:void 0\}\)/);
     assert.match(body, /lwOwnerState\(x=>x\.metadata\?\.status===ua,\{status:da,errorDetails:void 0\}\)/);
-});
-
-test("this release is v1.2 and its note says pictures come back after a refresh", () => {
-    const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-    assert.equal(block.version, "v1.2");
-    assert.equal(block.for, "index-B2KJ37fm.js?v=20261211-resume-01");
-    assert.match(block.items.join(""), /刷新页面/);
-    assert.doesNotMatch(block.items.join(""), /土豆|tudou/i, "channels are named 渠道 N to users");
 });

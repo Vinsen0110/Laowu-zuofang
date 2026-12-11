@@ -5,7 +5,10 @@ import vm from "node:vm";
 
 import { describeRequest } from "../account/describe.js";
 
-// 土豆 retired the -async 2.6 models on 2026-11-18; 2.6 is now OpenAI-style and synchronous.
+// 土豆 retired the -async 2.6 models on 2026-11-18 (2.6 went OpenAI-style and synchronous) and brought them back
+// on 2026-12-11 ("gpt-image-2.6-sunburst/flare【异步】，支持原生 1k/2k/4k 全参"). The user said 换吧: 2.6 is an async
+// task again, so a refresh no longer loses it (tests/canvas-image-resume.test.mjs), and a refused async submit
+// (the line taken off again, a size it will not take) falls back to the synchronous line.
 const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta.url), "utf8");
 
 function functionSource(name) {
@@ -30,7 +33,12 @@ function constSource(name) {
     return `var ${name}=${match[1]};`;
 }
 
-function runtime(hostname = "www.vinsen.top") {
+// An axios-like error, as the relay answers a refused submit.
+const httpError = (status) => Object.assign(new Error(`Request failed with status code ${status}`), { isAxiosError: true, response: status ? { status } : undefined });
+const R2 = "https://pub-1319f2cb116e4b0a8d8ce240527c6332.r2.dev/image-hub/2026/11/18/a.png";
+
+// asyncSubmit(progress) stands in for the async submit and its polling: it returns the pictures or throws.
+function runtime(hostname = "www.vinsen.top", asyncSubmit = () => [{ id: "id", dataUrl: "https://example.test/image/n.png" }]) {
     const calls = [];
     const context = vm.createContext({
         location: { hostname, origin: `https://${hostname}` },
@@ -48,11 +56,12 @@ function runtime(hostname = "www.vinsen.top") {
             return off < best.off ? { r, off } : best;
         }, { r: undefined, off: Infinity }).r,
         isTudouNanoImageConfig: (e) => /nano-banana/.test(String(e?.model || "")),
-        submitImageRequest: async (_config, path, body) => {
+        submitImageRequest: async (_config, path, body, _headers, _signal, _async, progress) => {
             calls.push({ url: `https://api.ai-tudou.net/v1${path}`, posted: { url: `https://api.ai-tudou.net/v1${path}`, body } });
-            return [{ id: "id", dataUrl: "https://example.test/image/n.png" }];
+            return asyncSubmit(progress);
         },
         Ln: {
+            isAxiosError: (e) => Boolean(e?.isAxiosError),
             post: async (url, body) => {
                 calls.push({ url, posted: { url, body } });
                 return { data: { created: 1, data: [{ url: "https://pub-1319f2cb116e4b0a8d8ce240527c6332.r2.dev/image-hub/2026/11/18/a.png" }] } };
@@ -64,7 +73,8 @@ function runtime(hostname = "www.vinsen.top") {
     // 香蕉 3 with transparent background / layers / thinking goes native: tudou-nano3-native.test.mjs.
     context.tudouNano3NativeOptions = () => null;
     for (const name of ["isTudouNano21Model", "isTudouNano3Model", "tudouResolution", "tudouQuality", "tudouGpt25Variant", "tudouBackendModel",
-        "tudouGptSize", "isTudouGpt26", "tudouGpt26Size", "tudouResultUrl", "tudouNanoSize", "tudouGptImagePayload", "_Me", "Qq", "submitTudouGptImages"]) {
+        "tudouGptSize", "isTudouGpt26", "tudouGpt26Size", "tudouResultUrl", "tudouNanoSize", "tudouGpt26SyncPayload", "tudouGptImagePayload", "_Me", "Qq",
+        "tudouGpt26AsyncRefused", "submitTudouGpt26Sync", "submitTudouGptImages"]) {
         vm.runInContext(functionSource(name), context);
     }
     return { context, calls };
@@ -72,7 +82,7 @@ function runtime(hostname = "www.vinsen.top") {
 
 const config = (patch = {}) => ({ provider: "tudou", model: "tudou::gpt-image-2.6", systemPrompt: "", ...patch });
 
-test("2.6 sends a measured pixel size for every ratio at 1K, 2K and 4K", () => {
+test("the synchronous fallback sends a measured pixel size for every ratio at 1K, 2K and 4K", () => {
     const { context } = runtime();
     for (const [size, quality, expected] of [
         ["auto", "1k", "1024x1024"], ["1:1", "2k", "2048x2048"], ["16:9", "1k", "1536x864"], ["16:9", "2k", "2048x1152"],
@@ -91,22 +101,69 @@ test("2.6 sends a measured pixel size for every ratio at 1K, 2K and 4K", () => {
     assert.deepEqual(Object.keys(context.TUDOU_GPT26_PIXELS).sort(), [...context.TUDOU_GPT_ASPECT_RATIOS].sort());
 });
 
-test("text-to-image posts to /images/generations with the variant model, size and quality", async () => {
-    const { context, calls } = runtime();
+test("text-to-image submits an async task: -async variant model, ratio, resolution and quality", async () => {
+    const { context, calls } = runtime("www.vinsen.top", () => [{ id: "id", dataUrl: R2 }]);
     const images = await context.submitTudouGptImages(config({ size: "16:9", quality: "2k", gptImageQuality: "high", tudouGpt25Variant: "sunburst" }), "lake", [], 1);
     assert.equal(calls.length, 1);
-    assert.equal(calls[0].url, "https://api.ai-tudou.net/v1/images/generations");
-    assert.equal(calls[0].posted.url, calls[0].url);
-    assert.deepEqual(JSON.parse(JSON.stringify(calls[0].posted.body)), { model: "gpt-image-2.6-sunburst", prompt: "lake", size: "2048x1152", quality: "high", n: 1 });
-    assert.equal(images[0].dataUrl, "https://www.vinsen.top/api/tudou-image?url=" + encodeURIComponent("https://pub-1319f2cb116e4b0a8d8ce240527c6332.r2.dev/image-hub/2026/11/18/a.png"));
+    assert.equal(calls[0].url, "https://api.ai-tudou.net/v1/images/generations/async");
+    assert.deepEqual(JSON.parse(JSON.stringify(calls[0].posted.body)), { model: "gpt-image-2.6-sunburst-async", prompt: "lake", size: "16:9", resolution: "2k", quality: "high" });
+    assert.equal(images[0].dataUrl, "https://www.vinsen.top/api/tudou-image?url=" + encodeURIComponent(R2));
+    // The relay prices it under the plain model name, so the saved 2.6 price applies.
+    assert.deepEqual(describeRequest(new URL(calls[0].url), calls[0].posted.body), { model: "gpt-image-2.6-sunburst", spec: "2k/high", count: 1 });
+    const flare = JSON.parse(JSON.stringify(context.tudouGptImagePayload(config({ size: "auto", quality: "4k", gptImageQuality: "max" }), "p", [])));
+    assert.deepEqual(flare, { model: "gpt-image-2.6-flare-async", prompt: "p", size: "1:1", resolution: "4k", quality: "high" });
 });
 
-test("image-to-image posts the reference URLs in `image` to /images/edits", async () => {
+test("image-to-image sends the reference links in `images` with the async task", async () => {
     const { context, calls } = runtime();
     const refs = ["https://img-cdn.ai-tudou.net/i/2026/12/08/a.png", "https://img-cdn.ai-tudou.net/i/2026/12/08/b.png"];
     await context.submitTudouGptImages(config({ size: "1:1", quality: "1k" }), "mix", refs, 1);
-    assert.equal(calls[0].url, "https://api.ai-tudou.net/v1/images/edits");
-    assert.deepEqual(JSON.parse(JSON.stringify(calls[0].posted.body)), { model: "gpt-image-2.6-flare", prompt: "mix", size: "1024x1024", quality: "medium", n: 1, image: refs });
+    assert.equal(calls[0].url, "https://api.ai-tudou.net/v1/images/generations/async");
+    assert.deepEqual(JSON.parse(JSON.stringify(calls[0].posted.body)), { model: "gpt-image-2.6-flare-async", prompt: "mix", size: "1:1", resolution: "1k", quality: "medium", images: refs });
+});
+
+test("a refused async submit asks the synchronous line for the same picture", async () => {
+    for (const status of [400, 404, 409, 422, 500, 502, 503]) {
+        const { context, calls } = runtime("www.vinsen.top", () => { throw httpError(status); });
+        const images = await context.submitTudouGptImages(config({ size: "16:9", quality: "2k", gptImageQuality: "high", tudouGpt25Variant: "sunburst" }), "lake", [], 1);
+        assert.deepEqual(calls.map((c) => c.url), ["https://api.ai-tudou.net/v1/images/generations/async", "https://api.ai-tudou.net/v1/images/generations"], String(status));
+        assert.deepEqual(JSON.parse(JSON.stringify(calls[1].posted.body)), { model: "gpt-image-2.6-sunburst", prompt: "lake", size: "2048x1152", quality: "high", n: 1 });
+        assert.equal(images[0].dataUrl, "https://www.vinsen.top/api/tudou-image?url=" + encodeURIComponent(R2));
+    }
+    // with references: /images/edits, the links in `image`
+    const { context, calls } = runtime("www.vinsen.top", () => { throw httpError(503); });
+    const refs = ["https://img-cdn.ai-tudou.net/i/2026/12/08/a.png", "https://img-cdn.ai-tudou.net/i/2026/12/08/b.png"];
+    await context.submitTudouGptImages(config({ size: "1:1", quality: "1k" }), "mix", refs, 1);
+    assert.equal(calls[1].url, "https://api.ai-tudou.net/v1/images/edits");
+    assert.deepEqual(JSON.parse(JSON.stringify(calls[1].posted.body)), { model: "gpt-image-2.6-flare", prompt: "mix", size: "1024x1024", quality: "medium", n: 1, image: refs });
+    // The synchronous request is priced like the async one (same model, the catch-all price).
+    assert.equal(describeRequest(new URL(calls[1].url), calls[1].posted.body).model, "gpt-image-2.6-flare");
+});
+
+test("no second try once the task was taken, without an answer, when stopped, or on balance / sign-in / rate limits", async () => {
+    const attempt = async (asyncSubmit, signal) => {
+        const { context, calls } = runtime("www.vinsen.top", asyncSubmit);
+        const error = await context.submitTudouGptImages(config({ quality: "2k" }), "p", [], 1, signal).then(() => null, (e) => e);
+        return { error, urls: calls.map((c) => c.url) };
+    };
+    const asyncOnly = ["https://api.ai-tudou.net/v1/images/generations/async"];
+    // the task number came back, then polling failed: that task may still finish and was paid for
+    let r = await attempt((progress) => { progress({ progress: 10, stage: "generating", lwImageTask: { id: "task_1" } }); throw httpError(503); });
+    assert.equal(r.error?.response?.status, 503);
+    assert.deepEqual(r.urls, asyncOnly);
+    // no answer (network) / gateway timeout: the submit may have been taken
+    for (const status of [undefined, 504, 401, 402, 403, 429]) {
+        r = await attempt(() => { throw httpError(status); });
+        assert.ok(r.error, String(status));
+        assert.deepEqual(r.urls, asyncOnly, String(status));
+    }
+    // a failed task or another error (not a refused request)
+    r = await attempt(() => { throw new Error("图像任务失败"); });
+    assert.equal(r.error?.message, "图像任务失败");
+    assert.deepEqual(r.urls, asyncOnly);
+    // stopped by the user
+    r = await attempt(() => { throw httpError(503); }, { aborted: true });
+    assert.deepEqual(r.urls, asyncOnly);
 });
 
 test("Nano Banana goes to the async endpoint: -async model, ratio from the 15-ratio table, resolution, reference links", async () => {
@@ -137,7 +194,7 @@ test("土豆 result links (R2 and *.ai-tudou.net) are shown through our server; 
     }
 });
 
-test("the relay prices the synchronous request under the new model name", () => {
+test("the relay prices the synchronous fallback under the plain model name", () => {
     for (const path of ["generations", "edits"]) {
         const d = describeRequest(new URL(`https://api.ai-tudou.net/v1/images/${path}`), { model: "gpt-image-2.6-flare", prompt: "x", size: "2048x2048", quality: "high", n: 1 });
         assert.deepEqual(d, { model: "gpt-image-2.6-flare", spec: "high", count: 1 });
@@ -169,4 +226,15 @@ test("土豆香蕉 3 shows thinking, background and layers but not Mart's 固定
     assert.match(bundle, /isTudouNano21Model\(n\)\?"gemini-nano-banana-2\.1":isTudouNano3Model\(n\)\?"gemini-nano-banana-3":jMe\(n\)/);
     assert.match(bundle, /if\(isTudouNano3Model\(t\)\)return r==="8k"\?\.2:r==="4k"\?\.12:\.088;/);
     assert.match(bundle, /displayModel:isTudouNano21Model\(e\)\?"nano-banana-2\.1":isTudouNano3Model\(e\)\?"nano-banana-3":"nano-banana-pro"/);
+});
+
+test("this release is v1.3 and its note names the channel, not the supplier", async () => {
+    const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+    const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
+    assert.equal(block.version, "v1.3");
+    assert.equal(block.for, "index-B2KJ37fm.js?v=20261211-gptasync-01");
+    assert.match(block.items.join(""), /渠道 1 的 GPT image 2\.6/);
+    assert.doesNotMatch(block.items.join(""), /土豆|tudou|异步|async/i);
+    // The page asks for the pricing module this bundle was built with.
+    assert.match(bundle, /account-pricing\.js\?v=20261211-gptasync-01/);
 });
