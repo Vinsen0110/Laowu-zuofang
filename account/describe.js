@@ -47,8 +47,9 @@ export function describeRequest(target, payload) {
         || p.model
         || "",
     ).split("::").at(-1).trim()
-        // 土豆's async Nano Banana names ("gemini-3-pro-image-preview-async") cost the same as the plain ones.
-        .replace(/^(gemini-.+)-async$/, "$1");
+        // 土豆's async names ("gemini-3-pro-image-preview-async", "gpt-image-2.6-flare-async") cost the same
+        // as the plain ones, so they share one price.
+        .replace(/^(gemini-.+|gpt-image-2\.6-(?:flare|sunburst))-async$/, "$1");
     // Each platform reads one of these fields. When a request carries several that disagree,
     // the dearest one is charged, so an extra cheap value cannot lower the price.
     const sizes = [p.generationConfig?.imageConfig?.imageSize, p.resolution, p.imageSize, p.image_size]

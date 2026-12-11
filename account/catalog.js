@@ -15,9 +15,11 @@ const GPT_QUALITIES = ["low", "medium", "high"];
 const TUDOU_ORIGIN = "https://api.ai-tudou.net";
 
 // Tudou's request builder and prices live in the app bundle; mirrored here (CNY).
-// GPT image 2.6 (Flare and Sunburst) is a flat ¥0.025 per image at 1K, 2K and 4K
-// (OpenAI-style synchronous API since 2026-11-18; the -async models were retired).
-const TUDOU_GPT26_PRICE = 0.025;
+// GPT image 2.6 (Flare and Sunburst, async again since 2026-12-11) costs by quality and resolution:
+// low ¥0.03 / 0.03 / 0.06, medium ¥0.06 / 0.06 / 0.08, high ¥0.10 / 0.12 / 0.15 at 1K / 2K / 4K
+// (the synchronous fallback: medium ¥0.06, high ¥0.12). It is sold at one price for all of them,
+// so the table shows the dearest one users can pick.
+const TUDOU_GPT26_COST = 0.15;
 
 function row(channel, label, target, body, cost, currency) {
     const { model, spec } = describeRequest(new URL(target), body);
@@ -45,11 +47,11 @@ function tudouRows() {
     // Its 8K gets a row of its own, like Mart's (the admin table has 1K / 2K / 4K columns).
     rows.push({ ...row("tudou", "Nano Banana 3 · 8K", `${TUDOU_ORIGIN}/v1/images/generations/async`,
         { model: "gemini-nano-banana-3-async", resolution: "8k" }, 0.2, "CNY"), wide: true });
-    // 土豆 2.6 costs the same for both variants, every resolution and quality, so it has one
-    // catch-all price (spec ""), saved for Flare and, through `also`, for Sunburst. It is a
-    // fixed per-image price, so it shares the "固定" row with Mart.
+    // 土豆 2.6 is sold at one catch-all price (spec "") for both variants, every resolution and
+    // quality, saved for Flare and, through `also`, for Sunburst; it shares the "固定" row with Mart.
     rows.push({
-        ...row("tudou", "GPT Image 2.6 · 固定", `${TUDOU_ORIGIN}/v1/images/generations`, { model: "gpt-image-2.6-flare" }, TUDOU_GPT26_PRICE, "CNY"),
+        ...row("tudou", "GPT Image 2.6 · 固定", `${TUDOU_ORIGIN}/v1/images/generations/async`, { model: "gpt-image-2.6-flare-async" }, TUDOU_GPT26_COST, "CNY"),
+        costText: "¥0.03～0.15",
         also: ["gpt-image-2.6-sunburst"],
     });
     return rows;

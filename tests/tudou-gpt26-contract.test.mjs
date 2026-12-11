@@ -73,14 +73,18 @@ test("2.6 sends 1K/2K/4K and low/medium/high", () => {
     assert.equal(context.tudouResolution({ model: "tudou::nano-banana-pro", quality: "4k" }), "4k");
 });
 
-test("2.6 costs ¥0.025 per image for both variants", () => {
+// 2026-12-11 (土豆 price page): the async line costs by quality and resolution, the same for both variants.
+test("2.6 costs by quality and resolution, the same for both variants", () => {
+    const table = { low: [0.03, 0.03, 0.06], medium: [0.06, 0.06, 0.08], high: [0.1, 0.12, 0.15] };
     for (const variant of ["flare", "sunburst"]) {
-        for (const quality of ["1k", "2k"]) {
-            for (const q of ["low", "medium", "high"]) {
-                assert.equal(context.tudouImagePrice({ model: "tudou::gpt-image-2.6", quality, gptImageQuality: q, tudouGpt25Variant: variant }), 0.025);
-            }
+        for (const [q, prices] of Object.entries(table)) {
+            ["1k", "2k", "4k"].forEach((quality, i) => {
+                assert.equal(context.tudouImagePrice({ model: "tudou::gpt-image-2.6", quality, gptImageQuality: q, tudouGpt25Variant: variant }), prices[i], `${variant} ${q} ${quality}`);
+            });
         }
     }
+    // xhigh / max are sent as high; a leftover 8K as 4K
+    assert.equal(context.tudouImagePrice({ model: "tudou::gpt-image-2.6", quality: "8k", gptImageQuality: "max" }), 0.15);
 });
 
 test("saved model names pass through unchanged, and the bundle no longer knows GPT image 2.5", () => {
@@ -92,8 +96,10 @@ test("saved model names pass through unchanged, and the bundle no longer knows G
 test("土豆 2.6 has one catalog price for both variants, every resolution and quality, and no 土豆 2.5", () => {
     const rows = priceCatalog().filter((r) => r.channel === "tudou" && r.model.startsWith("gpt-image-2."));
     assert.deepEqual(rows.map(({ label, model, spec, cost, also }) => ({ label, model, spec, cost, also })), [
-        { label: "GPT Image 2.6 · 固定", model: "gpt-image-2.6-flare", spec: "", cost: 0.025, also: ["gpt-image-2.6-sunburst"] },
+        { label: "GPT Image 2.6 · 固定", model: "gpt-image-2.6-flare", spec: "", cost: 0.15, also: ["gpt-image-2.6-sunburst"] },
     ]);
+    // One price for every tier, so the table shows the range and compares the price with the dearest tier.
+    assert.equal(rows[0].costText, "¥0.03～0.15");
     // Saving it writes the same price for Sunburst; the canvas finds it for any variant / spec (4K falls back to 2K).
     const prices = withPriceAliases([{ channel: "tudou", model: rows[0].model, spec: "", price: 0.2 }]);
     assert.deepEqual(prices.map((p) => p.model), ["gpt-image-2.6-flare", "gpt-image-2.6-sunburst"]);

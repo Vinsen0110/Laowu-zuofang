@@ -48,8 +48,8 @@ function tudouRequest(config) {
     }
     if (model === "gpt-image-2.6") {
         const variant = String(config?.tudouGpt25Variant || "flare").trim().toLowerCase() === "sunburst" ? "sunburst" : "flare";
-        // Synchronous OpenAI-style request: a pixel size (not read for the price) and quality.
-        return { target: `${TUDOU_ORIGIN}/v1/images/generations`, body: { model: `${model}-${variant}`, quality: tudouQuality(config) } };
+        // Async request since 2026-12-11 (the synchronous line is only a fallback): resolution and quality.
+        return { target: `${TUDOU_ORIGIN}/v1/images/generations/async`, body: { model: `${model}-${variant}-async`, resolution, quality: tudouQuality(config) } };
     }
     if (model === "gpt-image-2" || model === "gpt-image-2-all") {
         return { target: `${TUDOU_ORIGIN}/v1/images/generations/async`, body: { model: "gpt-image-2-all", resolution, quality: tudouQuality(config) } };
