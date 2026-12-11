@@ -155,7 +155,7 @@ test("bundle uses the layer module at both generation paths and shows the label"
     assert.match(bundle, /sizes\.every\(Boolean\)&&t\(l=>lwSettleLayerNodes\(l,\{anchorId:e,ids:a,sizes\}\)\)/);
     assert.match(bundle, /function Yze\(\{node:e\}\)\{const t=lwLayerLabel\(e\)\|\|\(/);
     assert.doesNotMatch(bundle, /\(d\.width\+48\)\*\(m\+1\)/, "the old row-to-the-right placement is gone");
-    assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261211-ver-01/g) || []).length, 2);
+    assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261211-resume-01/g) || []).length, 2);
 });
 
 test("group frames stay usable while the hidden account menu (role=dialog) sits in the page", async () => {
