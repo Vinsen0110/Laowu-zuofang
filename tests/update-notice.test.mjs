@@ -124,3 +124,70 @@ test("the dialog lists the notes (escaped), and has no list when there are none"
     assert.equal(await context.__lwUpdateNotice.check(), true);
     assert.match(appended.innerHTML, /<li>新功能一<\/li><li>修好了二<\/li>/);
 });
+
+// 2026-12-11：用户定了版本号，从 v1.1 开始，每次上线加 0.1。只写在 lw-update-notes 的 version 里，
+// 更新弹窗「这次更新」右边显示新版本号，设置弹窗左下角显示当前版本。
+const notesOf = (page) => JSON.parse(page.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
+const versionParts = (version) => version.slice(1).split(".").map(Number);
+
+test("the release carries a version (v1.1 onward), shown in the update dialog", async () => {
+    const context = load();
+    const { versionInHtml, dialogHtml } = context.__lwUpdateNotice;
+    const block = notesOf(html);
+    assert.match(block.version, /^v\d+\.\d+$/, "version looks like v1.1");
+    const [major, minor] = versionParts(block.version);
+    assert.ok(major > 1 || (major === 1 && minor >= 1), "numbering starts at v1.1");
+    assert.equal(versionInHtml(html), block.version);
+    // tied to the bundle like the notes: an html whose notes are for another bundle shows no version
+    assert.equal(versionInHtml(html.replace(/(\.\/assets\/index-[^"?]+\.js\?v=)[^"]+/g, "$1next-01")), "");
+    assert.equal(versionInHtml("<html></html>"), "");
+    assert.equal(versionInHtml(html.replace(/"version": "[^"]*"/, '"version": "<b>"')), "", "only v-numbers are shown");
+
+    assert.match(dialogHtml({ notes: ["新功能"], version: "v1.2" }), /<p class="lw-update-notes-title">这次更新<span class="lw-update-ver">v1\.2<\/span><\/p>/);
+    assert.match(dialogHtml({ notes: ["新功能"] }), /<p class="lw-update-notes-title">这次更新<\/p>/);
+
+    // a real check: the new index.html's version reaches the dialog
+    let appended = null;
+    context.document.createElement = () => ({ addEventListener() {}, firstElementChild: { focus() {} }, querySelector: () => null });
+    context.document.body = { appendChild(el) { appended = el; } };
+    const next = html
+        .replace(/(\.\/assets\/index-[^"?]+\.js\?v=)[^"]+/g, "$1next-01")
+        .replace(/(id="lw-update-notes">)[\s\S]*?(<\/script>)/, `$1${JSON.stringify({ for: html.match(/\.\/assets\/(index-[^"?]+\.js)\?v=/)[1] + "?v=next-01", version: "v9.9", items: ["新功能一"] })}$2`);
+    context.fetch = async () => ({ ok: true, text: async () => next });
+    assert.equal(await context.__lwUpdateNotice.check(), true);
+    assert.match(appended.innerHTML, /这次更新<span class="lw-update-ver">v9\.9<\/span>/);
+});
+
+test("the settings dialog shows the page's own version at the bottom of its left column", async () => {
+    const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta.url), "utf8");
+    assert.match(bundle, /function lwAppVersion\(\)\{const e=globalThis\.__lwUpdateNotice\?\.version;return typeof e=="string"\?e:""\}/);
+    assert.match(bundle, /label:"\\u5E94\\u7528\\u66F4\\u65B0",onClick:\(\)=>n\("updates"\)\}\):null\s*\]\}\),\s*lwAppVersion\(\)\?y\.jsx\("div",\{className:"lw-cfg-version",children:"版本 "\+lwAppVersion\(\)\}\):null/);
+    assert.match(html, /\.laowu-config-sidebar \{\s*display: flex;\s*flex-direction: column;/);
+    const theme = await readFile(new URL("../theme.css", import.meta.url), "utf8");
+    assert.match(theme, /\.lw-cfg-version\{margin-top:auto;/);
+    // update-notice.js reads this page's own version from the notes block (it sits just above the script)
+    const context = load();
+    assert.equal(context.__lwUpdateNotice.version, "", "no notes block in the test page: no version");
+    context.document.getElementById = (id) => (id === "lw-update-notes" ? { textContent: JSON.stringify(notesOf(html)) } : null);
+    vm.runInNewContext(source, context);
+    assert.equal(context.__lwUpdateNotice.version, notesOf(html).version);
+});
+
+// 每次上线打包版本都会变；打包版本变了而版本号没跟着加，就是忘了改版本号。
+// 和 GitHub 上的 main 比（拿不到就跳过）：for 变了，version 必须比 main 上的大。
+test("a new release (new bundle version) also raises the version number", async (t) => {
+    const { execFileSync } = await import("node:child_process");
+    let mainHtml;
+    try {
+        mainHtml = execFileSync("git", ["show", "origin/main:index.html"], { cwd: new URL("..", import.meta.url), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    } catch (_) {
+        t.skip("no origin/main to compare with");
+        return;
+    }
+    const before = notesOf(mainHtml);
+    const now = notesOf(html);
+    if (!before.version || before.for === now.for) return;
+    const [a1, b1] = versionParts(before.version);
+    const [a2, b2] = versionParts(now.version);
+    assert.ok(a2 > a1 || (a2 === a1 && b2 > b1), `bundle changed (${before.for} -> ${now.for}) but version did not go up from ${before.version} (now ${now.version})`);
+});

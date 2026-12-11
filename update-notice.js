@@ -7,6 +7,8 @@
 //   <script type="application/json" id="lw-update-notes">{"for":"index-….js?v=…","items":["…"]}</script>
 // It is shown under the title, but only when "for" names the bundle that index.html loads, so a list
 // left over from an earlier release is never shown for a later one.
+// Since 12-11 the block also carries "version" (user's numbering: v1.1, then +0.1 each release);
+// the dialog shows it at the right of 「这次更新」, and the settings dialog shows the page's own.
 (function () {
   "use strict";
 
@@ -34,14 +36,25 @@
   }
   const NOTES = /<script\b[^>]*\bid="lw-update-notes"[^>]*>([\s\S]*?)<\/script>/;
   const MAX_NOTES = 6;
-  function notesInHtml(html) {
+  // The notes block, only when its "for" names the bundle this html loads.
+  function notesBlock(html) {
     const text = String(html || "");
     const match = text.match(NOTES);
-    if (!match) return [];
+    if (!match) return null;
     let data;
-    try { data = JSON.parse(match[1]); } catch (_) { return []; }
+    try { data = JSON.parse(match[1]); } catch (_) { return null; }
     const target = typeof data?.for === "string" ? data.for.trim() : "";
-    if (!target || !text.includes(`./assets/${target}"`)) return [];
+    if (!target || !text.includes(`./assets/${target}"`)) return null;
+    return data;
+  }
+  // 2026-12-11 用户定的版本号（v1.1 起，每次上线加 0.1）写在同一块里，弹窗标题行右边显示。
+  function versionInHtml(html) {
+    const version = notesBlock(html)?.version;
+    return typeof version === "string" && /^v\d+(\.\d+)*$/.test(version.trim()) ? version.trim() : "";
+  }
+  function notesInHtml(html) {
+    const data = notesBlock(html);
+    if (!data) return [];
     return (Array.isArray(data.items) ? data.items : [])
       .filter((item) => typeof item === "string" && item.trim())
       .map((item) => item.trim().slice(0, 80))
@@ -71,7 +84,7 @@
     if (dialog || checking || Date.now() < snoozeUntil) return false;
     lastCheck = Date.now();
     checking = true;
-    let changed, notes;
+    let changed, notes, version;
     try {
       const response = await fetch(new URL("./", location.href), { cache: "no-store", credentials: "same-origin" });
       if (!response.ok) return false;
@@ -79,12 +92,13 @@
       changed = changedAssets(html, loadedNow());
       if (!changed.length) return false;
       notes = notesInHtml(html);
+      version = versionInHtml(html);
     } catch (_) {
       return false;
     } finally {
       checking = false;
     }
-    show(notes);
+    show(notes, version);
     return true;
   }
 
@@ -111,7 +125,8 @@
 .lw-update h2{margin:0;text-align:center;font-size:18px;font-weight:700;line-height:26px;color:inherit}
 .lw-update-lead{margin:6px 0 0;text-align:center;color:var(--u-muted)}
 .lw-update-notes{margin:16px 0 0;padding:12px 14px 13px;border:1px solid var(--u-line);border-radius:12px;text-align:left}
-.lw-update-notes-title{margin:0 0 6px;font-size:12px;font-weight:700;line-height:18px;color:var(--u-muted)}
+.lw-update-notes-title{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 6px;font-size:12px;font-weight:700;line-height:18px;color:var(--u-muted)}
+.lw-update-ver{font-weight:600;font-variant-numeric:tabular-nums}
 .lw-update-notes ul{margin:0;padding:0;list-style:none}
 .lw-update-notes li{position:relative;padding-left:14px;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
 .lw-update-notes li+li{margin-top:4px}
@@ -170,19 +185,19 @@
     if (row) row.innerHTML = saveRowHtml(globalThis.__lwSaveStatus?.state);
   }
 
-  function notesHtml(notes) {
+  function notesHtml(notes, version) {
     if (!Array.isArray(notes) || !notes.length) return "";
-    return `<div class="lw-update-notes"><p class="lw-update-notes-title">这次更新</p><ul>${notes.map((note) => `<li>${escapeHtml(note)}</li>`).join("")}</ul></div>`;
+    return `<div class="lw-update-notes"><p class="lw-update-notes-title">这次更新${version ? `<span class="lw-update-ver">${escapeHtml(version)}</span>` : ""}</p><ul>${notes.map((note) => `<li>${escapeHtml(note)}</li>`).join("")}</ul></div>`;
   }
 
-  function dialogHtml({ busy = 0, saveState, notes = [] } = {}) {
+  function dialogHtml({ busy = 0, saveState, notes = [], version = "" } = {}) {
     return `<div class="lw-update" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="lw-update-title" aria-describedby="lw-update-lead">
 <div class="lw-update-kitties" aria-hidden="true">${KITTIES.map(([x, y, size, rot, op]) => `<i style="left:${x}%;top:${y}px;width:${size}px;height:${size}px;rotate:${rot}deg;opacity:${op}"></i>`).join("")}</div>
 <div class="lw-update-body">
 <img class="lw-update-logo" src="./kitty.png" alt="">
 <h2 id="lw-update-title">老屋作坊有新版本了</h2>
 <p class="lw-update-lead" id="lw-update-lead">刷新就能用上新版本，画布会先自动保存，不会丢失。</p>
-${notesHtml(notes)}
+${notesHtml(notes, version)}
 <ul class="lw-update-rows">
 <li data-row="save">${saveRowHtml(saveState)}</li>
 ${busy ? `<li><span class="k">生成中</span><span class="v is-warn">${ICON_BUSY}<span>${busy} 个任务未完成，刷新会中断</span></span></li>` : ""}
@@ -194,11 +209,11 @@ ${busy ? `<li><span class="k">生成中</span><span class="v is-warn">${ICON_BUS
 </div>`;
   }
 
-  function show(notes = []) {
+  function show(notes = [], version = "") {
     if (dialog) return; // never two at once: the one underneath could not be closed
     dialog = document.createElement("div");
     dialog.className = "lw-update-mask";
-    dialog.innerHTML = dialogHtml({ busy: generatingCount(), saveState: globalThis.__lwSaveStatus?.state, notes });
+    dialog.innerHTML = dialogHtml({ busy: generatingCount(), saveState: globalThis.__lwSaveStatus?.state, notes, version });
     dialog.addEventListener("click", (event) => {
       const act = event.target.closest?.("button")?.dataset.act;
       if (act === "later") later();
@@ -268,10 +283,17 @@ ${busy ? `<li><span class="k">生成中</span><span class="v is-warn">${ICON_BUS
   // Local preview only: http://127.0.0.1:4176/?update-demo opens the dialog to check its look
   // (again after opening a project, so it can be seen on top of the canvas).
   if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname || "") && new URLSearchParams(location.search || "").has("update-demo")) {
-    const demo = () => setTimeout(() => { if (!dialog) show(notesInHtml(document.documentElement.outerHTML)); }, 1500);
+    const demo = () => setTimeout(() => { if (!dialog) { const page = document.documentElement.outerHTML; show(notesInHtml(page), versionInHtml(page)); } }, 1500);
     demo();
     globalThis.addEventListener?.("hashchange", demo);
   }
 
-  globalThis.__lwUpdateNotice = { check, changedAssets, assetsInHtml, notesInHtml, dialogHtml };
+  // This page's own version (the notes block sits just above this script), for the settings dialog.
+  let version = "";
+  try {
+    const own = JSON.parse(document.getElementById?.("lw-update-notes")?.textContent || "{}").version;
+    if (typeof own === "string" && /^v\d+(\.\d+)*$/.test(own.trim())) version = own.trim();
+  } catch (_) {}
+
+  globalThis.__lwUpdateNotice = { check, changedAssets, assetsInHtml, notesInHtml, versionInHtml, dialogHtml, version };
 })();

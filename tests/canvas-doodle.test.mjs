@@ -204,12 +204,12 @@ test("bundle: saving wires the picture to its original, keeps the marks, and 按
     assert.match(bundle, /\},\[e,lwAgentCreate\]\),_u=c\.useCallback/);
     assert.match(bundle, /saveDoodle=c\.useCallback\(async\(O,K,lwInfo,lwDS\)=>\{if\(!O\?\.metadata\?\.content\|\|QM\(O\)\)return;/, "generated pictures are still refused");
     assert.match(bundle, /pv=vc&&!Ye&&!QM\(vc\)&&Yt===vc\.id\?vc:null/, "generated pictures get no hover bar, so no 涂鸦");
-    assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261211-line-01/g) || []).length, 2);
+    assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261211-ver-01/g) || []).length, 2);
 });
 
 test("the account corner sits behind the doodle dialog, so it cannot cover 按标注改图 on narrower windows", () => {
     assert.match(theme, /body:has\(\[data-doodle-editor\]\) \.lw-acct\{z-index:999\}/);
-    assert.match(html, /theme\.css\?v=20261210-polish-01/);
+    assert.match(html, /theme\.css\?v=20261211-ver-01/);
 });
 
 test("the server log takes the editor's empty-canvas reports", () => {

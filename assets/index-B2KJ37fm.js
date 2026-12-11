@@ -370,6 +370,8 @@ function runningHubRatioValue(config){
 
 function apiMartGptMode(e){return apiMartGptImageQuality(e)==="fixed"?"fixed":"official"}function apiMartGpt25Variant(e){return String(e?.apimartGpt25Variant||"flare").trim().toLowerCase()==="sunburst"?"sunburst":"flare"}function apiMartOfficialQuality(e){const t=apiMartGptImageQuality(e);return t==="fixed"?"medium":t}
 function CanvasSiteSwitcher(){const e=Wy(),t=activeSiteChannel(e);return y.jsx("div",{className:"canvas-site-control",children:y.jsxs("div",{className:"canvas-site-brand",children:[y.jsx("img",{src:"./kitty.png",alt:"",className:"canvas-site-logo"}),y.jsx("span",{className:"canvas-site-brand-name",children:"\u8001\u5C4B\u4F5C\u574A"}),y.jsxs("span",{className:"canvas-site-current-label","aria-live":"polite",children:["\u5F53\u524D\uFF1A",y.jsx("strong",{style:{background:t?.id===RUNNINGHUB_SITE_ID?"var(--lw-site-runninghub)":t?.id===TUDOU_SITE_ID?"var(--lw-site-tudou)":t?.id===APIMART_SITE_ID?"var(--lw-site-apimart)":"var(--lw-site-other)",color:"var(--lw-on-dark-text)",padding:"1px 6px",borderRadius:"4px",fontSize:"12px",fontWeight:"600"},children:t?siteDisplayName(t):"\u672A\u8BBE\u7F6E"})]})]})})}
+/* 2026-12-11 用户定的版本号（从 v1.1 开始）：只写在 index.html 的更新说明里，update-notice.js 读出来，设置弹窗左下角显示 */
+function lwAppVersion(){const e=globalThis.__lwUpdateNotice?.version;return typeof e=="string"?e:""}
 function laowuAdvancedBox(e){
   return e?y.jsxs("div",{className:"settings-advanced settings-field-wide",children:[
     y.jsx("div",{className:"settings-advanced-title",children:"GPT 图像选项"}),
@@ -418,7 +420,8 @@ E=typeof window<"u"&&!!window.oldHouseDesktop,P=async()=>{if(!(!E||r)){o(!0);try
           y.jsxs("nav",{className:"laowu-config-nav",children:[
             y.jsx("div",{className:"lw-cfg-group",children:"\u753B\u5E03"}),y.jsx(nL,{active:t==="generation",icon:y.jsx(Ig,{className:"size-4"}),label:"\u751F\u6210\u9ED8\u8BA4",onClick:()=>n("generation")}),y.jsx(nL,{active:t==="appearance",icon:y.jsx(LwCfgIcon,{name:"sun"}),label:"\u5916\u89C2",onClick:()=>n("appearance")}),y.jsx("div",{className:"lw-cfg-group",children:"\u8D26\u6237"}),y.jsx(nL,{active:t==="account",icon:y.jsx(LwCfgIcon,{name:"user"}),label:"\u8D26\u6237\u4E0E\u4F59\u989D",onClick:()=>n("account")}),globalThis.__lwIsAdmin===true?y.jsx("div",{className:"lw-cfg-group",children:"\u7BA1\u7406\u5458"}):null,globalThis.__lwIsAdmin===true?y.jsx(nL,{active:!1,icon:y.jsx(LwCfgIcon,{name:"shield"}),label:"\u6E20\u9053\u4E0E\u4EF7\u683C \u2197",onClick:()=>window.open("/admin.html","_blank","noopener")}):null,
             E?y.jsx(nL,{active:t==="updates",icon:y.jsx(qP,{className:"size-4"}),label:"\u5E94\u7528\u66F4\u65B0",onClick:()=>n("updates")}):null
-          ]})
+          ]}),
+          lwAppVersion()?y.jsx("div",{className:"lw-cfg-version",children:"版本 "+lwAppVersion()}):null
         ]
       }),
       y.jsxs("main",{

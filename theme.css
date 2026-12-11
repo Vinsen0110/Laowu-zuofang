@@ -1181,6 +1181,10 @@
 /* 2026-12-06 设置页 S1：左侧分组标题、外观/账户页的行、开关和分段按钮。 */
 .lw-cfg-group{margin:14px 12px 4px;font-size:11.5px;font-weight:600;letter-spacing:.04em;color:var(--lw-stone-500)}
 .lw-cfg-group:first-child{margin-top:4px}
+/* 2026-12-11 版本号（用户定，v1.1 起）：设置弹窗左栏最底下一行小灰字；手机上左栏变成顶部一条，放到「老屋作坊」那一行右边、关闭按钮左边 */
+.lw-cfg-version{margin-top:auto;padding:16px 8px 0;font-size:12px;line-height:16px;font-variant-numeric:tabular-nums;color:var(--lw-ui-gray-400)}
+.dark .lw-cfg-version{color:var(--lw-stone-400)}
+@media (max-width:767px){.lw-cfg-version{position:absolute;top:19px;right:56px;margin:0;padding:0}} /* 右边留出弹窗的关闭按钮 */
 .lw-cfg-rows{border:1px solid var(--lw-theme-toolbar-border);border-radius:12px;overflow:hidden}
 .lw-cfg-row{display:flex;align-items:center;gap:16px;padding:14px 16px}
 .lw-cfg-row+.lw-cfg-row{border-top:1px solid var(--lw-theme-toolbar-border)}
