@@ -34,6 +34,7 @@ import {
     deviceLogin,
     forgetDevice,
     setAvatar,
+    setAdminNote,
     setUserDisabled,
     stats,
     userFromSession,
@@ -301,6 +302,10 @@ export async function handleAccountRequest(request, { db: injectedDb } = {}) {
                 });
                 if (balance === null) throw new AccountError(400, "insufficient", "扣减后余额会小于 0");
                 return json(200, { balance: balance / 1000 });
+            }
+            if (path === "/admin/user-note" && method === "POST") {
+                const { userId, note } = await body(request);
+                return json(200, await setAdminNote(db, Number(userId), note));
             }
             if (path === "/admin/user-ledger" && method === "GET") {
                 return json(200, { items: await ledger(db, Number(url.searchParams.get("userId")), 100) });

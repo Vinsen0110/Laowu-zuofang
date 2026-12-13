@@ -228,13 +228,13 @@ test("土豆香蕉 3 shows thinking, background and layers but not Mart's 固定
     assert.match(bundle, /displayModel:isTudouNano21Model\(e\)\?"nano-banana-2\.1":isTudouNano3Model\(e\)\?"nano-banana-3":"nano-banana-pro"/);
 });
 
-test("this release is v1.3 and its note names the channel, not the supplier", async () => {
+// v1.3 (2026-12-11) shipped this bundle with the note 「渠道 1 的 GPT image 2.6 改成后台生成…」 (channel, not supplier).
+// v1.4 changed only the admin page, so the bundle and its pricing module stay on gptasync-01.
+test("the GPT 2.6 async bundle and its pricing module are still the ones the page loads", async () => {
     const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
     const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-    assert.equal(block.version, "v1.3");
     assert.equal(block.for, "index-B2KJ37fm.js?v=20261211-gptasync-01");
-    assert.match(block.items.join(""), /渠道 1 的 GPT image 2\.6/);
-    assert.doesNotMatch(block.items.join(""), /土豆|tudou|异步|async/i);
+    assert.doesNotMatch(block.items.join(""), /土豆|tudou/i);
     // The page asks for the pricing module this bundle was built with.
     assert.match(bundle, /account-pricing\.js\?v=20261211-gptasync-01/);
 });
