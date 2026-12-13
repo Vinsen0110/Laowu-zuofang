@@ -546,12 +546,16 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
   let drawerLedger = null;
   let drawerIsNew = false;
   const adj = { amount: "", note: "" };
+  let noteDraft = null; // the user note being typed in the drawer; null shows the saved one
 
   const COLS = ["tudou", "apimart", "runninghub", "grsai", "wandapi"];
   const CHANNEL_NAME = { tudou: "渠道 1", apimart: "渠道 2", runninghub: "渠道 3", grsai: "渠道 4", wandapi: "渠道 5" };
   const RES = ["1k", "2k", "4k"];
   const chName = (id) => channels.find((c) => c.id === id)?.name || id;
-  const displayName = (u) => u.customName || u.username.split("@")[0];
+  const nick = (u) => u.customName || u.username.split("@")[0];
+  // 2026-12-13: the admin's own note (who this user is; users never see it) wins over the nickname they picked.
+  const displayName = (u) => u.adminNote || nick(u);
+  const subLine = (u) => `${u.adminNote ? `昵称 ${nick(u)}，` : ""}${u.username}，ID ${u.id}`;
   const avatarOf = (u) => (typeof lwAvatarUrl === "function" ? lwAvatarUrl({ ...u, email: u.email || u.username }) : "");
   const userById = (id) => allUsers.find((u) => u.id === id) || users.find((u) => u.id === id);
   const priceKey = (r) => `${r.channel}|${r.model}|${r.spec}`;
@@ -571,6 +575,7 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
     bolt: svg('<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>'),
     layers: svg('<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/>'),
     clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+    note: svg('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>'),
     shield: svg('<path d="M12 3 4 6v6c0 4.5 3.2 8 8 9 4.8-1 8-4.5 8-9V6l-8-3Z"/>'),
     mail: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'),
     image: svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>'),
@@ -797,27 +802,29 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
   function findUser(who) {
     const w = String(who || "").trim().toLowerCase();
     if (!w) return null;
-    // The email first, then the ID; a nickname (users pick their own) only when exactly one user has it.
+    // The email first, then the ID; a note or nickname only when exactly one user has it.
     const byEmail = allUsers.find((u) => u.username.toLowerCase() === w);
     if (byEmail) return byEmail;
     const byId = allUsers.find((u) => String(u.id) === w);
     if (byId) return byId;
-    const byName = allUsers.filter((u) => displayName(u).toLowerCase() === w);
+    const byName = allUsers.filter((u) => [u.adminNote, nick(u)].some((n) => n && n.toLowerCase() === w));
     return byName.length === 1 ? byName[0] : null;
   }
-  // The list holds the newest 100 users: an older one is looked up on the server by email.
+  // The list holds the newest 100 users: an older one is looked up on the server by email or note.
   async function findUserAnywhere(who) {
     const local = findUser(who);
     if (local) return local;
     const w = String(who || "").trim().toLowerCase();
-    if (!w.includes("@")) return null;
+    if (!w) return null;
     const found = (await api("/admin/users?q=" + encodeURIComponent(w))).items || [];
-    return found.find((u) => u.username.toLowerCase() === w) || null;
+    if (w.includes("@")) return found.find((u) => u.username.toLowerCase() === w) || null;
+    const byNote = found.filter((u) => (u.adminNote || "").toLowerCase() === w);
+    return byNote.length === 1 ? byNote[0] : null;
   }
   function qaHint() {
-    if (!qa.who.trim()) return "输入邮箱或昵称，也可以从下拉列表里选";
+    if (!qa.who.trim()) return "输入邮箱、备注或昵称，也可以从下拉列表里选";
     const u = findUser(qa.who);
-    if (!u) return qa.who.includes("@") ? "列表里没有，提交时会按邮箱再查一次" : `<span class="is-err">找不到这个用户（昵称有重名时请输入邮箱）</span>`;
+    if (!u) return qa.who.includes("@") ? "列表里没有，提交时会按邮箱再查一次" : `<span class="is-err">找不到这个用户（备注或昵称有重名时请输入邮箱）</span>`;
     const amt = Number(qa.amount);
     return `${esc(displayName(u))}（${esc(u.username)}）现在 <b>${money(u.balance)}</b>${amt ? `，充值后 <b>${money(u.balance + amt)}</b>` : ""}`;
   }
@@ -859,9 +866,9 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
           <div class="panel-head"><h2>${ic("bolt")}快捷操作</h2></div>
           <form class="act" id="qa-topup" autocomplete="off">
             <span class="act-ic">${ICON.wallet}</span>
-            <div class="act-main"><h3>给用户充值</h3><p>输入邮箱或昵称，余额立即到账</p>
+            <div class="act-main"><h3>给用户充值</h3><p>输入邮箱、备注或昵称，余额立即到账</p>
               <div class="qa-row">
-                <input id="qa-who" name="who" list="user-list" placeholder="邮箱或昵称" value="${esc(qa.who)}" aria-label="充值给谁">
+                <input id="qa-who" name="who" list="user-list" placeholder="邮箱、备注或昵称" value="${esc(qa.who)}" aria-label="充值给谁">
                 <input id="qa-amount" class="w-amt" name="amount" type="number" step="0.01" placeholder="金额" value="${esc(qa.amount)}" aria-label="充值金额">
                 <button class="primary" type="submit">充值</button>
               </div>
@@ -899,14 +906,14 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
     const chip = (id, label, n) => `<button class="chip ${userFilter === id ? "is-on" : ""}" type="button" data-user-filter="${id}">${label}<span class="n">${n}</span></button>`;
     return `
       ${head("用户", "点一行，查看余额记录、调整余额或停用账号",
-        `<div class="head-tools"><span class="search">${ICON.search}<input id="user-q" placeholder="搜索邮箱或昵称" value="${esc(userQ)}" aria-label="搜索用户" autocomplete="off"></span>
+        `<div class="head-tools"><span class="search">${ICON.search}<input id="user-q" placeholder="搜索邮箱、备注或昵称" value="${esc(userQ)}" aria-label="搜索用户" autocomplete="off"></span>
          <button class="ghost" type="button" id="renumber-users" title="按注册先后把用户编号改成 1、2、3…，余额和记录都会跟着走">重新编号</button></div>`)}
       <div class="chips" style="margin-bottom:14px">${chip("all", "全部", users.length)}${chip("funded", "有余额", funded)}${chip("disabled", "已停用", disabled)}
         ${userQ ? `<span class="muted" style="margin-left:6px;font-size:13px">搜索“${esc(userQ)}”的结果</span>` : ""}</div>
       <section class="panel"><div class="table-box"><table>
         <thead><tr><th>用户</th><th class="num">余额</th><th class="num">已消费</th><th>状态</th><th>注册时间</th><th></th></tr></thead>
         <tbody>${shown.map((u) => `<tr class="click ${drawerUser === u.id ? "is-sel" : ""}" data-open-user="${u.id}" tabindex="0">
-            <td><div class="user"><img src="${esc(avatarOf(u))}" alt=""><div><div class="nm">${esc(displayName(u))}${u.role === "admin" ? '<span class="tag ink plain">管理员</span>' : ""}</div><div class="em">${esc(u.username)}，ID ${u.id}</div></div></div></td>
+            <td><div class="user"><img src="${esc(avatarOf(u))}" alt=""><div><div class="nm">${esc(displayName(u))}${u.role === "admin" ? '<span class="tag ink plain">管理员</span>' : ""}</div><div class="em">${esc(subLine(u))}</div></div></div></td>
             <td class="num"><div class="bal-cell"><span class="mini-bar"><i style="width:${Math.round(((Number(u.balance) || 0) / maxBal) * 100)}%"></i></span>${money(u.balance)}</div></td>
             <td class="num muted">${money(u.spent)}</td>
             <td>${u.disabled ? '<span class="tag off">已停用</span>' : '<span class="tag ok">正常</span>'}</td>
@@ -935,11 +942,15 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
     const self = u.id === me.id;
     return `<div class="scrim ${drawerIsNew ? "is-new" : ""}" data-close-drawer></div>
       <aside class="drawer ${drawerIsNew ? "is-new" : ""}" role="dialog" aria-modal="true" aria-labelledby="dr-title">
-        <header class="dr-head"><img src="${esc(avatarOf(u))}" alt=""><div class="dr-who"><b id="dr-title">${esc(displayName(u))}${u.role === "admin" ? '<span class="tag ink plain">管理员</span>' : ""}${u.disabled ? '<span class="tag off">已停用</span>' : ""}</b><small>${esc(u.username)}，ID ${u.id}</small></div>
+        <header class="dr-head"><img src="${esc(avatarOf(u))}" alt=""><div class="dr-who"><b id="dr-title">${esc(displayName(u))}${u.role === "admin" ? '<span class="tag ink plain">管理员</span>' : ""}${u.disabled ? '<span class="tag off">已停用</span>' : ""}</b><small>${esc(subLine(u))}</small></div>
           <button class="icon-btn" type="button" id="dr-close" data-close-drawer aria-label="关闭">${ICON.close}</button></header>
         <div class="dr-body">
           <div class="dr-stats"><div><span>当前余额</span><b>${money(u.balance)}</b></div><div><span>已消费</span><b>${money(u.spent)}</b></div></div>
           <p class="dr-meta">${esc(day(u.createdAt))} 注册，${esc(ago(u.createdAt))}</p>
+          <form class="dr-block" data-note="${u.id}" autocomplete="off">
+            <h3>${ICON.note}备注</h3>
+            <div class="dr-row"><input id="dr-unote" name="note" maxlength="30" placeholder="只有你看得到，比如 表弟、群里小王" value="${esc(noteDraft ?? u.adminNote ?? "")}" aria-label="备注"><button class="primary" type="submit">保存</button></div>
+          </form>
           <form class="dr-block" data-adjust="${u.id}" autocomplete="off">
             <h3>${ICON.wallet}调整余额</h3>
             <div class="chips">${[10, 50, 100, 200].map((n) => `<button class="chip" type="button" data-quick="${n}">+${n}</button>`).join("")}<button class="chip" type="button" data-quick="-10">-10</button></div>
@@ -960,7 +971,7 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
   function openUser(id) {
     if (!userById(id)) return;
     drawerUser = id; drawerIsNew = true; drawerLedger = null;
-    adj.amount = ""; adj.note = "";
+    adj.amount = ""; adj.note = ""; noteDraft = null;
     render();
     document.getElementById("dr-close")?.focus({ preventScroll: true });
     loadLedger(id);
@@ -1181,7 +1192,7 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
     items.push({ g: "操作", icon: ICON.refresh, label: "刷新渠道余额", run: () => { go("overview"); checkBalances({ announce: true }); } });
     items.push({ g: "操作", icon: ICON.wallet, label: "给用户充值", run: () => go("overview", "qa-who") });
     items.push({ g: "操作", icon: ICON.plus, label: "生成兑换码", run: () => go("codes", "c-amount") });
-    allUsers.forEach((u) => items.push({ g: "用户", avatar: avatarOf(u), label: displayName(u), hint: u.username, run: () => { go("users"); openUser(u.id); } }));
+    allUsers.forEach((u) => items.push({ g: "用户", avatar: avatarOf(u), label: displayName(u), hint: u.adminNote ? `${nick(u)}，${u.username}` : u.username, run: () => { go("users"); openUser(u.id); } }));
     return items.filter((i) => !t || (i.label + " " + (i.hint || "")).toLowerCase().includes(t)).slice(0, 30);
   }
   function cmdkDraw() {
@@ -1242,6 +1253,11 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
         toast(`已生成 ${lastBatch.codes.length} 个兑换码`);
         qa.codeAmount = "";
         await Promise.all([loadCodes(), loadStats()]);
+      } else if (form.dataset.note) {
+        const r = await api("/admin/user-note", { userId: Number(form.dataset.note), note: form.note.value });
+        noteDraft = null;
+        await refreshUsers();
+        toast(r.note ? `备注已保存：${r.note}` : "备注已清除");
       } else if (form.dataset.adjust) {
         const u = userById(Number(form.dataset.adjust));
         const amount = form.amount.value.trim();
@@ -1313,6 +1329,7 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
       document.querySelectorAll("[data-c-amount]").forEach((c) => c.classList.toggle("is-on", Number(c.dataset.cAmount) === Number(codeDraft.amountYuan)));
       return;
     }
+    if (t.id === "dr-unote") { noteDraft = t.value; return; }
     if (t.id === "dr-amount" || t.id === "dr-note") {
       adj[t.name] = t.value;
       const u = userById(drawerUser);

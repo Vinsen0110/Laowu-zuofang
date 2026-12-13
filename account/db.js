@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS lw_device_tokens (
 CREATE INDEX IF NOT EXISTS lw_device_tokens_user ON lw_device_tokens(user_id);
 ALTER TABLE lw_users ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT '';
 ALTER TABLE lw_users ADD COLUMN IF NOT EXISTS avatar TEXT NOT NULL DEFAULT '';
+-- 2026-12-13: a note only the admin writes and sees (who this user is); never sent to the user.
+ALTER TABLE lw_users ADD COLUMN IF NOT EXISTS admin_note TEXT NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS lw_ledger (
     id            BIGSERIAL PRIMARY KEY,
     user_id       BIGINT NOT NULL REFERENCES lw_users(id) ON DELETE CASCADE ON UPDATE CASCADE,

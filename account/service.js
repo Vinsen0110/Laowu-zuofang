@@ -371,11 +371,24 @@ export async function listUsers(db, { search = "", limit = 100 } = {}) {
         `SELECT u.*,
             COALESCE((SELECT -SUM(delta_milli) FROM lw_ledger WHERE user_id = u.id AND delta_milli < 0 AND kind = 'usage'), 0) AS spent_milli
          FROM lw_users u
-         WHERE $1 = '' OR u.username ILIKE '%' || $1 || '%' OR u.display_name ILIKE '%' || $1 || '%'
+         WHERE $1 = '' OR u.username ILIKE '%' || $1 || '%' OR u.display_name ILIKE '%' || $1 || '%' OR u.admin_note ILIKE '%' || $1 || '%'
          ORDER BY u.id DESC LIMIT $2`,
         [String(search).trim(), Math.min(Math.max(Number(limit) || 100, 1), 500)],
     );
-    return rows.map((r) => ({ ...publicUser(r), spent: milliToYuan(r.spent_milli) }));
+    // adminNote only here: publicUser (what /me, login and register hand back) never carries it.
+    return rows.map((r) => ({ ...publicUser(r), adminNote: String(r.admin_note || ""), spent: milliToYuan(r.spent_milli) }));
+}
+
+// The admin's own note on a user (e.g. who they are). Cleaned like nicknames; "" clears it.
+export const ADMIN_NOTE_MAX = 30;
+export async function setAdminNote(db, userId, raw) {
+    const note = Array.from(String(raw ?? "").replace(/[\u0000-\u001f<>]/g, "").trim()).slice(0, ADMIN_NOTE_MAX).join("").trim();
+    const id = Number(userId);
+    const rows = Number.isSafeInteger(id) && id > 0
+        ? await db.query("UPDATE lw_users SET admin_note = $2 WHERE id = $1 RETURNING admin_note", [id, note])
+        : [];
+    if (!rows[0]) throw new AccountError(404, "not_found", "这个用户不存在");
+    return { note: String(rows[0].admin_note || "") };
 }
 
 // Removes an account with its sessions and ledger. Accounts that still hold a
