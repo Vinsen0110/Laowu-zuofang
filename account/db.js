@@ -40,6 +40,8 @@ ALTER TABLE lw_users ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT
 ALTER TABLE lw_users ADD COLUMN IF NOT EXISTS avatar TEXT NOT NULL DEFAULT '';
 -- 2026-12-13: a note only the admin writes and sees (who this user is); never sent to the user.
 ALTER TABLE lw_users ADD COLUMN IF NOT EXISTS admin_note TEXT NOT NULL DEFAULT '';
+-- 2026-12-14: when the account last used the site (any signed-in request), for the admin's user list.
+ALTER TABLE lw_users ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ;
 CREATE TABLE IF NOT EXISTS lw_ledger (
     id            BIGSERIAL PRIMARY KEY,
     user_id       BIGINT NOT NULL REFERENCES lw_users(id) ON DELETE CASCADE ON UPDATE CASCADE,

@@ -134,6 +134,20 @@ async function recordFailure(db, key) {
     );
 }
 
+// When an account last used the site, for the admin's user list. Written at most once every
+// few minutes (the row read for the request already carries the old time), so ordinary requests
+// cost no extra write; a failed write never blocks the request.
+export const LAST_SEEN_EVERY_MS = 5 * 60 * 1000;
+async function touchLastSeen(db, row) {
+    const seen = row?.last_seen_at ? new Date(row.last_seen_at).getTime() : 0;
+    if (Date.now() - seen < LAST_SEEN_EVERY_MS) return;
+    try {
+        await db.query("UPDATE lw_users SET last_seen_at = now() WHERE id = $1", [row.id]);
+    } catch (error) {
+        console.error("Could not record last seen:", error?.message || error);
+    }
+}
+
 export async function login(db, { email, username, password }) {
     const name = String(email ?? username ?? "").trim().toLowerCase();
     const key = `login:${name.toLowerCase()}`;
@@ -147,6 +161,7 @@ export async function login(db, { email, username, password }) {
     }
     if (user.disabled) throw new AccountError(403, "disabled", "该账号已被停用，请联系管理员");
     await db.query("DELETE FROM lw_login_attempts WHERE key = $1", [key]);
+    await touchLastSeen(db, user);
     const token = randomBytes(32).toString("base64url");
     await db.query(
         "INSERT INTO lw_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + make_interval(days => $3))",
@@ -181,6 +196,7 @@ export async function deviceLogin(db, deviceToken) {
     const [u] = await db.query("SELECT * FROM lw_users WHERE id = $1", [hit.user_id]);
     if (!u) throw new AccountError(401, "device_expired", "免密登录已失效，请输入密码登录");
     if (u.disabled) throw new AccountError(403, "disabled", "该账号已被停用，请联系管理员");
+    await touchLastSeen(db, u);
     const token = randomBytes(32).toString("base64url");
     await db.query(
         "INSERT INTO lw_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + make_interval(days => $3))",
@@ -207,6 +223,7 @@ export async function userFromSession(db, token) {
     );
     const user = rows[0];
     if (!user || user.disabled) return null;
+    await touchLastSeen(db, user);
     // LW_ADMIN_EMAILS is the source of truth: accounts gain or lose admin as
     // soon as their email is added to or removed from it.
     const admins = adminNames();
@@ -369,14 +386,24 @@ export async function redeemCode(db, userId, rawCode) {
 export async function listUsers(db, { search = "", limit = 100 } = {}) {
     const rows = await db.query(
         `SELECT u.*,
-            COALESCE((SELECT -SUM(delta_milli) FROM lw_ledger WHERE user_id = u.id AND delta_milli < 0 AND kind = 'usage'), 0) AS spent_milli
+            COALESCE((SELECT -SUM(delta_milli) FROM lw_ledger WHERE user_id = u.id AND delta_milli < 0 AND kind = 'usage'), 0) AS spent_milli,
+            -- last use: recorded visits, or (for time before that was recorded) the last sign-in,
+            -- generation or redeemed code; admin adjustments and refunds are not the user's doing.
+            GREATEST(u.last_seen_at,
+                (SELECT max(created_at) FROM lw_sessions WHERE user_id = u.id),
+                (SELECT max(created_at) FROM lw_ledger WHERE user_id = u.id AND kind IN ('usage', 'redeem'))) AS last_active_at
          FROM lw_users u
          WHERE $1 = '' OR u.username ILIKE '%' || $1 || '%' OR u.display_name ILIKE '%' || $1 || '%' OR u.admin_note ILIKE '%' || $1 || '%'
          ORDER BY u.id DESC LIMIT $2`,
         [String(search).trim(), Math.min(Math.max(Number(limit) || 100, 1), 500)],
     );
-    // adminNote only here: publicUser (what /me, login and register hand back) never carries it.
-    return rows.map((r) => ({ ...publicUser(r), adminNote: String(r.admin_note || ""), spent: milliToYuan(r.spent_milli) }));
+    // adminNote and lastActiveAt only here: publicUser (what /me, login and register hand back) never carries them.
+    return rows.map((r) => ({
+        ...publicUser(r),
+        adminNote: String(r.admin_note || ""),
+        spent: milliToYuan(r.spent_milli),
+        lastActiveAt: r.last_active_at || null,
+    }));
 }
 
 // The admin's own note on a user (e.g. who they are). Cleaned like nicknames; "" clears it.
