@@ -103,10 +103,10 @@ test("the admin page shows the note as the name and finds users by it", async ()
     assert.equal(findUser("wang")?.id, 2);
 });
 
-test("v1.4 is the admin note release and leaves the canvas bundle alone (no update popup)", async () => {
+// v1.4 (2026-12-13) shipped the note with the canvas bundle left alone (no update popup); later
+// releases carry their own version, so only the bundle is checked here.
+test("the admin note release left the canvas bundle alone (no update popup)", async () => {
     const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
     const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-    assert.equal(block.version, "v1.4");
     assert.equal(block.for, "index-B2KJ37fm.js?v=20261211-gptasync-01");
-    assert.match(block.items.join(""), /备注/);
 });

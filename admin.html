@@ -122,7 +122,7 @@ label.check-field small{display:block;margin-top:3px;color:var(--muted);font-wei
 .chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .chip{height:28px;padding:0 11px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);color:var(--ink-2);font-size:13px;font-weight:500}
 .chip:hover:not(:disabled){border-color:var(--line-h);color:var(--ink)}
-.chip.is-on{border-color:var(--ink);background:var(--ink);color:#fff}
+.chip.is-on,.chip.is-on:hover:not(:disabled){border-color:var(--ink);background:var(--ink);color:#fff}
 .chip .n{margin-left:3px;color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
 .chip.is-on .n{color:#c9cdd4}
 .search{position:relative;display:inline-flex}
@@ -494,6 +494,13 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
     if (s < 86400 * 30) return Math.floor(s / 86400) + " 天前";
     return day(t);
   }
+  // A date with how long ago it was; past 30 days ago() is the date itself, so it is not said twice.
+  const dayAgo = (t) => { const a = ago(t), d = day(t); return a && a !== d ? `${esc(d)}<small>${esc(a)}</small>` : esc(d); };
+  const sinceText = (t) => { const a = ago(t); return a && a !== day(t) ? `，${a}` : ""; };
+  // Last use: the server's last visit, sign-in, generation or redeemed code. Admins never count as idle.
+  const IDLE_DAYS = 30;
+  const lastUse = (u) => u.lastActiveAt || null;
+  const isIdle = (u) => u.role !== "admin" && Date.now() - new Date(lastUse(u) || u.createdAt).getTime() > IDLE_DAYS * 86400000;
   const KIND = { redeem: "兑换码", admin: "管理员调整", usage: "生成消费", refund: "失败退款" };
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -901,24 +908,29 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
   function usersPage() {
     const funded = users.filter((u) => u.balance > 0).length;
     const disabled = users.filter((u) => u.disabled).length;
-    const shown = users.filter((u) => userFilter === "all" || (userFilter === "funded" ? u.balance > 0 : u.disabled));
+    const idle = users.filter(isIdle).length;
+    const shown = users.filter((u) => userFilter === "all" || (userFilter === "funded" ? u.balance > 0 : userFilter === "idle" ? isIdle(u) : u.disabled));
+    // idle list: the longest unused first, the ones to clean up
+    if (userFilter === "idle") shown.sort((a, b) => new Date(lastUse(a) || a.createdAt) - new Date(lastUse(b) || b.createdAt));
     const maxBal = Math.max(1, ...users.map((u) => Number(u.balance) || 0));
     const chip = (id, label, n) => `<button class="chip ${userFilter === id ? "is-on" : ""}" type="button" data-user-filter="${id}">${label}<span class="n">${n}</span></button>`;
     return `
       ${head("用户", "点一行，查看余额记录、调整余额或停用账号",
         `<div class="head-tools"><span class="search">${ICON.search}<input id="user-q" placeholder="搜索邮箱、备注或昵称" value="${esc(userQ)}" aria-label="搜索用户" autocomplete="off"></span>
          <button class="ghost" type="button" id="renumber-users" title="按注册先后把用户编号改成 1、2、3…，余额和记录都会跟着走">重新编号</button></div>`)}
-      <div class="chips" style="margin-bottom:14px">${chip("all", "全部", users.length)}${chip("funded", "有余额", funded)}${chip("disabled", "已停用", disabled)}
+      <div class="chips" style="margin-bottom:14px">${chip("all", "全部", users.length)}${chip("funded", "有余额", funded)}${chip("disabled", "已停用", disabled)}${chip("idle", `${IDLE_DAYS} 天没用`, idle)}
+        ${userFilter === "idle" && idle ? `<span class="muted" style="margin-left:6px;font-size:13px">最久没用的排在前面，余额为 0 的可以点进去删除</span>` : ""}
         ${userQ ? `<span class="muted" style="margin-left:6px;font-size:13px">搜索“${esc(userQ)}”的结果</span>` : ""}</div>
       <section class="panel"><div class="table-box"><table>
-        <thead><tr><th>用户</th><th class="num">余额</th><th class="num">已消费</th><th>状态</th><th>注册时间</th><th></th></tr></thead>
+        <thead><tr><th>用户</th><th class="num">余额</th><th class="num">已消费</th><th>状态</th><th>上次使用</th><th>注册时间</th><th></th></tr></thead>
         <tbody>${shown.map((u) => `<tr class="click ${drawerUser === u.id ? "is-sel" : ""}" data-open-user="${u.id}" tabindex="0">
             <td><div class="user"><img src="${esc(avatarOf(u))}" alt=""><div><div class="nm">${esc(displayName(u))}${u.role === "admin" ? '<span class="tag ink plain">管理员</span>' : ""}</div><div class="em">${esc(subLine(u))}</div></div></div></td>
             <td class="num"><div class="bal-cell"><span class="mini-bar"><i style="width:${Math.round(((Number(u.balance) || 0) / maxBal) * 100)}%"></i></span>${money(u.balance)}</div></td>
             <td class="num muted">${money(u.spent)}</td>
             <td>${u.disabled ? '<span class="tag off">已停用</span>' : '<span class="tag ok">正常</span>'}</td>
-            <td class="muted">${esc(day(u.createdAt))}<small>${esc(ago(u.createdAt))}</small></td>
-            <td class="go">${ICON.chev}</td></tr>`).join("") || `<tr><td colspan="6" class="empty">${ICON.inbox}${userQ ? "没有找到这个用户，换个关键词试试" : users.length ? "这个筛选下没有用户" : "还没有用户"}</td></tr>`}</tbody>
+            <td class="${isIdle(u) ? "muted" : ""}" title="${esc(time(lastUse(u)))}">${lastUse(u) ? esc(ago(lastUse(u))) : '<span class="muted">没用过</span>'}</td>
+            <td class="muted">${dayAgo(u.createdAt)}</td>
+            <td class="go">${ICON.chev}</td></tr>`).join("") || `<tr><td colspan="7" class="empty">${ICON.inbox}${userQ ? "没有找到这个用户，换个关键词试试" : users.length ? (userFilter === "idle" ? `没有超过 ${IDLE_DAYS} 天没用的用户` : "这个筛选下没有用户") : "还没有用户"}</td></tr>`}</tbody>
       </table></div></section>`;
   }
 
@@ -946,7 +958,7 @@ dialog::backdrop{background:rgb(29 33 41 / .32)}
           <button class="icon-btn" type="button" id="dr-close" data-close-drawer aria-label="关闭">${ICON.close}</button></header>
         <div class="dr-body">
           <div class="dr-stats"><div><span>当前余额</span><b>${money(u.balance)}</b></div><div><span>已消费</span><b>${money(u.spent)}</b></div></div>
-          <p class="dr-meta">${esc(day(u.createdAt))} 注册，${esc(ago(u.createdAt))}</p>
+          <p class="dr-meta">${esc(day(u.createdAt))} 注册${esc(sinceText(u.createdAt))}；${lastUse(u) ? `上次使用 ${esc(time(lastUse(u)))}${esc(sinceText(lastUse(u)))}` : "还没用过"}</p>
           <form class="dr-block" data-note="${u.id}" autocomplete="off">
             <h3>${ICON.note}备注</h3>
             <div class="dr-row"><input id="dr-unote" name="note" maxlength="30" placeholder="只有你看得到，比如 表弟、群里小王" value="${esc(noteDraft ?? u.adminNote ?? "")}" aria-label="备注"><button class="primary" type="submit">保存</button></div>
