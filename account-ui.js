@@ -487,7 +487,7 @@ button.lw-gate-face:hover{transform:scale(1.04)}
   function siteBalanceStack() {
     if (!siteBalances) return `<div class="lw-acct-sitestack"><span class="lw-acct-siterow is-loading">站点余额加载中…</span></div>`;
     return `<div class="lw-acct-sitestack" aria-label="站点余额">${shownBalances().map((b) => {
-      const label = `<span class="lw-acct-siterow-name">${esc(SITE_SHORT[b.id] || b.name)}</span><b>${esc(siteBalanceText(b))}</b>`;
+      const label = `<span class="lw-acct-siterow-name">${esc(SITE_SHORT[b.id] || b.name)}</span><b data-roll="site:${esc(b.id)}">${esc(siteBalanceText(b))}</b>`;
       const cls = `lw-acct-siterow ${b.status === "low" ? "is-low" : ""} ${b.status === "error" ? "is-error" : ""}`;
       const title = esc(b.message || b.detail || "");
       return b.topupUrl
@@ -1018,6 +1018,7 @@ button.lw-gate-face:hover{transform:scale(1.04)}
 
   let host = null;
 
+  let wasOpen = false;
   function render() {
     if (!host) return;
     const chip = user
@@ -1025,11 +1026,16 @@ button.lw-gate-face:hover{transform:scale(1.04)}
            <span class="lw-acct-avatar" aria-hidden="true">${avatarImg()}</span>
            ${user.role === "admin"
              ? `<span class="lw-acct-admin-tag">管理员</span>`
-             : `<span class="lw-acct-wallet" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg></span><span class="lw-acct-bal">${esc(money(user.balance))}</span>`}
+             : `<span class="lw-acct-wallet" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg></span><span class="lw-acct-bal" data-roll="acct-bal">${esc(money(user.balance))}</span>`}
          </button>${user.role === "admin" ? siteBalanceStack() : ""}`
       : `<button type="button" class="lw-acct-chip is-guest" data-act="toggle" aria-expanded="${open}">${loaded ? `<span class="lw-acct-label-text">登录 / 注册</span><span aria-hidden="true" class="lw-acct-label-short">账户</span>` : "…"}</button>`;
-    paint(host, `${chip}<div class="lw-acct-panel${user ? " is-menu" : ""}" role="dialog" aria-label="账户">${user ? userView() : guestView()}</div>`);
+    // 菜单刚打开的那一次带「从头像弹出来」的动画；开着时重画（比如余额刷新）不再重播
+    const justOpened = open && !wasOpen;
+    wasOpen = open;
+    paint(host, `${chip}<div class="lw-acct-panel${user ? " is-menu" : ""}${justOpened ? " lw-pop-in" : ""}" role="dialog" aria-label="账户">${user ? userView() : guestView()}</div>`);
     host.classList.toggle("is-open", open);
+    // 余额变了：数字一位一位滚到新值（motion.js）
+    if (window.lwRoll) host.querySelectorAll("[data-roll]").forEach((el) => lwRoll(el, el.dataset.roll));
     if (entry || document.querySelector(".startup-entry-workspace")) renderEntry(true);
   }
 

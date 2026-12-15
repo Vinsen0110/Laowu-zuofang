@@ -9,6 +9,7 @@
 <link rel="icon" type="image/png" href="./kitty.png">
 <link rel="stylesheet" href="./assets/fonts/fonts.css?v=20261210-fonts-02">
 <script src="./avatar.js?v=20261022-avatar-01"></script>
+<script src="./motion.js?v=20261215-glass-01"></script>
 <style>
 /* 老屋作坊 admin — Editorial Flagship (Style 3).
    Light paper backdrop (#f4f5f7), layered ceramic cards, recessed inset wells,
@@ -245,7 +246,7 @@ label.field .field-hint{color:var(--muted);font-weight:400;line-height:1.5}
 .combo-row{display:flex;gap:8px}
 .combo-field{position:relative;flex:1;min-width:0}
 .combo-field input{width:100%}
-.combo-drop{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:25;max-height:240px;overflow-y:auto;padding:5px;border-radius:14px;background:#fff;border:1px solid rgba(15,23,42,.12);box-shadow:var(--shadow-lift);animation:page-in .15s var(--ease)}
+.combo-drop{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:25;max-height:240px;overflow-y:auto;padding:5px;border-radius:14px;background:#fff;border:1px solid rgba(15,23,42,.12);box-shadow:var(--shadow-lift)}
 .combo-item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;height:auto;padding:8px 10px;border-radius:9px;background:transparent;color:var(--ink);font-weight:400;text-align:left;border:0;box-shadow:none}
 .combo-item:hover,.combo-item.is-cur{background:var(--brand-soft)}
 .combo-item img{width:28px;height:28px;border-radius:50%;object-fit:cover;background:var(--well);flex:0 0 auto}
@@ -504,6 +505,33 @@ dialog::backdrop{background:rgba(17,24,39,.32);backdrop-filter:blur(3px)}
   .combo-row{flex-wrap:wrap}
   .drawer{top:8px;right:8px;bottom:8px;width:calc(100vw - 16px);border-radius:18px}
 }
+/* 回弹手感（v1.9）：主要按钮按下去微缩、松手弹回；渠道「开放」开关；充值用户下拉从输入框下面弹出来 */
+button.primary,button.dark{transition:background .15s,border-color .15s,color .15s,box-shadow .15s,transform .08s,scale .5s cubic-bezier(.34,1.56,.64,1)}
+button.primary:active:not(:disabled),button.dark:active:not(:disabled){transform:none;scale:.95;transition:background .15s,border-color .15s,color .15s,box-shadow .15s,transform .08s,scale .08s ease-out}
+label.check-field.is-switch{align-items:center}
+label.check-field.is-switch input{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+label.check-field .sw{position:relative;flex:0 0 auto;width:38px;height:22px;border-radius:999px;background:#d1d5db;transition:background .2s}
+label.check-field .sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:999px;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.25);transition:left .5s cubic-bezier(.34,1.56,.64,1),width .25s cubic-bezier(.34,1.56,.64,1)}
+label.check-field input:checked+.sw{background:var(--brand)}
+label.check-field input:checked+.sw::after{left:19px}
+label.check-field:active .sw::after{width:21px}
+label.check-field:active input:checked+.sw::after{left:14px}
+label.check-field input:focus-visible+.sw{outline:2px solid var(--brand);outline-offset:2px}
+@keyframes lw-pop-in{from{opacity:0;transform:scale(.92) translateY(-6px)}to{opacity:1;transform:none}}
+.combo-drop{transform-origin:50% 0;animation:lw-pop-in .45s cubic-bezier(.34,1.56,.64,1)}
+.combo-drop.is-still{animation:none}
+/* 分段切换的跟手滑块（motion.js 负责位置和动画）：选中项的底色换成一块会滑动的 ::before，按住选中项还能拖 */
+.tabs.has-glide::before{border-radius:999px;background:#14171f;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 2px 6px rgba(15,23,42,.2)}
+.tabs.has-glide .tab.is-on{background:transparent;box-shadow:none;transition-delay:.1s}
+.tabs.is-glide-drag .tab.is-on:not(.is-glide-near){color:var(--ink-2)}
+.tabs.is-glide-drag .tab.is-on:not(.is-glide-near) svg{color:var(--faint)}
+.tabs.is-glide-drag .tab.is-on:not(.is-glide-near) .badge{background:rgba(15,23,42,.07);color:var(--ink-2)}
+.tabs.is-glide-drag .tab.is-glide-near{color:#fff}
+.tabs.is-glide-drag .tab.is-glide-near svg{color:#93c5fd}
+.tabs.is-glide-drag .tab.is-glide-near .badge{background:rgba(255,255,255,.16);color:#fff}
+.seg.has-glide::before,.dr-tabs.has-glide::before{border-radius:9px;background:#fff;box-shadow:0 1px 3px rgba(15,23,42,.1)}
+.seg.has-glide button.is-on,.dr-tabs.has-glide button.is-on{background:transparent;box-shadow:none}
+.seg.has-glide button.is-on,.tabs.has-glide .tab.is-on{cursor:grab}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
@@ -562,11 +590,13 @@ dialog::backdrop{background:rgba(17,24,39,.32);backdrop-filter:blur(3px)}
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
-  function splitMoney(n, unit = "¥", size = "is-hero") {
+  // roll：给一个名字，金额变了时整数和小数部分会一位一位滚到新值（motion.js 的 lwRoll）
+  function splitMoney(n, unit = "¥", size = "is-hero", roll = "") {
     const num = Number(n) || 0;
     const fixed = Math.round(num * 1000) % 10 ? num.toFixed(3) : num.toFixed(2);
     const [intPart, decPart] = fixed.split(".");
-    return `<span class="smoney ${size}"><span class="sm-u">${esc(unit)}</span><span>${Number(intPart).toLocaleString("zh-CN")}</span><span class="sm-d">.${decPart}</span></span>`;
+    const r = (part) => (roll ? ` data-roll="${esc(roll)}:${part}"` : "");
+    return `<span class="smoney ${size}"><span class="sm-u">${esc(unit)}</span><span${r("int")}>${Number(intPart).toLocaleString("zh-CN")}</span><span class="sm-d"${r("dec")}>.${decPart}</span></span>`;
   }
 
   async function api(path, body, method) {
@@ -781,6 +811,20 @@ dialog::backdrop{background:rgba(17,24,39,.32);backdrop-filter:blur(3px)}
     set("prices", draft.size ? String(draft.size) : null, "badge is-draft", "未保存的价格");
     set("users", String(s.users ?? allUsers.length));
     set("codes", String(s.unusedCodes ?? 0), "badge", "未使用的兑换码");
+    glideAll();
+    rollAll();
+  }
+  // 金额和数量变了：一位一位滚到新值（motion.js 的 lwRoll；同一个 data-roll 名字记着上次显示的值）
+  function rollAll() {
+    if (!window.lwRoll) return;
+    app.querySelectorAll("[data-roll]").forEach((el) => lwRoll(el, el.dataset.roll));
+  }
+  // 分段切换换成跟手滑块（motion.js 的 lwGlide）。抽屉和价格页每次重画都是新元素，key 让滑块从上次的位置接着滑。
+  function glideAll() {
+    if (!window.lwGlide) return;
+    lwGlide.attach(app.querySelector(".tabs"), { items: ":scope > .tab", active: ".is-on", key: "tabs" });
+    lwGlide.attach(app.querySelector(".dr-tabs"), { items: ":scope > button", active: ".is-on", key: "drawer-tabs" });
+    app.querySelectorAll(".seg").forEach((box) => lwGlide.attach(box, { items: ":scope > button", active: ".is-on", key: `seg:${tab}:${box.getAttribute("aria-label") || ""}` }));
   }
 
   function render() {
@@ -846,7 +890,7 @@ dialog::backdrop{background:rgba(17,24,39,.32);backdrop-filter:blur(3px)}
       </div>
       ${fuelMeter(balance, threshold, !off && state !== "no_key", state)}
       <div class="ch-bal">
-        <div class="val">${loading && balance == null ? '<span class="skel"></span>' : esc(fmtBal(balance, c.unit))}</div>
+        <div class="val"${loading && balance == null ? "" : ` data-roll="ch:${esc(c.id)}"`}>${loading && balance == null ? '<span class="skel"></span>' : esc(fmtBal(balance, c.unit))}</div>
         <div class="st">${off ? `<span class="tag">已关闭</span>` : label ? `<span class="tag ${tag}">${label}</span>` : ""}</div>
       </div>
       <div class="ch-acts">
@@ -889,7 +933,8 @@ dialog::backdrop{background:rgba(17,24,39,.32);backdrop-filter:blur(3px)}
     if (!qaComboOpen) return "";
     const q = qa.who.trim().toLowerCase();
     const list = allUsers.filter((u) => !q || [u.adminNote, nick(u), u.username, String(u.id)].some((v) => String(v || "").toLowerCase().includes(q))).slice(0, 8);
-    return `<div class="combo-drop" id="qa-combo-drop" role="listbox">${list.map((u) => `<button type="button" class="combo-item ${qa.who.trim().toLowerCase() === u.username.toLowerCase() ? "is-cur" : ""}" data-pick-qa="${esc(u.username)}">
+    const still = document.getElementById("qa-combo-drop") ? " is-still" : ""; // 已经开着、只是重新筛选：不再弹一次
+    return `<div class="combo-drop${still}" id="qa-combo-drop" role="listbox">${list.map((u) => `<button type="button" class="combo-item ${qa.who.trim().toLowerCase() === u.username.toLowerCase() ? "is-cur" : ""}" data-pick-qa="${esc(u.username)}">
       <img src="${esc(avatarOf(u))}" alt=""><span class="ci-main"><b>${esc(displayName(u))}${u.role === "admin" ? " · 管理员" : ""}</b><small>${esc(u.username)}</small></span>
       <span class="ci-bal">${money(u.balance)}</span></button>`).join("") || `<div class="empty" style="padding:18px 10px">没有匹配的用户</div>`}</div>`;
   }
@@ -944,20 +989,20 @@ dialog::backdrop{background:rgba(17,24,39,.32);backdrop-filter:blur(3px)}
           <div>
             <div class="hero-pill ${anyLow ? "is-warn" : ""}"><i></i><span>${greet()}，${esc(me.displayName || me.username)} · ${openCh.length} / ${channels.length || 5} 渠道开放中${anyLow ? "（有渠道需充值）" : ""}</span></div>
             <div class="hero-kicker">老屋作坊资金池总览（累计实收充值）</div>
-            <div class="hero-main-num">${splitMoney(topup, "¥", "is-hero")}</div>
+            <div class="hero-main-num">${splitMoney(topup, "¥", "is-hero", "ov-topup")}</div>
             <div class="hero-subline">
-              <span><i style="background:var(--brand)"></i>已消费 <b>${money(usage)}</b></span>
-              <span><i style="background:#14171f"></i>用户还剩 <b>${money(left)}</b></span>
-              <span><i style="background:#cbd5e1"></i>待兑卡密 <b>${money(unusedTotal)}</b></span>
+              <span><i style="background:var(--brand)"></i>已消费 <b data-roll="ov-usage">${money(usage)}</b></span>
+              <span><i style="background:#14171f"></i>用户还剩 <b data-roll="ov-left">${money(left)}</b></span>
+              <span><i style="background:#cbd5e1"></i>待兑卡密 <b data-roll="ov-unused">${money(unusedTotal)}</b></span>
             </div>
           </div>
           ${capitalDonutHtml(usage, left, unusedTotal)}
         </div>
         <div class="hero-strip">
           <div class="h-metric"><span>${ICON.layers}开放渠道</span><b>${openCh.map((c) => esc(c.name)).join(" · ") || "全部关闭"}</b><small>点击下方渠道跑道随时开关或改 Key</small></div>
-          <a class="h-metric is-link" href="#users"><span class="go">${ICON.ext}</span><span>${ICON.users}注册用户</span><b>${s.users ?? allUsers.length}</b><small>${idleCnt ? `${idleCnt} 个超过 ${IDLE_DAYS} 天没用` : "点击查看用户档案与备注"}</small></a>
-          <div class="h-metric"><span>${ICON.prices}累计算力消费</span><b>${money(usage)}</b><small>画布生图、视频与文本消耗总计</small></div>
-          <a class="h-metric is-link" href="#codes"><span class="go">${ICON.ext}</span><span>${ICON.codes}未使用兑换码</span><b>${s.unusedCodes ?? 0}</b><small>合计面额 ${money(unusedTotal)}，点击去发码</small></a>
+          <a class="h-metric is-link" href="#users"><span class="go">${ICON.ext}</span><span>${ICON.users}注册用户</span><b data-roll="ov-users">${s.users ?? allUsers.length}</b><small>${idleCnt ? `${idleCnt} 个超过 ${IDLE_DAYS} 天没用` : "点击查看用户档案与备注"}</small></a>
+          <div class="h-metric"><span>${ICON.prices}累计算力消费</span><b data-roll="ov-usage-total">${money(usage)}</b><small>画布生图、视频与文本消耗总计</small></div>
+          <a class="h-metric is-link" href="#codes"><span class="go">${ICON.ext}</span><span>${ICON.codes}未使用兑换码</span><b data-roll="ov-codes">${s.unusedCodes ?? 0}</b><small>合计面额 ${money(unusedTotal)}，点击去发码</small></a>
         </div>
       </section>
 
@@ -1082,8 +1127,8 @@ dialog::backdrop{background:rgba(17,24,39,.32);backdrop-filter:blur(3px)}
         <div class="dr-body">
           <div ${onLedger ? "hidden" : ""}>
             <div class="well dr-stats">
-              <div class="tile dr-stat-tile"><span>当前余额</span>${splitMoney(u.balance, "¥", "is-lg")}</div>
-              <div class="tile dr-stat-tile"><span>已消费</span>${splitMoney(u.spent, "¥", "is-lg")}</div>
+              <div class="tile dr-stat-tile"><span>当前余额</span>${splitMoney(u.balance, "¥", "is-lg", `dr-bal:${u.id}`)}</div>
+              <div class="tile dr-stat-tile"><span>已消费</span>${splitMoney(u.spent, "¥", "is-lg", `dr-spent:${u.id}`)}</div>
             </div>
             <p class="dr-meta">${esc(day(u.createdAt))} 注册${esc(sinceText(u.createdAt))}；${lastUse(u) ? `上次使用 ${esc(time(lastUse(u)))}${esc(sinceText(lastUse(u)))}` : "还没用过"}</p>
             <form class="dr-block" data-note="${u.id}" autocomplete="off">
@@ -1367,7 +1412,7 @@ dialog::backdrop{background:rgba(17,24,39,.32);backdrop-filter:blur(3px)}
         ${secret(`<input name="apiKey2" type="password" autocomplete="off" placeholder="${c.hasKey2 ? "已设置 " + esc(c.key2Preview) + "，留空不修改" : "没有可以不填"}">`, `channel:${c.id}:apiKey2`)}${c.extraKeyHint ? `<small class="field-hint">${esc(c.extraKeyHint)}</small>` : ""}</label>` : ""}
       ${c.accountIdLabel ? `<label class="field">${esc(c.accountIdLabel)}<input name="accountId" inputmode="numeric" autocomplete="off" value="${esc(c.accountId || "")}" placeholder="比如 10001"></label>` : ""}
       <label class="field">余额低于多少提醒（${esc(c.unit)}）<input name="alertThreshold" type="number" step="0.01" min="0" value="${c.alertThreshold}"></label>
-      <label class="check-field"><input name="enabled" type="checkbox" ${c.enabled === false ? "" : "checked"}><span>开放这个渠道<small>关闭后，你和用户的画布里都看不到它，也不能用它生成。</small></span></label>
+      <label class="check-field is-switch"><input name="enabled" type="checkbox" ${c.enabled === false ? "" : "checked"}><i class="sw" aria-hidden="true"></i><span>开放这个渠道<small>关闭后，你和用户的画布里都看不到它，也不能用它生成。</small></span></label>
       <div class="dlg-acts"><button class="ghost" type="button" data-close-dialog>取消</button><button class="primary" type="submit">保存</button></div>
     </form>`;
     chDialog.showModal();

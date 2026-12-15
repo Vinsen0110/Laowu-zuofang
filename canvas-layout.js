@@ -127,9 +127,24 @@
     return { root, menu: root.querySelector(".lw-l2-menu"), menuBtn: $("menu"), name: $("name"), dot: $("dot"), status: $("status"), right: root.querySelector(".lw-l2-right"), agent: $("agent"), pct: $("reset"), map: $("map") };
   }
 
+  // 工程菜单：打开时从按钮下面弹出来（lw-pop-in，theme.css），关的时候先淡出再藏起来
+  let menuOpen = false;
+  let menuTimer = 0;
   function setMenu(open) {
-    ui.menu.hidden = !open;
+    clearTimeout(menuTimer);
     ui.menuBtn.setAttribute("aria-expanded", String(open));
+    const was = menuOpen;
+    menuOpen = open;
+    if (open) {
+      ui.menu.classList.remove("lw-pop-out");
+      ui.menu.hidden = false;
+      if (!was) { ui.menu.classList.remove("lw-pop-in"); void ui.menu.offsetWidth; ui.menu.classList.add("lw-pop-in"); }
+      return;
+    }
+    if (ui.menu.hidden) return;
+    ui.menu.classList.remove("lw-pop-in");
+    ui.menu.classList.add("lw-pop-out");
+    menuTimer = setTimeout(() => { ui.menu.hidden = true; ui.menu.classList.remove("lw-pop-out"); }, 140);
   }
 
   // 换工程前，有没保存的修改就先保存（最多等 8 秒）。
@@ -152,7 +167,7 @@
     const btn = event.target.closest("button");
     if (!btn) return;
     const key = btn.dataset.l2;
-    if (key === "menu") { setMenu(ui.menu.hidden); return; }
+    if (key === "menu") { setMenu(!menuOpen); return; }
     if (key === "save") { setMenu(false); pressOld("保存"); return; }
     if (key === "import" || key === "blank") { switchProject(key); return; }
     if (key === "agent") { globalThis.__lwToggleAssistant?.(); setTimeout(sync, 50); return; }
@@ -241,9 +256,9 @@
   }
 
   document.addEventListener("click", (event) => {
-    if (ui && !ui.menu.hidden && !event.target.closest(".lw-l2-proj,.lw-l2-menu")) setMenu(false);
+    if (ui && menuOpen && !event.target.closest(".lw-l2-proj,.lw-l2-menu")) setMenu(false);
   });
-  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && ui && !ui.menu.hidden) setMenu(false); });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && ui && menuOpen) setMenu(false); });
   window.addEventListener("laowu-save-status", () => sync());
   window.addEventListener("resize", () => sync());
   new MutationObserver(() => sync()).observe(document.body, { childList: true });

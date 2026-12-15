@@ -286,8 +286,27 @@ body:has(.pointer-events-auto.flex.w-14.flex-col button:hover) .ant-tooltip{disp
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
   }
 
+  // 思考光球（.lw-orbs，样式在 theme.css）要用的「粘连」滤镜：三颗球靠近时像液体一样连在一起。
+  // 小号给 Agent 的「思考中」，大号给节点的「生成中」。
+  function addOrbFilters() {
+    if (document.getElementById("lw-orb-filters")) return;
+    const goo = (id, blur, cut) => `<filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur in="SourceGraphic" stdDeviation="${blur}" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 ${cut}" result="g"/><feComposite in="SourceGraphic" in2="g" operator="atop"/></filter>`;
+    const holder = document.createElement("div");
+    holder.innerHTML = `<svg id="lw-orb-filters" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden"><defs>${goo("lw-goo", 2.2, -7)}${goo("lw-goo-lg", 4.4, -7)}</defs></svg>`;
+    document.body.appendChild(holder.firstChild);
+  }
+
+  // 设置页左边的导航、外观里的「浅色 / 深色」：选中底色换成跟手滑块（motion.js 的 lwGlide）。
+  function glideSettings() {
+    if (!window.lwGlide) return;
+    const nav = document.querySelector(".laowu-config-nav");
+    if (nav) lwGlide.attach(nav, { items: ":scope > button", active: ".lw-bg-nav-active-bg", key: "cfg-nav", axis: "auto" });
+    document.querySelectorAll(".lw-cfg-seg").forEach((box) => lwGlide.attach(box, { items: ":scope > button", active: '[aria-pressed="true"]', key: `cfg-seg:${box.getAttribute("aria-label") || ""}` }));
+  }
+
   // This script runs from <head>; attach to the page once <body> exists.
   function start() {
+  addOrbFilters();
   watchImages();
   document.body.appendChild(tip);
   // The "?" under 设置 in the left toolbar (drawn by the bundle) opens the panel.
@@ -296,7 +315,7 @@ body:has(.pointer-events-auto.flex.w-14.flex-col button:hover) .ant-tooltip{disp
   new MutationObserver(() => {
     if (pending) return;
     pending = true;
-    requestAnimationFrame(() => { pending = false; renderEmpty(); if (tipFor && !document.contains(tipFor)) hideTip(); });
+    requestAnimationFrame(() => { pending = false; renderEmpty(); glideSettings(); if (tipFor && !document.contains(tipFor)) hideTip(); });
   }).observe(document.body, { childList: true, subtree: true });
   // The canvas registers __lwStartFromPrompt a moment after its last DOM change; check again shortly.
   setInterval(renderEmpty, 1000);
