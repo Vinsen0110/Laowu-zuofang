@@ -64,7 +64,7 @@ svg{flex:0 0 auto}
 .top{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
 .top-in{max-width:1240px;min-height:64px;margin:0 auto;padding:10px 28px;display:flex;align-items:center;justify-content:space-between;gap:20px}
 .brand{display:flex;align-items:center;gap:10px;flex:0 0 auto;text-decoration:none;white-space:nowrap}
-.brand-mark{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#14171f;color:#fff;font-size:14px;font-weight:700;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 6px rgba(15,23,42,.18)}
+.brand-mark{display:block;flex:0 0 auto;width:32px;height:32px;padding:3px;border-radius:10px;border:1px solid var(--line);background:#fff;object-fit:contain;box-shadow:var(--shadow-tile)}
 .brand-txt b{display:block;font-size:14.5px;font-weight:650;line-height:1.2}
 .brand-txt span{display:block;color:var(--faint);font-size:11px;line-height:1.2;margin-top:1px}
 .tabs{display:inline-flex;align-items:center;gap:3px;padding:4px;border-radius:999px;background:var(--well);border:1px solid rgba(15,23,42,.06);box-shadow:var(--shadow-well);max-width:100%;overflow-x:auto;scrollbar-width:none}
@@ -216,8 +216,9 @@ label.check-field small{display:block;margin-top:3px;color:var(--muted);font-wei
 .ch-row[data-state="low"]{background:#fffdf8;border-color:var(--warn-line)}
 .ch-row[data-off="1"]{opacity:.62}
 .ch-id{display:flex;align-items:center;gap:11px;min-width:0}
-.ch-emblem{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#14171f;color:#fff;flex:0 0 auto;box-shadow:0 2px 6px rgba(15,23,42,.12)}
-.ch-row[data-off="1"] .ch-emblem{background:#d1d5db;color:#4b5563;box-shadow:none}
+.ch-emblem{display:block;width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:#fff;object-fit:cover;flex:0 0 auto;box-shadow:var(--shadow-tile)}
+.ch-emblem.is-pad{padding:5px;object-fit:contain}
+.ch-row[data-off="1"] .ch-emblem{filter:grayscale(1);opacity:.45;box-shadow:none}
 .ch-title{min-width:0}
 .ch-title b{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;line-height:1.25}
 .ch-title small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -619,8 +620,8 @@ dialog::backdrop{background:rgba(17,24,39,.32);backdrop-filter:blur(3px)}
   const adj = { amount: "", note: "" };
   let noteDraft = null; // the user note being typed in the drawer; null shows the saved one
 
-  const COLS = ["tudou", "apimart", "runninghub", "grsai", "wandapi"];
-  const CHANNEL_NAME = { tudou: "渠道 1", apimart: "渠道 2", runninghub: "渠道 3", grsai: "渠道 4", wandapi: "渠道 5" };
+  const COLS = ["tudou", "apimart", "runninghub", "grsai"];
+  const CHANNEL_NAME = { tudou: "渠道 1", apimart: "渠道 2", runninghub: "渠道 3", grsai: "渠道 4" };
   const chName = (id) => channels.find((c) => c.id === id)?.name || id;
   const chEnabled = (id) => channels.find((c) => c.id === id)?.enabled !== false;
   const nick = (u) => u.customName || u.username.split("@")[0];
@@ -665,13 +666,10 @@ dialog::backdrop{background:rgba(17,24,39,.32);backdrop-filter:blur(3px)}
     film: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 10h4M17 10h4M3 14h4M17 14h4"/>'),
     text: svg('<path d="M4 7V4h16v3M9 20h6M12 4v16"/>'),
   };
-  const CH_GLYPH = {
-    tudou: '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
-    apimart: '<path d="M4 17V7l4.5 5L13 7v10"/><path d="M17 7h3v10"/>',
-    runninghub: '<polygon points="12 3 20 7.5 20 16.5 12 21 4 16.5 4 7.5 12 3"/>',
-    grsai: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h6M12 9v6"/>',
-    wandapi: '<path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8 19 13M17.8 6.2 19 5M3 21l9-9M12.2 6.2 11 5"/>',
-  };
+  // Each channel's own logo (taken from its website); logos with a transparent background get some padding.
+  const CH_LOGO = { tudou: "tudou", apimart: "apimart", runninghub: "runninghub", grsai: "grsai" };
+  const CH_LOGO_PAD = new Set(["apimart", "grsai"]);
+  const chLogo = (id) => `<img class="ch-emblem${CH_LOGO_PAD.has(id) ? " is-pad" : ""}" src="./icons/channels/${CH_LOGO[id] || "tudou"}.png?v=20261215-logo-01" alt="" draggable="false">`;
   const secret = (input, item) => `<span class="secret-wrap">${input}<button type="button" class="secret-eye" data-reveal="${item}" title="显示 / 隐藏" aria-label="显示密钥">${ICON.eye}</button></span>`;
   const ic = (name) => `<span class="ic">${ICON[name]}</span>`;
   const barcodeSvg = `<svg viewBox="0 0 88 18" width="76" height="16" style="opacity:.22;color:#111827" aria-hidden="true">${[0,4,7,12,15,19,25,28,31,37,42,45,49,54,58,63,67,71,76,81].map((x, i) => `<rect x="${x}" y="0" width="${i % 3 === 0 ? 2.6 : 1.3}" height="18" fill="currentColor"/>`).join("")}</svg>`;
@@ -710,7 +708,7 @@ dialog::backdrop{background:rgba(17,24,39,.32);backdrop-filter:blur(3px)}
   async function load() {
     me = (await api("/me")).user;
     if (!me || me.role !== "admin") {
-      app.innerHTML = `<div class="gate panel"><h1><span class="brand-mark">老</span>管理后台</h1>
+      app.innerHTML = `<div class="gate panel"><h1><img class="brand-mark" src="./kitty.png" alt="" draggable="false">管理后台</h1>
         <p class="muted">${me ? "当前账号没有管理员权限。" : "请先在老屋作坊首页登录管理员账号。"}</p>
         <p><a href="/">返回老屋作坊</a></p></div>`;
       return;
@@ -751,7 +749,7 @@ dialog::backdrop{background:rgba(17,24,39,.32);backdrop-filter:blur(3px)}
   // ---------- shell ----------
   function shell() {
     app.innerHTML = `<header class="top"><div class="top-in">
-        <a class="brand" href="#overview"><span class="brand-mark">老</span><span class="brand-txt"><b>老屋作坊</b><span>运营管理台</span></span></a>
+        <a class="brand" href="#overview"><img class="brand-mark" src="./kitty.png" alt="" draggable="false"><span class="brand-txt"><b>老屋作坊</b><span>运营管理台</span></span></a>
         <nav class="tabs" aria-label="后台页面">${TABS.map((id) => `<a class="tab" href="#${id}" data-tab="${id}">${ICON[id]}${TAB_LABEL[id]}<span data-badge="${id}" hidden></span></a>`).join("")}</nav>
         <div class="me">
           <button class="ghost kbd-btn" type="button" id="open-cmdk" aria-label="快速跳转">${ICON.search}<span>命令搜索</span><kbd>${isMac ? "⌘" : "Ctrl"}</kbd><kbd>K</kbd></button>
@@ -842,7 +840,7 @@ dialog::backdrop{background:rgba(17,24,39,.32);backdrop-filter:blur(3px)}
       : [b?.detail, threshold ? `提醒线 ${c.unit}${threshold}` : ""].filter(Boolean).join(" · ") || "运行中";
     return `<article class="ch-row" data-state="${state}" data-off="${off ? 1 : 0}">
       <div class="ch-id">
-        <span class="ch-emblem">${svg(CH_GLYPH[c.id] || CH_GLYPH.tudou, 16)}</span>
+        ${chLogo(c.id)}
         <div class="ch-title"><b>${esc(c.name)} <span class="faint" style="font-weight:450;font-size:11.5px">${esc(c.channelLabel || "")}</span></b><small title="${esc(note)}">${esc(note)}</small></div>
       </div>
       ${fuelMeter(balance, threshold, !off && state !== "no_key", state)}

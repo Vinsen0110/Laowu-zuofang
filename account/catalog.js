@@ -6,7 +6,6 @@
 import { APIMART_ORIGIN, APIMART_VIDEO_MODELS, apiMartImagePrice, apiMartImageRequestSpec, apiMartVideoImageFee, apiMartVideoOptions, apiMartVideoPrice, apiMartVideoRequestSpec, apiMartVideoResolutionLabel } from "../apimart-api.js";
 import { GRSAI_ORIGIN, grsaiImagePrice, grsaiImageRequestSpec } from "../grsai-api.js";
 import { RUNNINGHUB_ORIGIN, runningHubImagePrice, runningHubImageRequestSpec } from "../runninghub-api.js";
-import { WANDAPI_ORIGIN } from "../wandapi-api.js";
 import { describeRequest, isAdminOnlyModel } from "./relay.js";
 
 export const USD_TO_CNY = 6.7;
@@ -121,7 +120,6 @@ function textRows() {
     return [
         row("tudou", "文本 · Gemini 3.8 Flash", `${TUDOU_ORIGIN}/v1/chat/completions`, { model: "gemini-3.8-flash" }, null, "CNY"),
         row("apimart", "文本 · Gemini 3.8 Flash", `${APIMART_ORIGIN}/v1/chat/completions`, { model: "gemini-3.8-flash" }, null, "USD"),
-        row("wandapi", "文本 · Gemini 4 Hydrogen", `${WANDAPI_ORIGIN}/v1beta/models/gemini-4-hydrogen:streamGenerateContent?alt=sse`, { contents: [] }, null, "CNY"),
     ];
 }
 

@@ -6,7 +6,7 @@
         <meta name="description" content="老屋作坊创作工具" />
         <link rel="icon" type="image/png" href="./kitty.png" />
         <link rel="preload" href="./assets/index-DT58oPsm.css" as="style" crossorigin>
-        <link rel="modulepreload" href="./assets/index-B2KJ37fm.js?v=20261211-gptasync-01" crossorigin>
+        <link rel="modulepreload" href="./assets/index-B2KJ37fm.js?v=20261215-ch5-01" crossorigin>
         <link rel="preload" href="./icons/gemini.svg" as="image" type="image/svg+xml" />
         <link rel="preload" href="./icons/openai.svg" as="image" type="image/svg+xml" />
         <link rel="preload" href="./icons/bytedance.svg" as="image" type="image/svg+xml" />
@@ -138,7 +138,7 @@
                 // account's balance. Those requests go through /api/account/relay,
                 // which uses the site's own key and charges per generation.
                 var balanceKey = "Bearer lw-balance";
-                var balanceHost = /^(?:api\.ai-tudou\.net|api\.apimart\.ai|grsaiapi\.com|www\.runninghub\.ai|wandapi\.ai)$/;
+                var balanceHost = /^(?:api\.ai-tudou\.net|api\.apimart\.ai|grsaiapi\.com|www\.runninghub\.ai)$/;
                 var isBalanceTarget = function (rawUrl) {
                     try {
                         return balanceHost.test(new URL(rawUrl, location.href).hostname);
@@ -768,24 +768,24 @@
                 else document.addEventListener("DOMContentLoaded", observe, { once: true });
             })();
         </script>
-        <script type="module" crossorigin src="./assets/index-B2KJ37fm.js?v=20261211-gptasync-01"></script>
+        <script type="module" crossorigin src="./assets/index-B2KJ37fm.js?v=20261215-ch5-01"></script>
       <script type="module" src="./display-model-names.js?v=20261209-nano3-01"></script>
-      <script type="module" src="./canvas-price-table.js?v=20261210-no21-01"></script>
+      <script type="module" src="./canvas-price-table.js?v=20261215-ch5-01"></script>
       <script src="./prevent-canvas-drag-download.js?v=20260827-01"></script>
       <script src="./avatar.js?v=20261022-avatar-01"></script>
-      <script src="./account-ui.js?v=20261210-polish-01"></script>
+      <script src="./account-ui.js?v=20261215-ch5-01"></script>
       <script src="./canvas-polish.js?v=20261210-polish-01"></script>
       <script src="./canvas-health.js?v=20261206-sleep-01"></script>
       <!-- 更新提醒里「这次更新」的内容：每次上线改 items，并把 for 改成这次的打包文件版本（测试会检查）。
            version 是用户定的版本号（12-11 从 v1.1 开始），每次上线加 0.1：设置弹窗左下角和更新弹窗都显示它 -->
-      <script type="application/json" id="lw-update-notes">{"for": "index-B2KJ37fm.js?v=20261211-gptasync-01", "version": "v1.6", "items": ["管理后台界面与空间布局重做：资金池环形图、五渠道跑道、分组价格卡片、悬浮用户抽屉与票根兑换码"]}</script>
+      <script type="application/json" id="lw-update-notes">{"for": "index-B2KJ37fm.js?v=20261215-ch5-01", "version": "v1.7", "items": ["渠道 5 已下线：文本模型和 Agent 统一走渠道 2，之前选了渠道 5 的会自动换过去", "管理后台换了新图标，渠道列表显示各渠道自己的图标"]}</script>
       <script src="./update-notice.js?v=20261211-ver-01"></script>
       <script src="./winter-snow.js?v=20261207-fix-02" defer></script>
-      <script src="./canvas-assistant.js?v=20261210-polish-01" defer></script>
+      <script src="./canvas-assistant.js?v=20261215-ch5-01" defer></script>
       <script src="./canvas-layout.js?v=20261210-nodock-02" defer></script>
       <script src="./canvas-smooth-caret.js?v=20261210-polish-03" defer></script>
       <link rel="stylesheet" crossorigin href="./assets/index-DT58oPsm.css">
-      <link rel="stylesheet" href="./theme.css?v=20261211-ver-01">
+      <link rel="stylesheet" href="./theme.css?v=20261215-ch5-01">
       <link rel="stylesheet" href="./startup-entry.css?v=20261210-polish-01">
       <!-- 画布默认字体（英文 Google Sans Flex；中文 Mac 苹方、Windows 思源黑体），见文件开头说明 -->
       <link rel="stylesheet" href="./assets/fonts/fonts.css?v=20261210-fonts-02">
@@ -935,7 +935,6 @@
         .canvas-site-menu-item[data-site="apimart"] { --site: var(--lw-site-apimart); }
         .canvas-site-menu-item[data-site="runninghub"] { --site: var(--lw-site-runninghub); }
         .canvas-site-menu-item[data-site="grsai"] { --site: var(--lw-site-grsai); }
-        .canvas-site-menu-item[data-site="wandapi"] { --site: var(--lw-site-wandapi); }
         .canvas-site-menu-dot {
           width: 8px;
           height: 8px;

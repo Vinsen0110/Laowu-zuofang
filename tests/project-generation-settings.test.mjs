@@ -433,16 +433,16 @@ test("imageNodeConfig falls back to the first visible image site when activeSite
     const disabled = new Set(["tudou", "grsai"]);
     const textOnlyChannels = [
         ...channels,
-        { id: "wandapi", name: "Wand", provider: "wandapi", baseUrl: "https://wandapi.ai", apiKey: "wand-latest", models: ["gemini-4-hydrogen"] },
+        { id: "textonly", name: "Text only", provider: "textonly", baseUrl: "https://text.example", apiKey: "text-latest", models: ["gemini-4-hydrogen"] },
     ];
     const isSiteVisible = id => !disabled.has(String(id || ""));
     const scope = runtime({
         siteVisible: isSiteVisible,
         orderSiteChannels: list => list.filter(ch => isSiteVisible(ch?.id)),
-        siteImageModelNames: id => textOnlyChannels.find(site => site.id === id && site.id !== "wandapi")?.models || [],
+        siteImageModelNames: id => textOnlyChannels.find(site => site.id === id && site.id !== "textonly")?.models || [],
     });
 
-    for (const badActive of ["tudou", "wandapi"]) {
+    for (const badActive of ["tudou", "textonly"]) {
         const badConfig = { ...config("apimart"), channels: textOnlyChannels, activeSiteId: badActive, model: `${badActive}::nano-banana-pro`, imageModel: `${badActive}::nano-banana-pro` };
         const emptyMeta = scope.imageNodeConfig(badConfig, {});
         assert.equal(emptyMeta.activeSiteId, "default", `${badActive} empty metadata falls back to first visible image site`);

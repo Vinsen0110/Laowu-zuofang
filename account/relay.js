@@ -24,7 +24,6 @@ const HOSTS = [
     [/^api\.apimart\.ai$/, "apimart"],
     [/^grsaiapi\.com$/, "grsai"],
     [/^www\.runninghub\.ai$/, "runninghub"],
-    [/^wandapi\.ai$/, "wandapi"],
 ];
 
 // GPT Image and Nano Banana 3 official (usage-billed) models are for admins only. Names repeat across channels
@@ -59,23 +58,10 @@ const TEXT_RATES_CNY_PER_M = {
         "gemini-3.8-flash": [0.6 * TEXT_USD_TO_CNY, 0.06 * TEXT_USD_TO_CNY, 3.0 * TEXT_USD_TO_CNY],
         "deepseek-v4.1-flash": [0.23 * TEXT_USD_TO_CNY, 0.005 * TEXT_USD_TO_CNY, 0.91 * TEXT_USD_TO_CNY],
     },
-    wandapi: {
-        "gpt-6.2-sol": [0.8, 0.04, 4.0],
-        "gemini-4-hydrogen": [1.8, 0.09, 9.0],
-        "gemini-4-argon": [4.8, 0.24, 24.0],
-        "deepseek-flash": [0.6, 0.012, 2.4],
-    },
 };
 
 export function isUsageBilledText(channel, target, model) {
     const p = target?.pathname || "";
-    if (channel === "wandapi") {
-        if (model === "gpt-6.2-sol" || model === "deepseek-flash") return p === "/v1/responses";
-        if (model === "gemini-4-hydrogen" || model === "gemini-4-argon") {
-            return p === `/v1beta/models/${model}:generateContent` || p === `/v1beta/models/${model}:streamGenerateContent`;
-        }
-        return false;
-    }
     if (channel !== "apimart") return false;
     if (model === "gpt-6.2-sol") return p === "/v1/responses" || p === "/v1/chat/completions";
     if (model === "deepseek-v4.1-flash") return p === "/v1/chat/completions" || p === "/v1/responses";
@@ -145,14 +131,8 @@ export function computeTextUsageMilli(channel, model, usage) {
     const uncachedTokens = inputTokens - cachedTokens;
     let [inRate, cacheRate, outRate] = rate;
     if (model === "gpt-6.2-sol" && inputTokens > 272_000) {
-        if (channel === "wandapi") {
-            inRate *= 2;
-            cacheRate *= 2;
-            outRate *= 1.5;
-        } else {
-            inRate *= 2;
-            outRate *= 2;
-        }
+        inRate *= 2;
+        outRate *= 2;
     }
     const costYuan = (uncachedTokens * inRate + cachedTokens * cacheRate + outputTokens * outRate) / 1_000_000;
     return Math.max(MIN_TEXT_CHARGE_MILLI, Math.ceil(costYuan * TEXT_PRICE_MULTIPLIER * 1000));

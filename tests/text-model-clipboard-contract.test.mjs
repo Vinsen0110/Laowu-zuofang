@@ -121,7 +121,7 @@ test("Tudou and Mart text generation use Chat Completions messages (RH LLM remov
     assert.equal(apiMartBody.stream, false);
 });
 
-test("text routing supports Responses for GPT-6.2 Sol / Wand DeepSeek, Gemini native, and Chat Completions with no RH LLM", () => {
+test("text routing supports Responses for GPT-6.2 Sol, Gemini native, and Chat Completions with no RH LLM", () => {
     assert.match(bundle, /await requestResponses\(o,tW\(o,t\),n,r\)/);
     assert.match(bundle, /await requestChatCompletions\(o,tW\(o,t\),n,r\)/);
     assert.match(bundle, /\(o\.apiFormat==="gemini"&&!isTudouSite\(o\)\)\|\|\(isApiMartSite\(o\)&&\(o\.model==="gemini-4-hydrogen"\|\|o\.model==="gemini-4-argon"\)\)/);
@@ -159,14 +159,14 @@ test("requestResponses formats multimodal input and extracts output text", async
 
     const progress = [];
     const res = await req(
-        { baseUrl: "https://wandapi.ai", apiKey: "test-key", model: "deepseek-flash" },
+        { baseUrl: "https://api.apimart.ai", apiKey: "test-key", model: "gpt-6.2-sol" },
         [{ role: "user", content: [{ type: "text", text: "看图" }, { type: "image_url", image_url: { url: "data:image/png;base64,AA==" } }] }],
         (v) => progress.push(v),
     );
     assert.equal(requests.length, 1);
-    assert.equal(requests[0].url, "https://wandapi.ai/v1/responses");
+    assert.equal(requests[0].url, "https://api.apimart.ai/v1/responses");
     const body = JSON.parse(requests[0].init.body);
-    assert.equal(body.model, "deepseek-flash");
+    assert.equal(body.model, "gpt-6.2-sol");
     assert.equal(body.stream, false);
     assert.deepEqual(body.input, [{
         role: "user",
