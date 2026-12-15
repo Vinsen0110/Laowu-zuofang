@@ -10,7 +10,10 @@ import { AccountError, milliToYuan, yuanToMilli } from "./service.js";
 const TUDOU_ORIGIN = "https://api.ai-tudou.net";
 
 export const CHANNELS = [
-    { id: "tudou", name: "土豆", unit: "$", topupUrl: "https://api.ai-tudou.net/wallet", models: ["nano-banana-3", "nano-banana-pro", "gpt-image-2.6", "gemini-3.8-flash"] },
+    // 土豆 shows balances in yuan (500,000 quota = ¥1). The account balance needs the
+    // console's "system access token" (not the sk- key) plus the account's numeric user ID
+    // (sent as New-Api-User); without them only the key's quota is known.
+    { id: "tudou", name: "土豆", unit: "¥", topupUrl: "https://api.ai-tudou.net/wallet", models: ["nano-banana-3", "nano-banana-pro", "gpt-image-2.6", "gemini-3.8-flash"], extraKey: "系统访问令牌（查账户余额用，可选）", extraKeyHint: "在土豆控制台：右上头像 → 个人设置 → 安全 → Access Token 生成。不是 sk- 开头的 API Key；重新生成后旧令牌失效，要回来重填。", accountIdLabel: "土豆用户 ID（数字，和令牌一起用）" },
     { id: "apimart", name: "APIMart", unit: "$", topupUrl: "https://apimart.ai/zh/billing", models: [...APIMART_IMAGE_MODELS, ...APIMART_TEXT_MODELS, ...APIMART_VIDEO_MODELS] },
     { id: "runninghub", name: "RunningHub", unit: "$", topupUrl: "https://www.runninghub.ai/vip-rights/4", models: [...RUNNINGHUB_IMAGE_MODELS] },
     { id: "grsai", name: "Grsai", unit: "$", topupUrl: "https://grsai.com/zh/dashboard/billing", models: [...GRSAI_IMAGE_MODELS], extraKey: "账户 Token（查账户总余额用，可选）" },
@@ -33,6 +36,7 @@ CREATE TABLE IF NOT EXISTS lw_channels (
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ALTER TABLE lw_channels ADD COLUMN IF NOT EXISTS api_key2 TEXT NOT NULL DEFAULT '';
+ALTER TABLE lw_channels ADD COLUMN IF NOT EXISTS account_id TEXT NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS lw_settings (
     key        TEXT PRIMARY KEY,
     value      TEXT NOT NULL DEFAULT '',
@@ -76,6 +80,7 @@ function resolve(def, row) {
     return {
         apiKey: fromEnv || row?.api_key || "",
         apiKey2: row?.api_key2 || "",
+        accountId: row?.account_id || "",
         keySource: fromEnv ? "env" : row?.api_key ? "admin" : "",
         baseUrl: "", // provider URLs are built in
         alertThreshold: row ? Number(row.alert_threshold) : 5,
@@ -97,6 +102,9 @@ export async function listChannels(db) {
             keyPreview: maskKey(c.apiKey),
             keySource: c.keySource,
             extraKey: def.extraKey || "",
+            extraKeyHint: def.extraKeyHint || "",
+            accountIdLabel: def.accountIdLabel || "",
+            accountId: def.accountIdLabel ? c.accountId : "",
             channelLabel: CHANNEL_LABELS[def.id] || "",
             topupUrl: def.topupUrl || "",
             hasKey2: Boolean(c.apiKey2),
@@ -128,18 +136,21 @@ export async function saveChannel(db, input) {
     // apiKey / apiKey2: undefined = keep, "" = clear, otherwise replace
     const key = input?.apiKey === undefined ? null : String(input.apiKey).trim();
     const key2 = input?.apiKey2 === undefined ? null : String(input.apiKey2).trim();
+    const accountId = input?.accountId === undefined ? null : String(input.accountId).trim();
+    if (accountId && !/^\d{1,12}$/.test(accountId)) throw new AccountError(400, "bad_account_id", "用户 ID 只能填数字");
     await db.query(
-        `INSERT INTO lw_channels (id, api_key, api_key2, base_url, alert_threshold, enabled)
-         VALUES ($1, COALESCE($2, ''), COALESCE($3, ''), $4, COALESCE($5::numeric, 5), COALESCE($6::boolean, TRUE))
+        `INSERT INTO lw_channels (id, api_key, api_key2, base_url, alert_threshold, enabled, account_id)
+         VALUES ($1, COALESCE($2, ''), COALESCE($3, ''), $4, COALESCE($5::numeric, 5), COALESCE($6::boolean, TRUE), COALESCE($7, ''))
          ON CONFLICT (id) DO UPDATE SET
            api_key = COALESCE($2, lw_channels.api_key),
            api_key2 = COALESCE($3, lw_channels.api_key2),
+           account_id = COALESCE($7, lw_channels.account_id),
            base_url = $4,
            -- ::numeric: with the literal 5 above Postgres would read $5 as an integer and reject 0.5.
            alert_threshold = COALESCE($5::numeric, lw_channels.alert_threshold),
            enabled = COALESCE($6::boolean, lw_channels.enabled),
            updated_at = now()`,
-        [id, key, key2, baseUrl, input?.alertThreshold === undefined ? null : threshold, input?.enabled === undefined ? null : Boolean(input.enabled)],
+        [id, key, key2, baseUrl, input?.alertThreshold === undefined ? null : threshold, input?.enabled === undefined ? null : Boolean(input.enabled), accountId],
     );
     return (await listChannels(db)).find((c) => c.id === id);
 }
@@ -176,6 +187,7 @@ async function queryBalance(id, cfg, fetchImpl, signal) {
     }
     if (id === "tudou") {
         const origin = String(cfg.baseUrl || TUDOU_ORIGIN).replace(/\/+$/, "").replace(/\/v1$/i, "").replace(/\/api$/i, "");
+        if (cfg.apiKey2) return tudouAccountBalance(origin, cfg.apiKey2, cfg.accountId, fetchImpl, signal);
         const res = await fetchImpl(`${origin}/api/usage/token/`, {
             headers: { Accept: "application/json", Authorization: `Bearer ${cfg.apiKey}` },
             signal,
@@ -183,12 +195,37 @@ async function queryBalance(id, cfg, fetchImpl, signal) {
         const payload = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(payload?.message || payload?.error?.message || `查询失败（HTTP ${res.status}）`);
         const data = payload?.data && typeof payload.data === "object" ? payload.data : payload;
-        if (payload?.unlimited_quota === true || data?.unlimited_quota === true) return { balance: -1, detail: "无限额度" };
+        if (payload?.unlimited_quota === true || data?.unlimited_quota === true) return { balance: -1, detail: "Key 不限额，填系统访问令牌可看账户余额" };
         const raw = Number(data?.total_available ?? data?.quota);
         if (!Number.isFinite(raw)) throw new Error("土豆余额接口没有返回可用额度");
         return { balance: raw / 5e5, detail: "令牌额度" };
     }
     throw new Error("这个渠道暂不支持自动查询余额");
+}
+
+// 土豆 account balance: GET /api/user/self with the system access token returns the raw
+// quota; GET /api/status (public) says how much quota is one unit. Yuan = quota / quota_per_unit
+// * usd_exchange_rate (the site's display currency is CNY with rate 1, so 500,000 = ¥1).
+// The site also requires the account's user ID in New-Api-User (checked 2026-12-15; its doc
+// doesn't say so: without it the reply is "New-Api-User header not provided").
+async function tudouAccountBalance(origin, accessToken, accountId, fetchImpl, signal) {
+    if (!accountId) throw new Error("还没填土豆用户 ID，填上才能查账户余额");
+    const [selfRes, statusRes] = await Promise.all([
+        fetchImpl(`${origin}/api/user/self`, { headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}`, "New-Api-User": accountId }, signal }),
+        fetchImpl(`${origin}/api/status`, { headers: { Accept: "application/json" }, signal }).catch(() => null),
+    ]);
+    const self = await selfRes.json().catch(() => ({}));
+    if (!selfRes.ok || self?.success === false) {
+        throw new Error(self?.message || self?.error?.message || `查询失败（HTTP ${selfRes.status}），请检查系统访问令牌`);
+    }
+    const quota = Number(self?.data?.quota);
+    if (!Number.isFinite(quota)) throw new Error("土豆账户接口没有返回可用额度");
+    const status = statusRes?.ok ? await statusRes.json().catch(() => ({})) : {};
+    const perUnit = Number(status?.data?.quota_per_unit);
+    const rate = Number(status?.data?.usd_exchange_rate);
+    const yuan = (q) => (q / (perUnit > 0 ? perUnit : 5e5)) * (rate > 0 ? rate : 1);
+    const used = Number(self?.data?.used_quota);
+    return { balance: yuan(quota), detail: Number.isFinite(used) ? `账户余额，累计用 ¥${yuan(used).toFixed(2)}` : "账户余额" };
 }
 
 // Queries upstream balances; pass `ids` to refresh only those channels.
