@@ -23,8 +23,8 @@ test("site displays known providers first without mutating stored channels", () 
         { id: "apimart", name: "Mart" },
     ];
 
-    // 渠道 1-5: Tudou, Mart, RH, Grsai, WandAPI
-    assert.deepEqual(SITE_DISPLAY_ORDER, ["tudou", "apimart", "runninghub", "grsai", "wandapi"]);
+    // 渠道 1-4: Tudou, Mart, RH, Grsai (the fifth channel was removed 2026-12-15)
+    assert.deepEqual(SITE_DISPLAY_ORDER, ["tudou", "apimart", "runninghub", "grsai"]);
     assert.deepEqual(orderSiteChannels(channels).map(({ name }) => name), ["Tudou", "Mart", "RH", "Grsai", "Custom"]);
     assert.deepEqual(channels.map(({ name }) => name), ["Custom", "Tudou", "RH", "Grsai", "Mart"]);
     assert.deepEqual(

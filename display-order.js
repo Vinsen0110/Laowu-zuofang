@@ -1,10 +1,10 @@
 // Keep the visible site selector aligned with the user's preferred workflow.
 // Sites with their own reference upload first; Grsai (references sent as the picture itself) last.
-export const SITE_DISPLAY_ORDER = ["tudou", "apimart", "runninghub", "grsai", "wandapi"];
+export const SITE_DISPLAY_ORDER = ["tudou", "apimart", "runninghub", "grsai"];
 
 // Users see numbered channels instead of provider names; admins see the real names.
-export const SITE_CHANNEL_LABELS = { tudou: "渠道 1", apimart: "渠道 2", runninghub: "渠道 3", grsai: "渠道 4", wandapi: "渠道 5" };
-export const SITE_CHANNEL_NOTES = { tudou: "推荐 · 性价比高", apimart: "便宜", grsai: "备用", runninghub: "最稳定 · 价格较高", wandapi: "文本 / Agent" };
+export const SITE_CHANNEL_LABELS = { tudou: "渠道 1", apimart: "渠道 2", runninghub: "渠道 3", grsai: "渠道 4" };
+export const SITE_CHANNEL_NOTES = { tudou: "推荐 · 性价比高", apimart: "便宜", grsai: "备用", runninghub: "最稳定 · 价格较高" };
 
 // Sites only the admin sees (none for now).
 export const ADMIN_ONLY_SITES = new Set();

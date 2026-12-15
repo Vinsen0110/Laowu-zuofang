@@ -1,7 +1,6 @@
 // 老屋 Agent — right-side chat panel for the canvas.
-// Talks to five models through the balance relay (WandAPI by default, or Mart when
-// the global text site is set to Mart; index.html reroutes "Bearer lw-balance" requests
-// to /api/account/relay). Pictures go to every model, videos only to Gemini — for
+// Talks to five models through the balance relay (channel 2; index.html reroutes
+// "Bearer lw-balance" requests to /api/account/relay). Pictures go to every model, videos only to Gemini — for
 // GPT / DeepSeek a Gemini 3.8 Flash first watches the video and its description is passed on.
 // Chats are kept per project in this browser and in the project folder.
 // Enabled for all logged-in users on the canvas.
@@ -264,24 +263,17 @@
   // ---------- the three request formats
   // Conversation: [{ role: "user" | "assistant", text, media: [{ kind: "image" | "video", mime, data }] }]
   // Errors from the model service can name the supplier or its addresses: users see a plain message.
-  const SUPPLIER = /apimart|getapib|runninghub|ai-?tudou|tudou|grsai|wandapi|fastai|openai\.com|googleapis|deepseek\.com|https?:\/\/|api[ _-]?key|sk-[a-z0-9]/i;
+  const SUPPLIER = /apimart|getapib|runninghub|ai-?tudou|tudou|grsai|fastai|openai\.com|googleapis|deepseek\.com|https?:\/\/|api[ _-]?key|sk-[a-z0-9]/i;
   const publicError = (message) => {
     const text = String(message || "").trim();
     if (!text) return "出错了，请稍后再试";
     return SUPPLIER.test(text) ? "服务暂时出错，请稍后再试" : text.slice(0, 200);
   };
-  const agentSite = () => (canvasApi()?.textSite?.() === "wandapi" ? "wandapi" : "apimart");
-  const availableModels = () => (agentSite() === "wandapi" ? MODELS.filter((m) => m.id !== "gemini-3.8-flash") : MODELS);
-  const defaultAgentModel = () => {
-    const list = availableModels();
-    return list.find((m) => m.id === (agentSite() === "wandapi" ? "gemini-4-hydrogen" : "gemini-3.8-flash")) || list[0];
-  };
-  const agentRoute = (model) => {
-    const site = agentSite();
-    if (site === "apimart") return { site, origin: "https://api.apimart.ai", modelId: model.id, api: model.api };
-    const isDeepSeek = model.id === "deepseek-v4.1-flash";
-    return { site: "wandapi", origin: "https://wandapi.ai", modelId: isDeepSeek ? "deepseek-flash" : model.id, api: isDeepSeek ? "responses" : model.api };
-  };
+  // 2026-12-15: the Agent only runs on channel 2 (the old second text channel was removed).
+  const agentSite = () => "apimart";
+  const availableModels = () => MODELS;
+  const defaultAgentModel = () => MODELS.find((m) => m.id === "gemini-3.8-flash") || MODELS[0];
+  const agentRoute = (model) => ({ site: "apimart", origin: "https://api.apimart.ai", modelId: model.id, api: model.api });
   async function post(origin, path, body, signal) {
     const r = await fetch(origin + path, { method: "POST", headers: AUTH, body: JSON.stringify(body), signal });
     const raw = await r.text();
@@ -742,7 +734,7 @@
           catch (e) { if (ctl.signal.aborted) throw e; s.state = "err"; s.meta = e.message; notes.push(`${label} 读取失败`); continue; }
           if (active.video) { user.media.push({ kind: "video", ...part }); notes.push(`${label} 是附带的视频${prompt}`); continue; }
           // GPT / DeepSeek cannot watch videos: Gemini watches it and describes it.
-          const helperId = agentSite() === "wandapi" ? "gemini-4-hydrogen" : VIDEO_HELPER;
+          const helperId = VIDEO_HELPER;
           const helper = MODELS.find((m) => m.id === helperId) || active;
           const w = step(`${helper.name} 观看 ${label}`, "这个模型不能直接看视频");
           const seen = await callModel(helper, [{ role: "user", text: `请详细描述这段视频，供另一个 AI 使用：按时间顺序写出画面、主体、动作、镜头运动、光线色调、风格和声音，最后给出一段可直接用于生成类似视频的中文提示词。用户的要求是：${text || "反推提示词"}`, media: [part] }], ctl.signal, "你是视频分析助手，只输出对视频的客观描述和提示词。");

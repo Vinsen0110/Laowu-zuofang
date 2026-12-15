@@ -38,7 +38,6 @@ test("records read by the price table's model names, never the supplier's", () =
         ["usage", "apimart MiniMax-H3-Max 1080p 8秒 +2张图", -5, { tag: "扣费", title: "MiniMax H3-Max · 1080p", detail: "8 秒 · 参考图 2 张" }],
         ["refund", "apimart MiniMax-H3-Max 1080p 8秒 +2张图（平台返回 500）", 5, { tag: "退回", title: "MiniMax H3-Max · 1080p", detail: "生成失败 · 8 秒 · 参考图 2 张" }],
         ["usage", "apimart gpt-image-2.6-ext 2k", -0.4, { tag: "扣费", title: "GPT Image 2.6 · 2K", detail: "" }],
-        ["usage", "wandapi gemini-4-hydrogen 文本", -0.01, { tag: "扣费", title: "Gemini 4 Hydrogen · 对话", detail: "" }],
         ["usage", "runninghub rhart-image-n-pro 2k", -0.7, { tag: "扣费", title: "Nano Banana Pro · 2K", detail: "" }],
         // A model no longer in the price table still gets a plain name.
         ["usage", "tudou gpt-image-2 1k/low", -0.08, { tag: "扣费", title: "GPT Image 2 · 1K · Low", detail: "" }],

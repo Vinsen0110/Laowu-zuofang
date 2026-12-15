@@ -324,7 +324,7 @@ test("/sites tells every visitor which channels the admin switched off (and hide
         // Once one channel has an API key, unkeyed channels are hidden from guests/users, but visible to admins.
         await saveChannel(db, { id: "apimart", enabled: true, apiKey: "sk-mart-key" });
         const guest = await (await call("/sites")).json();
-        assert.ok(guest.disabled.includes("wandapi") && guest.disabled.includes("grsai"));
+        assert.ok(guest.disabled.includes("runninghub") && guest.disabled.includes("grsai"));
         assert.ok(!guest.disabled.includes("apimart"));
 
         const adminRes = await (await call("/sites", { cookie: bossCookie })).json();
