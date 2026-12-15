@@ -54,11 +54,12 @@ test("admin page shows each channel's own logo and the kitty mark", async () => 
     }
 });
 
-// v1.7 shipped these notes; v1.8 only changed the admin page, so the bundle and `for` stay.
+// Every release: the notes name channel numbers only, and `for` is the bundle the page really loads.
 test("update notes name channel numbers only and match the bundle the page loads", async () => {
     const html = await read("index.html");
     const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-    assert.equal(block.for, "index-B2KJ37fm.js?v=20261215-ch5-01");
-    assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261215-ch5-01/g) || []).length, 2);
+    const loaded = html.match(/src="\.\/assets\/(index-B2KJ37fm\.js\?v=[^"]+)"/)[1];
+    assert.equal(block.for, loaded);
+    assert.equal(html.split(`./assets/${loaded}`).length - 1, 2, "modulepreload and script load the same bundle");
     assert.doesNotMatch(block.items.join(""), /土豆|tudou|apimart|mart|runninghub|grsai|wand/i);
 });

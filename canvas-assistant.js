@@ -89,9 +89,9 @@
 .lw-as-meta{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--as-muted)}
 .lw-as-meta button{padding:0;border:0;background:none;font-size:11px;color:var(--as-muted)}
 .lw-as-meta button:hover{color:var(--as-ink)}
-.lw-as-typing{display:inline-flex;gap:4px;padding:6px 0}
-.lw-as-typing i{width:6px;height:6px;border-radius:50%;background:var(--as-muted);animation:lw-as-blink 1.2s infinite}
-.lw-as-typing i:nth-child(2){animation-delay:.2s}.lw-as-typing i:nth-child(3){animation-delay:.4s}
+.lw-as-typing{display:inline-flex;align-items:center;padding:4px 0}
+.lw-as .lw-orbs{--orb:var(--as-accent)}
+.lw-as-steps li.is-think{grid-template-columns:30px 1fr;column-gap:6px}
 .lw-as-suggest{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:6px}
 .lw-as-suggest button{height:28px;padding:0 10px;border:1px solid var(--as-line);border-radius:999px;background:var(--as-bg);font-size:12px;color:var(--as-muted)}
 .lw-as-suggest button:hover{border-color:var(--as-ink);color:var(--as-ink)}
@@ -171,8 +171,7 @@
 .dark .lw-as-edge:hover{color:var(--lw-cool-gray-60)}
 .dark .lw-as img.is-invert{filter:invert(1)}
 @keyframes lw-as-spin{to{transform:rotate(360deg)}}
-@keyframes lw-as-blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
-@media (prefers-reduced-motion:reduce){.lw-as,.lw-as-steps .s-run,.lw-as-typing i{transition:none;animation:none}}
+@media (prefers-reduced-motion:reduce){.lw-as,.lw-as-steps .s-run{transition:none;animation:none}}
 `;
   const style = document.createElement("style");
   style.textContent = css;
@@ -668,7 +667,9 @@
       : `<span class="hint">${I.box}在画布上框选或点选节点，就会引用到这里</span>`;
   };
   const SUGGEST = ["把引用的视频反推成提示词", "分析这张图的构图和光线", "帮我写 3 个不同风格的生图提示词"];
-  const stepHtml = (s) => `<li><span class="${s.state === "run" ? "s-run" : s.state === "err" ? "s-err" : "s-ok"}">${s.state === "run" ? I.run : s.state === "err" ? I.bad : I.ok}</span><span class="s-name">${esc(s.name)}</span>${s.meta ? `<span class="s-meta">${esc(s.meta)}</span>` : ""}</li>`;
+  // 「某某 思考中」这一步用思考光球（theme.css 的 .lw-orbs），其他还在跑的步骤仍是转圈
+  const ORBS = `<span class="lw-orbs" aria-hidden="true"><i></i><i></i><i></i></span>`;
+  const stepHtml = (s) => s.think && s.state === "run" ? `<li class="is-think">${ORBS}<span class="s-name">${esc(s.name)}</span></li>` : `<li><span class="${s.state === "run" ? "s-run" : s.state === "err" ? "s-err" : "s-ok"}">${s.state === "run" ? I.run : s.state === "err" ? I.bad : I.ok}</span><span class="s-name">${esc(s.name)}</span>${s.meta ? `<span class="s-meta">${esc(s.meta)}</span>` : ""}</li>`;
   const renderMessages = () => {
     if (longTipEl) longTipEl.hidden = chat.messages.length < 16;
     if (!chat.messages.length) {
@@ -687,7 +688,7 @@
       const who = MODELS.find((x) => x.id === m.model) || model;
       const usageText = isAdmin && m.usage ? `输入 ${Number(m.usage.input) || "?"}${Number(m.usage.cached) ? `（缓存 ${Number(m.usage.cached)}）` : ""} · 输出 ${Number(m.usage.output) || "?"} token` : "";
       const metaHtml = (usageText || m.text) ? `<div class="lw-as-meta"><span>${usageText}</span>${m.text ? `<button type="button" data-copy="${i}">复制</button>` : ""}</div>` : "";
-      return `<div class="lw-as-msg lw-as-bot"><div class="lw-as-who">${modelIcon(who)}${who.name}</div>${m.steps?.length ? `<ul class="lw-as-steps">${m.steps.map(stepHtml).join("")}</ul>` : ""}${m.pending ? `<span class="lw-as-typing"><i></i><i></i><i></i></span>` : ""}${m.error ? `<div class="lw-as-error">${esc(m.error)}</div>` : ""}${m.text ? `<div class="lw-as-text">${format(m.text)}</div>` : ""}${(m.confirms || []).map((c, ci) => confirmHtml(c, i, ci)).join("")}${metaHtml}</div>`;
+      return `<div class="lw-as-msg lw-as-bot"><div class="lw-as-who">${modelIcon(who)}${who.name}</div>${m.steps?.length ? `<ul class="lw-as-steps">${m.steps.map(stepHtml).join("")}</ul>` : ""}${m.pending && !m.steps?.some((s) => s.state === "run") ? `<span class="lw-as-typing" role="status" aria-label="思考中">${ORBS}</span>` : ""}${m.error ? `<div class="lw-as-error">${esc(m.error)}</div>` : ""}${m.text ? `<div class="lw-as-text">${format(m.text)}</div>` : ""}${(m.confirms || []).map((c, ci) => confirmHtml(c, i, ci)).join("")}${metaHtml}</div>`;
     }).join("");
     if (atBottom) bodyEl.scrollTop = bodyEl.scrollHeight;
   };
@@ -714,7 +715,7 @@
     renderMessages();
     const ctl = new AbortController();
     setRunning(ctl);
-    const step = (name, meta) => { const s = { name, meta, state: "run" }; reply.steps.push(s); renderMessages(); return s; };
+    const step = (name, meta, think) => { const s = { name, meta, state: "run", ...(think ? { think: true } : {}) }; reply.steps.push(s); renderMessages(); return s; };
     try {
       // What the model is told about the references, and the pictures/videos themselves.
       const notes = [];
@@ -748,7 +749,7 @@
       const convo = chat.messages.filter((m) => m !== reply).map((m) => ({ role: m.role, text: m.role === "user" ? [m === user ? m.context : "", m.text].filter(Boolean).join("\n\n") : m.text, media: m === user ? m.media : [] }));
       const session = makeSession(active, convo, SYSTEM, TOOL_DEFS);
       for (let round = 0; round < 8; round++) {
-        const think = step(`${active.name} 思考中`);
+        const think = step(`${active.name} 思考中`, undefined, true);
         const out = await session.step(ctl.signal);
         reply.steps.splice(reply.steps.indexOf(think), 1);
         if (out.text) reply.text = out.text;

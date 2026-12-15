@@ -1201,3 +1201,54 @@
 /* 涂鸦画板打开时，右上角头像和余额栏退到遮罩后面（和画布一起变暗），
    不然窗口不够宽时会盖住画板右上的「按标注改图」和关闭按钮。 */
 body:has([data-doodle-editor]) .lw-acct{z-index:999}
+
+/* ---------- 思考光球（2026-12-15，v1.9）：Agent「思考中」、节点「生成中」 ----------
+   三颗小球绕着转，靠近时像液体一样粘在一起（粘连靠 canvas-polish.js 放进页面的 #lw-goo 滤镜）。
+   颜色跟 --orb 走：生图节点粉色、视频节点蓝色、Agent 品牌蓝。 */
+.lw-orbs { --orb: var(--lw-brand-blue-500); position: relative; display: inline-block; flex: none; width: 3.3em; height: 2.4em; font-size: 9px; vertical-align: middle; filter: url(#lw-goo); }
+.lw-orbs i { position: absolute; left: 50%; top: 50%; width: 1em; height: 1em; margin: -.5em 0 0 -.5em; border-radius: 50%; background: var(--orb); animation: lw-orb 1.8s ease-in-out infinite; }
+.lw-orbs i:nth-child(2) { background: color-mix(in srgb, var(--orb) 55%, #fff); animation-delay: -.6s; }
+.lw-orbs i:nth-child(3) { background: color-mix(in srgb, var(--orb) 25%, #b8c4d6); animation-delay: -1.2s; }
+.lw-orbs.is-lg { font-size: 18px; filter: url(#lw-goo-lg); }
+@keyframes lw-orb {
+  0%, 100% { transform: translate(-1em, 0) scale(.8); }
+  25% { transform: translate(0, -.55em) scale(1.15); }
+  50% { transform: translate(1em, 0) scale(.8); }
+  75% { transform: translate(0, .55em) scale(1.15); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lw-orbs i { animation: none; }
+  .lw-orbs i:nth-child(1) { transform: translateX(-1em); }
+  .lw-orbs i:nth-child(3) { transform: translateX(1em); }
+}
+
+/* ---------- 设置页的跟手滑块（2026-12-15，v1.9；位置和动画在 motion.js） ---------- */
+.laowu-config-nav.has-glide::before { border-radius: 12px; background: var(--lw-nav-active-bg); }
+.laowu-config-nav.has-glide > button.lw-bg-nav-active-bg { background-color: transparent; }
+.dark .laowu-config-nav.has-glide::before { background: rgb(var(--lw-blue-800-rgb) / .22); }
+.dark .laowu-config-nav.has-glide > button.lw-bg-nav-active-bg { background: transparent !important; }
+.lw-cfg-seg.has-glide::before { border-radius: 8px; background: var(--lw-theme-toolbar-panel); box-shadow: 0 1px 2px rgb(var(--lw-black-rgb) / .08); }
+.lw-cfg-seg.has-glide button[aria-pressed="true"] { background: transparent; box-shadow: none; }
+
+/* ---------- 回弹手感（2026-12-15，v1.9）：菜单弹出、按钮按压、开关 ---------- */
+/* 菜单从按钮的位置弹出来，关的时候淡出（工程菜单在 canvas-layout.js、账户菜单在 account-ui.js 加这两个 class） */
+@keyframes lw-pop-in { from { opacity: 0; transform: scale(.9) translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes lw-pop-out { to { opacity: 0; transform: scale(.96) translateY(-4px); } }
+.lw-pop-in { animation: lw-pop-in .45s cubic-bezier(.34, 1.56, .64, 1); }
+.lw-pop-out { animation: lw-pop-out .14s ease-in forwards; }
+.lw-l2-menu.lw-pop-in, .lw-l2-menu.lw-pop-out { transform-origin: 28px 0; }
+.lw-acct-panel.lw-pop-in { transform-origin: calc(100% - 22px) 0; }
+/* 生成按钮、Agent 发送按钮：按下去微微缩一下，松手弹回来（用独立的 scale，不碰按钮原来的过渡和 transform） */
+html .lw-gen-btn,
+html .lw-as .lw-as-send { transition: all .2s cubic-bezier(.645, .045, .355, 1), scale .5s cubic-bezier(.34, 1.56, .64, 1); }
+html .lw-gen-btn:not(:disabled):active,
+html .lw-as .lw-as-send:not(:disabled):active { scale: .93; transition: all .2s cubic-bezier(.645, .045, .355, 1), scale .08s ease-out; }
+/* 设置里的开关：按住时圆点拉长，松手弹到另一边 */
+.lw-cfg-switch::after { transition: left .5s cubic-bezier(.34, 1.56, .64, 1), width .25s cubic-bezier(.34, 1.56, .64, 1); }
+.lw-cfg-switch:active::after { width: 21px; }
+.lw-cfg-switch.is-on:active::after { left: 14px; }
+@media (prefers-reduced-motion: reduce) {
+  .lw-pop-in, .lw-pop-out { animation-duration: .01s; }
+  html .lw-gen-btn:not(:disabled):active, html .lw-as .lw-as-send:not(:disabled):active { scale: none; }
+  .lw-cfg-switch::after { transition: none; }
+}

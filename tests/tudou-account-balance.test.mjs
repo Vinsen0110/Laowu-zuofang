@@ -123,11 +123,3 @@ test("the admin dialog shows the hint under the extra key and a user ID field", 
     assert.match(html, /label\.field \.field-hint\{/);
 });
 
-test("v1.8 notes: version bumped, no supplier names, bundle unchanged so no update popup", async () => {
-    const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-    const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-    assert.equal(block.version, "v1.8");
-    assert.equal(block.for, "index-B2KJ37fm.js?v=20261215-ch5-01");
-    assert.match(block.items.join(""), /渠道 1 的账户余额/);
-    assert.doesNotMatch(block.items.join(""), /土豆|tudou|apimart|mart|runninghub|grsai|wand/i);
-});
