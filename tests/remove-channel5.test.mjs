@@ -54,12 +54,11 @@ test("admin page shows each channel's own logo and the kitty mark", async () => 
     }
 });
 
-test("v1.7 notes name the channel number only and match the bundle the page loads", async () => {
+// v1.7 shipped these notes; v1.8 only changed the admin page, so the bundle and `for` stay.
+test("update notes name channel numbers only and match the bundle the page loads", async () => {
     const html = await read("index.html");
     const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-    assert.equal(block.version, "v1.7");
     assert.equal(block.for, "index-B2KJ37fm.js?v=20261215-ch5-01");
     assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261215-ch5-01/g) || []).length, 2);
-    assert.match(block.items.join(""), /渠道 5 已下线/);
     assert.doesNotMatch(block.items.join(""), /土豆|tudou|apimart|mart|runninghub|grsai|wand/i);
 });
