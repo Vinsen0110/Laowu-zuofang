@@ -7,7 +7,7 @@ const indexHtml = await readFile(new URL("../index.html", import.meta.url), "utf
 test("generation panels resize from the outer frame in both axes", () => {
     assert.match(
         indexHtml,
-        /\.canvas-generation-panel \{[^}]*position: relative;[^}]*display: flex;[^}]*flex-direction: column;[^}]*min-width: 660px;[^}]*min-height: 0;[^}]*max-width: calc\(100vw - 32px\) !important;[^}]*resize: none !important;[^}]*overflow: visible !important;/s,
+        /\.canvas-generation-panel \{[^}]*position: relative;[^}]*display: flex;[^}]*flex-direction: column;[^}]*min-width: 660px;[^}]*min-height: 0;[^}]*max-width: var\(--canvas-panel-max-width, calc\(100vw - 32px\)\) !important;[^}]*resize: none !important;[^}]*overflow: visible !important;/s,
     );
     assert.match(
         indexHtml,
@@ -36,7 +36,7 @@ test("generation panels resize from the outer frame in both axes", () => {
     assert.match(indexHtml, /active\.panel\.style\.cursor = "";\s*scheduleAutoWidths\(active\.panel\)/);
     assert.match(
         indexHtml,
-        /\.canvas-generation-panel \{[^}]*width: min\(var\(--canvas-panel-auto-width, 660px\), calc\(100vw - 32px\)\) !important;/s,
+        /\.canvas-generation-panel \{[^}]*width: min\(var\(--canvas-panel-auto-width, 660px\), var\(--canvas-panel-max-width, calc\(100vw - 32px\)\)\) !important;/s,
     );
     assert.match(
         indexHtml,

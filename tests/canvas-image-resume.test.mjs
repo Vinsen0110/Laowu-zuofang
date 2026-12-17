@@ -58,7 +58,8 @@ test("the canvas polls the saved task again, downloads the picture, and settles 
     const body = bundle.slice(start, bundle.indexOf("const lwTask=n.metadata?.videoPendingTask;", start));
     assert.match(body, /const lwImg=lwResumableImageTask\(n\);if\(n\.metadata\?\.status!==ua\|\|!lwImg\|\|Sa\.current\.has\(n\.id\)\)return;const lwCtl=Ca\(n\.id,n\.id,n\.id\)/);
     // the channel is worked out from the node like 重新生成 does, then the same poll, skipping its first 10 s wait
-    assert.match(body, /const lwBase=Q0\(Xr\.getState\(\)\.config,n,"image"\),lwSe=RX\(ll\(lwBase,lwBase\.model\|\|lwBase\.imageModel\)\),lwAll=\(await pollImageTask\(lwSe,lwImg\.id,lwCtl\.signal,createGenerationProgressUpdater\(n\.id,_\),!0\)\)/);
+    // (channel 2 has its own poller since v2.2: apimart-image-resume.test.mjs)
+    assert.match(body, /const lwBase=Q0\(Xr\.getState\(\)\.config,n,"image"\),lwSe=RX\(ll\(lwBase,lwBase\.model\|\|lwBase\.imageModel\)\),lwAll=isApiMartSite\(lwSe\)\?\(await resumeApiMartImageTask\([^)]*\{[^}]*\}\)\)\.map\([^;]*?\):\(await pollImageTask\(lwSe,lwImg\.id,lwCtl\.signal,createGenerationProgressUpdater\(n\.id,_\),!0\)\)/);
     assert.match(bundle, /async function pollImageTask\(e,t,n,r,lwResume\)\{let o=0;isTudouSite\(e\)&&!lwResume&&await STe\(1e4,n\);/);
     assert.match(body, /isTudouSite\(lwSe\)\?tudouResultUrl\(img\.dataUrl\):img\.dataUrl/);
     assert.match(body, /queueCanvasGeneratedImageCache\(\{source:lwAll\[0\]\.dataUrl,nodeId:n\.id,setNodes:_,referenceNode:null,pendingMetadata:lwDone,/);

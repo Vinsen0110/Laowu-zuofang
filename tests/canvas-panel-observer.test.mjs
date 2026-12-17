@@ -44,6 +44,8 @@ function scheduler() {
         requestAnimationFrame: callback => { frames.push(callback); return frames.length; },
         syncPanelObservation: panel => synced.push(panel.id),
         updateAutoWidth: panel => measured.push(panel.id),
+        clearToolbarFit: () => null,
+        fitToolbar: () => {},
     });
     vm.runInContext(`var scheduleAutoWidths=${sourceFunction(panelScript, "scheduleAutoWidths")}`, context);
     return { panels, frames, measured, synced, context };

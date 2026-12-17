@@ -25,6 +25,7 @@ const DISPLAY_NAME_MAP = new Map([
   ["magi-2", "MAGI-2"],
   ["muse-video-ext", "Muse Video 2.0"],
   ["muse-image-2", "Muse Image 2.0"],
+  ["kling-v4.5-preview", "Kling 4.5 Preview"],
   ["happywan-prime", "HappyWan Prime"],
   ["happywan", "HappyWan"],
 ]);
@@ -40,6 +41,7 @@ const DISPLAY_ICON_MAP = new Map([
   ["magi", "./icons/sand.svg"],
   ["muse", "./icons/meta.svg"],
   ["happywan", "./icons/alibaba.svg"],
+  ["kling", "./icons/kling.svg"],
 ]);
 
 const MODEL_CONTAINER_SELECTOR = [

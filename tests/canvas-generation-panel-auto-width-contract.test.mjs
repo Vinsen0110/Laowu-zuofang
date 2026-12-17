@@ -10,7 +10,7 @@ const panelScript = indexHtml.slice(panelScriptStart, indexHtml.indexOf("</scrip
 test("generation panels use independent automatic and manually locked dimensions", () => {
     assert.match(
         indexHtml,
-        /\.canvas-generation-panel \{[^}]*width: min\(var\(--canvas-panel-auto-width, 660px\), calc\(100vw - 32px\)\) !important;/s,
+        /\.canvas-generation-panel \{[^}]*width: min\(var\(--canvas-panel-auto-width, 660px\), var\(--canvas-panel-max-width, calc\(100vw - 32px\)\)\) !important;/s,
     );
     assert.match(
         indexHtml,
@@ -48,7 +48,7 @@ test("automatic width is rescheduled when visible controls change", () => {
     assert.match(panelScript, /knownPanels\.forEach\(function \(_, element\) \{ pendingPanels\.add\(element\); \}\)/);
     assert.match(panelScript, /if \(autoWidthFrame !== null\) return/);
     assert.match(panelScript, /var panels = Array\.from\(pendingPanels\);\s*pendingPanels\.clear\(\)/);
-    assert.match(panelScript, /if \(!element\.isConnected\) return;\s*syncPanelObservation\(element\);\s*updateAutoWidth\(element\)/);
+    assert.match(panelScript, /if \(!element\.isConnected\) return;\s*syncPanelObservation\(element\);\s*var toolbar = clearToolbarFit\(element\);\s*updateAutoWidth\(element\);\s*fitToolbar\(toolbar\)/);
     assert.match(panelScript, /window\.addEventListener\("resize", scheduleAutoWidths\)/);
     assert.match(panelScript, /document\.fonts\.ready\.then\(function \(\) \{ scheduleAutoWidths\(\); \}\)/);
 });
