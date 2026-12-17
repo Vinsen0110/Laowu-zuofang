@@ -111,10 +111,10 @@ test("canvas: the video toolbar lists only the reference modes a model has", () 
     assert.ok(bundle.includes("reference:`\\u8FDE 1\\u2013${apiMartVideoOptions(e.model||e.videoModel).maxImages} \\u5F20\\u56FE"));
 });
 
-test("Muse version tags (v2.1; the bundle, pricing and channel 2 module moved on in v2.2, the price table in v2.3)", () => {
+test("Muse version tags (v2.1; the bundle, pricing and channel 2 module moved on in v2.2, the price table in v2.3 and v2.4)", () => {
     assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261217-v22-05/g) || []).length, 2);
     assert.match(html, /display-model-names\.js\?v=20261217-v22-05/);
-    assert.match(html, /canvas-price-table\.js\?v=20261217-v23-01/);
+    assert.match(html, /canvas-price-table\.js\?v=20261217-v24-01/);
     // One copy of each module: the bundle and the pricing module ask for the same tags.
     assert.match(bundle, /from"\.\.\/account-pricing\.js\?v=20261217-v22-05"/);
     assert.match(pricing, /from "\.\/apimart-api\.js\?v=20261217-v22-05"/);

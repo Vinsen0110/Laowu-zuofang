@@ -153,14 +153,21 @@ test("canvas bundle exposes the live canvas billing calculator", async () => {
   assert.match(bundle, /__vinsenCanvasConfigGetter/);
 });
 
-test("v2.3 notes and version tags (the bundle did not change, so the notes stay on its tag)", () => {
+test("v2.4 notes and version tags (the bundle did not change, so the notes stay on its tag)", () => {
   const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-  assert.equal(block.version, "v2.3");
+  assert.equal(block.version, "v2.4");
   assert.equal(block.for, "index-B2KJ37fm.js?v=20261217-v22-05");
   assert.ok(html.includes(`./assets/${block.for}"`), "the notes name the bundle the page loads");
-  assert.equal(block.items.length, 3);
-  assert.match(block.items.join(""), /价格表[\s\S]*单独的大窗口[\s\S]*搜索[\s\S]*5 秒、10 秒/);
+  assert.equal(block.items.length, 1);
+  assert.match(block.items[0], /价格表[\s\S]*文字偏大/);
   assert.doesNotMatch(block.items.join(""), /土豆|tudou|apimart|mart|runninghub|grsai/i);
-  assert.match(html, /canvas-price-table\.js\?v=20261217-v23-01/);
+  assert.match(html, /canvas-price-table\.js\?v=20261217-v24-01/);
   assert.match(html, /canvas-layout\.js\?v=20261217-v23-01/);
+});
+
+test("price window text uses its own sizes: no font shorthand with inherit (the browser drops it and buttons fall back to 16px)", () => {
+  const css = script.slice(script.indexOf("const css = `"), script.indexOf("`;", script.indexOf("const css = `")));
+  assert.doesNotMatch(css, /font:[^;}]*inherit/);
+  assert.ok(css.includes(".cpt-nav-item{display:flex;align-items:center;gap:10px;width:100%;height:40px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--lw-stone-700);font-family:inherit;font-size:13.5px;font-weight:600;"));
+  assert.ok(css.includes("font-family:inherit;font-size:13px}"), "search box 13px");
 });
