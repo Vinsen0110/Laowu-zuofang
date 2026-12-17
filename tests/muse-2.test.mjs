@@ -75,7 +75,7 @@ test("the relay charges Muse Image by size, and the admin price table has a 1K a
     const rows = priceCatalog().filter((r) => r.model === "muse-image-2-ext");
     assert.deepEqual(rows.map((r) => [r.label, r.spec, r.costText]), [["Muse Image 2.0", "1k", "$0.0048"], ["Muse Image 2.0", "2k", "$0.0072"]]);
     const video = priceCatalog().find((r) => r.model === "muse-video-ext");
-    assert.deepEqual([video.label, video.costText], ["视频 · Muse Video 2.0 · 720p（每秒）", "$0.012"]);
+    assert.deepEqual([video.label, video.costText], ["视频 · Muse Video 2 · 720p（每秒）", "$0.012"]);
     assert.match(admin, /if \(r\.label\.startsWith\("Muse Image"\)\) return \{ id: "museimg"/);
     assert.match(admin, /\["muse", "Muse Image"\]/);
 });
@@ -86,7 +86,7 @@ test("canvas: Muse Image shows 1K / 2K, its eight ratios, its name, and shares t
     assert.match(bundle, /pr\(t\)==="muse-image-2"\?"Muse Image 2\.0":pr\(t\)==="nano-banana-3"/);
     assert.match(bundle, /r\.includes\("muse"\)\?"Meta"/);
     assert.match(names, /\["muse-image-2", "Muse Image 2\.0"\]/);
-    assert.match(names, /\["muse-video-ext", "Muse Video 2\.0"\]/);
+    assert.match(names, /\["muse-video-ext", "Muse Video 2"\]/);
     // Resolution: no 4K in the node popover or the toolbar; a stored 4K/8K reads as 2K.
     assert.match(bundle, /pr\(e\.model\)\.toLowerCase\(\)==="muse-image-2"\?Z2e\.filter\(k=>k\.value!=="4k"\):Z2e/);
     assert.match(bundle, /pr\(t\.model\)\.toLowerCase\(\)==="muse-image-2"\?hX\.filter\(k=>k\.value!=="4k"\):hX/);
@@ -96,7 +96,7 @@ test("canvas: Muse Image shows 1K / 2K, its eight ratios, its name, and shares t
     assert.match(bundle, /\["nano-banana-2\.1","nano-banana-3","muse-image-2"\]\.includes\(pr\(e\)\.toLowerCase\(\)\)/);
     // References: each image gets its share of 11 MiB.
     assert.match(bundle, /validateApiMartNano21ReferenceBytes\(a,referenceBytes\)\},apiMartImageReferenceBudget\(a,n\.length\)\)/);
-    assert.match(bundle, /apiMartImageReferenceBudget\}from"\.\.\/apimart-api\.js\?v=20261217-v22-05"/);
+    assert.match(bundle, /apiMartImageReferenceBudget\}from"\.\.\/apimart-api\.js\?v=20261217-v25-01"/);
     // Canvas price table: 1K and 2K columns.
     assert.match(priceTable, /if \(model === "muse-image-2"\) return add\(model, "Muse Image 2\.0", \{ sizes: \["1k", "2k"\] \}\);/);
 });
@@ -111,14 +111,14 @@ test("canvas: the video toolbar lists only the reference modes a model has", () 
     assert.ok(bundle.includes("reference:`\\u8FDE 1\\u2013${apiMartVideoOptions(e.model||e.videoModel).maxImages} \\u5F20\\u56FE"));
 });
 
-test("Muse version tags (v2.1; the bundle, pricing and channel 2 module moved on in v2.2, the price table in v2.3 and v2.4)", () => {
-    assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261217-v22-05/g) || []).length, 2);
-    assert.match(html, /display-model-names\.js\?v=20261217-v22-05/);
-    assert.match(html, /canvas-price-table\.js\?v=20261217-v24-01/);
+test("Muse version tags (v2.1; the bundle, pricing and channel 2 module moved on in v2.2, the price table in v2.3 and v2.4, all of them in v2.5)", () => {
+    assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261217-v25-01/g) || []).length, 2);
+    assert.match(html, /display-model-names\.js\?v=20261217-v25-01/);
+    assert.match(html, /canvas-price-table\.js\?v=20261217-v25-01/);
     // One copy of each module: the bundle and the pricing module ask for the same tags.
-    assert.match(bundle, /from"\.\.\/account-pricing\.js\?v=20261217-v22-05"/);
-    assert.match(pricing, /from "\.\/apimart-api\.js\?v=20261217-v22-05"/);
-    assert.match(pricing, /from "\.\/account\/describe\.js\?v=20261217-v22-05"/);
+    assert.match(bundle, /from"\.\.\/account-pricing\.js\?v=20261217-v25-01"/);
+    assert.match(pricing, /from "\.\/apimart-api\.js\?v=20261217-v25-01"/);
+    assert.match(pricing, /from "\.\/account\/describe\.js\?v=20261217-v25-01"/);
 });
 
 // A real Muse picture (WebP with XMP + C2PA chunks) was refused by the upload endpoint on 2026-12-17.
@@ -157,4 +157,27 @@ test("a reference upload refused as invalid image content is redrawn once and se
         encodeImage: async () => redrawn,
         fetchImpl: async () => refused(),
     }), /参考图上传被拒绝（图片内容无效）/);
+});
+
+test("Muse Video is called \"Muse Video 2\" everywhere (owner's word, 12-17), with no \"2.0\" left in code", async () => {
+    for (const file of ["apimart-api.js", "display-model-names.js", "canvas-price-table.js", "assets/index-B2KJ37fm.js", "account/catalog.js"]) {
+        const text = await readFile(new URL(`../${file}`, import.meta.url), "utf8");
+        assert.doesNotMatch(text, /Muse Video 2\.0/, file);
+    }
+    assert.match(names, /\["muse-video-ext", "Muse Video 2"\]/);
+});
+
+test("MAGI is called \"MAGI 2\" with a space everywhere (owner's word, 12-17)", async () => {
+    for (const file of ["apimart-api.js", "display-model-names.js", "canvas-price-table.js", "assets/index-B2KJ37fm.js", "account/catalog.js"]) {
+        const text = await readFile(new URL(`../${file}`, import.meta.url), "utf8");
+        assert.doesNotMatch(text, /label: "MAGI-2"|"MAGI-2"\]/, file);
+    }
+    assert.match(names, /\["magi-2", "MAGI 2"\]/);
+});
+
+test("MiniMax H3 Max is written with a space, like H3 Lite (owner's word, 12-18)", async () => {
+    const api = await readFile(new URL("../apimart-api.js", import.meta.url), "utf8");
+    assert.match(api, /"MiniMax-H3-Max": \{ label: "MiniMax H3 Max",/);
+    assert.match(names, /\["MiniMax-H3-Max", "MiniMax H3 Max"\]/);
+    assert.doesNotMatch(api + names, /"MiniMax H3-Max"/);
 });
