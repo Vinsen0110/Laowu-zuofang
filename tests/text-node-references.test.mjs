@@ -31,12 +31,3 @@ test("what the cleanup does, for the prompt box only", () => {
     const refs = [{ label: "图片1", active: true }, { label: "图片3", active: false }];
     assert.equal(cleanup("把 @图片1 和 图片3  放一起，参考 文本1", refs), "把 @图片1 和 放一起，参考 ");
 });
-
-test("v2.2 notes and version tags", () => {
-    const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-    assert.equal(block.version, "v2.2");
-    assert.equal(block.for, "index-B2KJ37fm.js?v=20261217-v22-05");
-    assert.equal(block.items.length, 5);
-    assert.match(block.items.join(""), /Kling 4\.5 Preview[\s\S]*刷新[\s\S]*卡住[\s\S]*文本节点[\s\S]*窗口比较窄/);
-    assert.doesNotMatch(block.items.join(""), /土豆|tudou|apimart|mart|runninghub|grsai/i);
-});

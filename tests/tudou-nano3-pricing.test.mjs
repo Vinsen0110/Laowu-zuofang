@@ -30,5 +30,5 @@ test("the canvas shows the admin's selling price for each size", () => {
 test("its records read as Nano Banana 3 and the price table lists it for 土豆", async () => {
     assert.deepEqual(describeLedgerEntry({ kind: "usage", note: "tudou gemini-nano-banana-3 8k", amount: -0.5 }), { tag: "扣费", title: "Nano Banana 3 · 8K", detail: "" });
     const table = await readFile(new URL("../canvas-price-table.js", import.meta.url), "utf8");
-    assert.match(table, /if \(model === "nano-banana-3" && provider === "tudou"\) \{\s*\/\/ 土豆香蕉 3: one flat price per size, no thinking or modes; 8K on a row of its own\.\s*add\(model, "Nano Banana 3"\);/);
+    assert.match(table, /if \(model === "nano-banana-3" && provider === "tudou"\) \{\s*\/\/ 土豆香蕉 3: one flat price per size, no thinking or modes; 8K is a fourth column\.\s*return add\(model, "Nano Banana 3", \{ sizes: \["1k", "2k", "4k", "8k"\] \}\);/);
 });

@@ -110,7 +110,8 @@ test("channel errors show the site's own reason, never [object Object] or key ad
 test("canvas popups open downwards from the top bar; the account menu closes on any click outside", async () => {
     const layout = await read("canvas-layout.js");
     assert.match(layout, /\.lw-l2-on \.lw-l2-sitebar \.canvas-site-menu\{top:calc\(100% \+ 8px\) !important;bottom:auto !important\}/);
-    assert.match(layout, /\.lw-l2-on \.lw-l2-sitebar \.canvas-price-table-panel\{top:calc\(100% \+ 10px\) !important;bottom:auto !important\}/);
+    // The price table is a window in the middle of the screen since 12-17, not a popup under the bar.
+    assert.doesNotMatch(layout, /canvas-price-table-panel|canvas-price-table-host\.is-open/);
     const ui = await read("account-ui.js");
     assert.match(ui, /if \(open && !host\.contains\(e\.target\)\) setOpen\(false\);\s*\}, true\);/);
     assert.match(ui, /const refused = error\?\.status >= 400 && error\.status < 500 && error\.status !== 429;/);

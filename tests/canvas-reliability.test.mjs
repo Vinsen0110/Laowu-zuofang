@@ -192,10 +192,10 @@ test("finished videos show a hover bar with only Capture frame, Download and Sav
 test("the canvas price table lists Mart video prices per second", () => {
     assert.match(bundle, /window\.__lwMartVideo=\{models:APIMART_VIDEO_MODELS,options:apiMartVideoOptions,label:apiMartVideoModelLabel,resolutionLabel:apiMartVideoResolutionLabel,credits:martVideoCredits\}/);
     assert.match(priceTable, /const video = provider === "apimart" \? window\.__lwMartVideo : null;/);
-    assert.match(priceTable, /price: total == null \? null : total \/ seconds/);
-    assert.match(priceTable, /model: video\.label\(model\), quality: "每秒"/);
+    assert.match(priceTable, /return total == null \? null : total \/ seconds;/);
+    assert.match(priceTable, /kind: "video", provider, site, currency, model: video\.label\(model\)/);
     assert.match(theme, /--lw-node-video: var\(--lw-video-accent\);/);
-    assert.match(priceTable, /canvas-price-table-video-prices/);
+    assert.match(priceTable, /function videoCard\(entries, oneChannel\)/);
 });
 
 test("client logs keep only short plain fields and are rate limited per user", async () => {
