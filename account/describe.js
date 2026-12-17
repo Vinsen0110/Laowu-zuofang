@@ -17,14 +17,15 @@ function inputImages(p) {
     return (p.first_frame_image ? 1 : 0) + (p.last_frame_image ? 1 : 0) + list(p.image_urls) + list(p.image_with_roles);
 }
 
-// Muse Video and HappyWan take from 2 s (others start at 4, which Mart enforces itself).
+// HappyWan takes from 2 s; the rest start at 4 (Muse Video too since its 2.0, 2026-12-17).
 // HappyWan goes up to 45 s, the rest to 30.
 function videoSeconds(p, model) {
     const longest = LONGEST_VIDEO(model);
+    const shortest = /^happywan/i.test(model) ? 2 : 4;
     const value = Math.ceil(Number(p.duration));
     // A negative length means "let the model decide", which the platform bills at the longest.
     if (Number.isFinite(value) && value < 0) return longest;
-    return Number.isFinite(value) && value > 0 ? Math.min(Math.max(value, 2), longest) : 5;
+    return Number.isFinite(value) && value > 0 ? Math.min(Math.max(value, shortest), longest) : 5;
 }
 
 // Grsai GPT image requests carry only a pixel size ("2048x1152"). In its size table

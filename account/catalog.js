@@ -69,6 +69,11 @@ function apimartRows() {
         { provider: "apimart", size: "1:1", quality: "8k", model: "apimart::nano-banana-3", apimartNano3Mode: "fixed" }), wide: true });
     add("Nano Banana Pro", { model: "apimart::nano-banana-pro" });
     add("GPT Image 2.6 · 固定", { model: "apimart::gpt-image-2.6", gptImageQuality: "fixed" });
+    // Muse Image 2.0 has 1K and 2K only (a 4K row would be its 2K again).
+    for (const quality of ["1k", "2k"]) {
+        rows.push(fromBuilder("apimart", `${APIMART_ORIGIN}/v1`, apiMartImageRequestSpec, apiMartImagePrice, "USD", "Muse Image 2.0",
+            { provider: "apimart", size: "1:1", quality, model: "apimart::muse-image-2" }));
+    }
     for (const variant of ["flare", "sunburst"]) {
         for (const q of GPT_QUALITIES) add(`GPT Image 2.6 · 官方 ${variant} · ${q}`, { model: "apimart::gpt-image-2.6", gptImageQuality: q, apimartGpt25Variant: variant });
     }

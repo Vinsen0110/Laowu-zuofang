@@ -191,3 +191,17 @@ test("a new release (new bundle version) also raises the version number", async 
     const [a2, b2] = versionParts(now.version);
     assert.ok(a2 > a1 || (a2 === a1 && b2 > b1), `bundle changed (${before.for} -> ${now.for}) but version did not go up from ${before.version} (now ${now.version})`);
 });
+
+// 2026-12-17：用户说更新公告「文字明显一点，可以用不同色」。以 新增：/升级：/优化：/修复：/调整： 开头的一条
+// 前面变成彩色小标签，「」里的名字变成蓝色粗体（去掉括号）；旧页面照原文显示，读起来也通顺。
+test("update notes: coloured lead tags and blue names in 「」", async () => {
+    const context = load();
+    const { dialogHtml } = context.__lwUpdateNotice;
+    const html = dialogHtml({ notes: ["新增：生图模型「Muse Image 2.0」（渠道 2）", "升级：「Muse Video」升到 2.0", "修复：<b>「x」</b>", "普通一条"] });
+    assert.match(html, /<li class="has-tag"><span class="lw-update-tag is-new">新增<\/span><span>生图模型<strong class="lw-update-key">Muse Image 2\.0<\/strong>（渠道 2）<\/span><\/li>/);
+    assert.match(html, /<span class="lw-update-tag is-up">升级<\/span><span><strong class="lw-update-key">Muse Video<\/strong>升到 2\.0<\/span>/);
+    assert.match(html, /<span class="lw-update-tag is-fix">修复<\/span><span>&lt;b&gt;<strong class="lw-update-key">x<\/strong>&lt;\/b&gt;<\/span>/, "still escaped");
+    assert.match(html, /<li>普通一条<\/li>/);
+    assert.match(source, /\.lw-update-tag\.is-new\{/);
+    assert.match(source, /max-width:420px/);
+});

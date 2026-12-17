@@ -113,27 +113,46 @@
 
   // Same look as the rest of the site: ink-black primary button, cool-grey lines, the kitty
   // logo, and the pink/lavender kitty silhouettes from the login page.
+  // 2026-12-17 (user: "文字明显一点，现在有点看不清"): wider box, bigger and heavier text, the update
+  // list on a light grey panel with a black title and a blue version tag. Pages only pick this up
+  // once they run this file, so the first release shown in this look is the one after v2.1.
   const css = `
 .lw-update-mask{position:fixed;inset:0;z-index:2147483200;display:flex;align-items:center;justify-content:center;padding:16px;background:rgb(15 23 42 / .22);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);animation:lw-update-fade .16s ease-out}
-.lw-update{--u-bg:var(--lw-white);--u-ink:var(--lw-ink-cool-900);--u-muted:var(--lw-slate-cool-500);--u-line:var(--lw-cool-gray-180);--u-soft:var(--lw-cool-gray-50);--u-hover:var(--lw-cool-gray-80);--u-kitty-a:#fce7f3;--u-kitty-b:#ede9fe;--u-warn:var(--lw-amber-600);--u-accent:#2d6bf5;--u-err:var(--lw-red-wine-700);--u-err-bg:var(--lw-red-tint-50);box-sizing:border-box;position:relative;width:100%;max-width:380px;overflow:hidden;outline:none;border:1px solid var(--u-line);border-radius:16px;background:var(--u-bg);color:var(--u-ink);font:400 13px/1.6 var(--lw-font-ui,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif);box-shadow:0 18px 50px rgb(15 23 42 / .18);animation:lw-update-rise .2s cubic-bezier(.2,.8,.2,1)}
+.lw-update{--u-bg:var(--lw-white);--u-ink:var(--lw-ink-cool-900);--u-muted:var(--lw-slate-cool-500);--u-line:var(--lw-cool-gray-180);--u-soft:var(--lw-cool-gray-50);--u-hover:var(--lw-cool-gray-80);--u-kitty-a:#fce7f3;--u-kitty-b:#ede9fe;--u-warn:var(--lw-amber-600);--u-accent:#2d6bf5;--u-err:var(--lw-red-wine-700);--u-err-bg:var(--lw-red-tint-50);box-sizing:border-box;position:relative;width:100%;max-width:420px;overflow:hidden;outline:none;border:1px solid var(--u-line);border-radius:16px;background:var(--u-bg);color:var(--u-ink);font:400 13px/1.6 var(--lw-font-ui,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif);box-shadow:0 18px 50px rgb(15 23 42 / .18);animation:lw-update-rise .2s cubic-bezier(.2,.8,.2,1)}
 .dark .lw-update{--u-bg:var(--lw-ink-cool-850);--u-ink:var(--lw-cool-gray-60);--u-muted:var(--lw-cool-gray-350);--u-line:var(--lw-ink-cool-700);--u-soft:var(--lw-ink-cool-950);--u-hover:var(--lw-ink-cool-800);--u-kitty-a:#3a2232;--u-kitty-b:#2a2540;--u-warn:var(--lw-amber-500);--u-accent:#6d9bff;--u-err:var(--lw-red-tint-300);--u-err-bg:var(--lw-red-wine-950);box-shadow:0 18px 50px rgb(0 0 0 / .5)}
 .lw-update *{box-sizing:border-box}
 .lw-update-kitties{position:absolute;inset:0 0 auto;height:130px;pointer-events:none}
 .lw-update-kitties i{position:absolute;display:block;background:linear-gradient(140deg,var(--u-kitty-a),var(--u-kitty-b));-webkit-mask:url(./kitty.png) center/contain no-repeat;mask:url(./kitty.png) center/contain no-repeat}
-.lw-update-body{position:relative;padding:28px 24px 22px}
+.lw-update-body{position:relative;padding:28px 26px 22px}
 .lw-update-logo{display:block;width:76px;height:76px;margin:-6px auto 14px;object-fit:contain}
-.lw-update h2{margin:0;text-align:center;font-size:18px;font-weight:700;line-height:26px;color:inherit}
-.lw-update-lead{margin:6px 0 0;text-align:center;color:var(--u-muted)}
-.lw-update-notes{margin:16px 0 0;padding:12px 14px 13px;border:1px solid var(--u-line);border-radius:12px;text-align:left}
-.lw-update-notes-title{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 6px;font-size:12px;font-weight:700;line-height:18px;color:var(--u-muted)}
-.lw-update-ver{font-weight:600;font-variant-numeric:tabular-nums}
+.lw-update h2{margin:0;text-align:center;font-size:20px;font-weight:700;line-height:28px;color:inherit}
+.lw-update-lead{margin:6px 0 0;text-align:center;font-size:14px;line-height:1.6;color:var(--u-muted)}
+.lw-update-notes{margin:18px 0 0;padding:14px 16px 15px;border:1px solid var(--u-line);border-radius:12px;background:var(--u-soft);text-align:left}
+.lw-update-notes-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;font-size:14px;font-weight:700;line-height:20px;color:var(--u-ink)}
+.lw-update-ver{padding:1px 8px;border-radius:999px;background:rgb(45 107 245 / .1);color:var(--u-accent);font-size:12px;font-weight:700;line-height:18px;font-variant-numeric:tabular-nums}
 .lw-update-notes ul{margin:0;padding:0;list-style:none}
-.lw-update-notes li{position:relative;padding-left:14px;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
-.lw-update-notes li+li{margin-top:4px}
-.lw-update-notes li::before{content:"";position:absolute;left:2px;top:.68em;width:5px;height:5px;border-radius:50%;background:var(--u-accent)}
-.lw-update-notes+.lw-update-rows{margin-top:10px}
+.lw-update-notes li{position:relative;padding-left:16px;font-size:14.5px;font-weight:500;line-height:1.65;color:var(--u-ink);overflow-wrap:anywhere}
+.lw-update-notes li+li{margin-top:8px}
+.lw-update-notes li::before{content:"";position:absolute;left:2px;top:.66em;width:6px;height:6px;border-radius:50%;background:var(--u-accent)}
+.lw-update-notes li.has-tag{display:flex;align-items:flex-start;gap:8px;padding-left:0}
+.lw-update-notes li.has-tag::before{display:none}
+.lw-update-notes li.has-tag>span:last-child{flex:1;min-width:0}
+.lw-update-tag{flex:none;margin-top:2px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:700;line-height:20px;color:var(--u-tag);background:var(--u-tag-bg)}
+.lw-update-tag.is-new{--u-tag:#15803d;--u-tag-bg:#dcfce7}
+.lw-update-tag.is-up{--u-tag:#2d6bf5;--u-tag-bg:rgb(45 107 245 / .12)}
+.lw-update-tag.is-better{--u-tag:#7c3aed;--u-tag-bg:#ede9fe}
+.lw-update-tag.is-fix{--u-tag:#dc2626;--u-tag-bg:#fee2e2}
+.lw-update-tag.is-change{--u-tag:#475569;--u-tag-bg:#e2e8f0}
+.dark .lw-update-tag.is-new{--u-tag:#4ade80;--u-tag-bg:rgb(74 222 128 / .14)}
+.dark .lw-update-tag.is-up{--u-tag:#6d9bff;--u-tag-bg:rgb(109 155 255 / .16)}
+.dark .lw-update-tag.is-better{--u-tag:#a78bfa;--u-tag-bg:rgb(167 139 250 / .16)}
+.dark .lw-update-tag.is-fix{--u-tag:#f87171;--u-tag-bg:rgb(248 113 113 / .16)}
+.dark .lw-update-tag.is-change{--u-tag:#cbd5e1;--u-tag-bg:rgb(203 213 225 / .14)}
+.lw-update-key{margin:0 2px;font-weight:700;color:#ea580c;white-space:nowrap}
+.dark .lw-update-key{color:#fb923c}
+.lw-update-notes+.lw-update-rows{margin-top:12px}
 .lw-update-rows{margin:18px 0 0;padding:4px 14px;list-style:none;border-radius:12px;background:var(--u-soft)}
-.lw-update-rows li{display:flex;align-items:center;gap:10px;min-height:38px;font-size:13px}
+.lw-update-rows li{display:flex;align-items:center;gap:10px;min-height:40px;font-size:14px}
 .lw-update-rows li+li{border-top:1px solid var(--u-line)}
 .lw-update-rows .k{flex:none;width:52px;color:var(--u-muted);font-weight:600}
 .lw-update-rows .v{flex:1;min-width:0;display:flex;align-items:center;gap:7px;font-weight:600}
@@ -185,9 +204,23 @@
     if (row) row.innerHTML = saveRowHtml(globalThis.__lwSaveStatus?.state);
   }
 
+  // 2026-12-17 (user: "文字明显一点，可以用不同色"): a line that starts with 新增：/升级：/优化：/修复：/调整：
+  // gets that word as a coloured tag, and what is written in 「」 shows in bold orange (user: 重要的用橙色)
+  // without the brackets.
+  // Both read as plain Chinese in older pages, which print the line as it is.
+  const NOTE_TAGS = { 新增: "new", 升级: "up", 优化: "better", 修复: "fix", 调整: "change" };
+  function noteHtml(note) {
+    let text = String(note);
+    const lead = text.match(/^(新增|升级|优化|修复|调整)[：:]\s*/);
+    if (lead) text = text.slice(lead[0].length);
+    const body = escapeHtml(text).replace(/「([^「」]{1,40})」/g, '<strong class="lw-update-key">$1</strong>');
+    return lead
+      ? `<li class="has-tag"><span class="lw-update-tag is-${NOTE_TAGS[lead[1]]}">${lead[1]}</span><span>${body}</span></li>`
+      : `<li>${body}</li>`;
+  }
   function notesHtml(notes, version) {
     if (!Array.isArray(notes) || !notes.length) return "";
-    return `<div class="lw-update-notes"><p class="lw-update-notes-title">这次更新${version ? `<span class="lw-update-ver">${escapeHtml(version)}</span>` : ""}</p><ul>${notes.map((note) => `<li>${escapeHtml(note)}</li>`).join("")}</ul></div>`;
+    return `<div class="lw-update-notes"><p class="lw-update-notes-title">这次更新${version ? `<span class="lw-update-ver">${escapeHtml(version)}</span>` : ""}</p><ul>${notes.map(noteHtml).join("")}</ul></div>`;
   }
 
   function dialogHtml({ busy = 0, saveState, notes = [], version = "" } = {}) {

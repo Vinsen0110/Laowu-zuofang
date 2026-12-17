@@ -235,6 +235,14 @@
           return;
         }
         if (model === "nano-banana-pro") return add(model, "Nano Banana Pro");
+        if (model === "muse-image-2") {
+          // 1K and 2K only, so its prices are chips like the video rows instead of the 1K / 2K / 4K columns.
+          const priceAt = (quality) => {
+            try { return calculate({ ...config, ...channel, channels: [channel], model: `${channel.id}::${model}`, imageModel: `${channel.id}::${model}`, quality, count: 1, channelMode: "local" }, false); } catch (_) { return null; }
+          };
+          const videoPrices = [{ label: "1K", price: priceAt("1k") }, { label: "2K", price: priceAt("2k") }];
+          return rows.push({ site, providerId: provider, model: "Muse Image 2.0", quality: "每张", currency, price: videoPrices[0].price, videoPrices });
+        }
         if (["gpt-image-2", "gpt-image-2.6"].includes(model) && provider === "apimart") {
           const label = model === "gpt-image-2.6" ? "GPT Image 2.6" : "GPT Image 2";
           add(model, `${label} · 固定`, { gptImageQuality: "fixed" });

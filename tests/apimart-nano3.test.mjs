@@ -109,16 +109,16 @@ test("Nano Banana 3 固定 cost, admin price rows and selling price agree", () =
 
 test("canvas: 8K appears only for Nano Banana 3 and other models never send 8K", () => {
     assert.match(bundle, /lwNano3QualityOptions=\[\.\.\.hX,\{value:"8k",label:"8K"\}\]/);
-    assert.match(bundle, /items:pr\(t\.model\)\.toLowerCase\(\)==="nano-banana-3"\?lwNano3QualityOptions:hX,/);
-    assert.match(bundle, /\?\[\.\.\.Z2e,\{value:"8k",label:"8K"\}\]:Z2e\)\.map/);
+    assert.match(bundle, /items:pr\(t\.model\)\.toLowerCase\(\)==="nano-banana-3"\?lwNano3QualityOptions:pr\(t\.model\)\.toLowerCase\(\)==="muse-image-2"\?hX\.filter\(k=>k\.value!=="4k"\):hX,/);
+    assert.match(bundle, /\?\[\.\.\.Z2e,\{value:"8k",label:"8K"\}\]:pr\(e\.model\)\.toLowerCase\(\)==="muse-image-2"\?Z2e\.filter\(k=>k\.value!=="4k"\):Z2e\)\.map/);
     assert.match(bundle, /if\(t==="8k"\)return pr\(lwModel\|\|""\)\.toLowerCase\(\)==="nano-banana-3"\?"8k":"4k"/);
     // Generation (P0) and the price estimate (pke) both turn a leftover 8K into 4K for other models.
     const clamp = '(lwC=>String(lwC?.quality||"").toLowerCase()==="8k"&&pr(lwC?.model||lwC?.imageModel||"").toLowerCase()!=="nano-banana-3"?{...lwC,quality:"4k"}:lwC)';
     assert.ok(bundle.includes(`async function P0(e,t,n,r,o){const a=${clamp}(RX(`));
     assert.ok(bundle.includes(`function pke(e,t=!1){e=${clamp}(e);`));
     // Same 14 ratios as Nano Banana 2.1, Google group, own name.
-    assert.ok(bundle.includes('function nanoRatioPresets(e){return ["nano-banana-2.1","nano-banana-3"].includes(pr(e).toLowerCase())?NANO_21_RATIO_PRESETS'));
-    assert.ok(bundle.includes('function isNanoRatioModel(e){return jMe(e)||["nano-banana-2.1","nano-banana-3"].includes(pr(e).toLowerCase())}'));
+    assert.ok(bundle.includes(':["nano-banana-2.1","nano-banana-3"].includes(pr(e).toLowerCase())?NANO_21_RATIO_PRESETS:NANO_PRO_RATIO_PRESETS}'));
+    assert.ok(bundle.includes('function isNanoRatioModel(e){return jMe(e)||["nano-banana-2.1","nano-banana-3","muse-image-2"].includes(pr(e).toLowerCase())}'));
     assert.ok(bundle.includes('t==="nano-banana-3"?"Nano Banana 3":t==="nano-banana-2.1"'));
     assert.ok(bundle.includes('pr(t)==="nano-banana-3"?"Nano Banana 3":pr(t)==="nano-banana-2.1"'));
     assert.match(bundle, /r\.includes\("banana"\)\|\|r\.includes\("gemini"\)\|\|n\.includes\("google"\)\?"Google"/);
