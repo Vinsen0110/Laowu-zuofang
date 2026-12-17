@@ -54,6 +54,7 @@ test("every Seedance model and resolution has a per-second price row", () => {
         "MiniMax-H3-Lite 480p", "MiniMax-H3-Lite 768p",
         "magi-2 1080p",
         "muse-video-ext 720p",
+        "kling-v4.5-preview 480p", "kling-v4.5-preview 1080p",
         "happywan 480p", "happywan 720p", "happywan 1080p",
         "happywan-prime 480p", "happywan-prime 720p", "happywan-prime 1080p",
     ]);

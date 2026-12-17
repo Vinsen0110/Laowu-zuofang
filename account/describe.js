@@ -5,9 +5,9 @@
 const MAX_COUNT = 10;
 // Seedance video is billed per second of output: the "count" is the seconds asked for
 // (Mart defaults to 5 when none is sent, and takes 4–15 for 2.0).
-const VIDEO_MODEL = /^(seedance-|minimax-h3|magi-|muse-video|happywan)/i;
+const VIDEO_MODEL = /^(seedance-|minimax-h3|magi-|muse-video|happywan|kling-)/i;
 // Longest video each family can make; "let the model decide" (-1) is billed at that length.
-const LONGEST_VIDEO = (model) => (/^happywan/i.test(model) ? 45 : 30);
+const LONGEST_VIDEO = (model) => (/^(happywan|kling-)/i.test(model) ? 45 : 30);
 export const isVideoModel = (model) => VIDEO_MODEL.test(String(model || ""));
 // MiniMax H3 bills each input image beyond these (first/last frames included), priced as spec "image".
 const FREE_VIDEO_IMAGES = { "minimax-h3": 5, "minimax-h3-max": 2, "minimax-h3-lite": 5 };
@@ -17,11 +17,11 @@ function inputImages(p) {
     return (p.first_frame_image ? 1 : 0) + (p.last_frame_image ? 1 : 0) + list(p.image_urls) + list(p.image_with_roles);
 }
 
-// HappyWan takes from 2 s; the rest start at 4 (Muse Video too since its 2.0, 2026-12-17).
-// HappyWan goes up to 45 s, the rest to 30.
+// HappyWan takes from 2 s, Kling 4.5 Preview from 3; the rest start at 4 (Muse Video too since its
+// 2.0, 2026-12-17). HappyWan and Kling go up to 45 s, the rest to 30.
 function videoSeconds(p, model) {
     const longest = LONGEST_VIDEO(model);
-    const shortest = /^happywan/i.test(model) ? 2 : 4;
+    const shortest = /^happywan/i.test(model) ? 2 : /^kling-/i.test(model) ? 3 : 4;
     const value = Math.ceil(Number(p.duration));
     // A negative length means "let the model decide", which the platform bills at the longest.
     if (Number.isFinite(value) && value < 0) return longest;

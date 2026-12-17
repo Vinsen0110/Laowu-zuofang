@@ -4,7 +4,7 @@ export const APIMART_SITE_NAME = "Mart";
 // Nano Banana 2.1 was taken off every channel on 2026-12-10 (its request code stays for old records).
 export const APIMART_IMAGE_MODELS = ["nano-banana-3", "nano-banana-pro", "gpt-image-2.6", "muse-image-2"];
 export const APIMART_TEXT_MODELS = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-4-argon", "gpt-6.2-sol", "deepseek-v4.1-flash"];
-export const APIMART_VIDEO_MODELS = ["seedance-2.5", "seedance-2-5-flash", "seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "MiniMax-H3-Max", "MiniMax-H3", "MiniMax-H3-Lite", "magi-2", "muse-video-ext", "happywan", "happywan-prime"];
+export const APIMART_VIDEO_MODELS = ["seedance-2.5", "seedance-2-5-flash", "seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "MiniMax-H3-Max", "MiniMax-H3", "MiniMax-H3-Lite", "magi-2", "muse-video-ext", "kling-v4.5-preview", "happywan", "happywan-prime"];
 export const APIMART_SITE_MODELS = [...APIMART_IMAGE_MODELS, ...APIMART_TEXT_MODELS, ...APIMART_VIDEO_MODELS];
 export const APIMART_BACKEND_MODEL = "gemini-3-pro-image-preview";
 export const APIMART_NANO21_FIXED_BACKEND_MODEL = "gemini-nano-banana-2.1-ext";
@@ -45,6 +45,12 @@ export const APIMART_UPLOAD_TARGET_BYTES = 18 * 1024 * 1024;
 
 const POLL_INTERVAL_MS = 1500;
 const TASK_TIMEOUT_MS = 10 * 60 * 1000;
+// One status check that gets no answer in this long is dropped and asked again. 12-16 a check hung
+// with no answer, the page never asked again, and the picture was lost on the next refresh.
+const QUERY_TIMEOUT_MS = 20 * 1000;
+// Checks that keep failing (no line, no answer, platform busy) are tried again for this long before the
+// picture is given up: the task itself goes on upstream and is charged when it succeeds.
+const QUERY_GIVE_UP_MS = 2 * 60 * 1000;
 const UPLOAD_TIMEOUT_MS = 3 * 60 * 1000;
 const NANO_MAX_REFERENCE_IMAGES = 14;
 const GPT_MAX_REFERENCE_IMAGES = 15;
@@ -473,6 +479,12 @@ const VIDEO_MODELS = {
     // ("reference"). Eight ratios; with images and no ratio it follows the images. Price from https://api.apimart.ai/api/pricing/model?model=muse-video-2-ext
     // (resolution_paid_prices, member price; 12-03 it was $0.002352 for the first version).
     "muse-video-ext": { label: "Muse Video 2.0", muse: true, minSeconds: 4, maxSeconds: 30, maxImages: 10, referenceBytes: APIMART_MUSE_REFERENCE_BYTES, refModes: ["first", "firstref", "reference"], ratios: ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "21:9"], price: { "720p": 0.012 } },
+    // Kling 4.5 Preview (Kuaishou, docs .../videos/kling-v4.5-preview/generation, 2026-12-17): 480p / 1080p,
+    // 3–45 s, always with sound (audio:false is refused), prompt required. Text to video takes six ratios;
+    // with images (1 = first frame, 2 = first + last) the shape follows the first frame and a ratio is
+    // refused. No reference mode. Price: https://api.apimart.ai/api/pricing/model?model=kling-v4.5-preview
+    // (resolution_paid_prices, member price).
+    "kling-v4.5-preview": { label: "Kling 4.5 Preview", kling: true, minSeconds: 3, maxSeconds: 45, maxImages: 2, refModes: ["first", "firstlast"], ratios: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], price: { "480p": 0.0529416, "1080p": 0.1985296 } },
     // HappyWan (Alibaba, docs .../videos/happywan/generation, 2026-12-09): 480P / 720P / 1080P,
     // 2–45 s, sound can be switched off (field "audio"), prompt optional when images are connected.
     // First frame / first+last frame go in image_with_roles; references need generation_type and
@@ -509,8 +521,8 @@ export function apiMartVideoOptions(model) {
         minSeconds: e.minSeconds,
         maxSeconds: e.maxSeconds,
         maxImages: e.maxImages,
-        soundToggle: !e.minimax && !e.muse,
-        promptRequired: !!(e.minimax || e.magi || e.muse),
+        soundToggle: !e.minimax && !e.muse && !e.kling,
+        promptRequired: !!(e.minimax || e.magi || e.muse || e.kling),
         frameRatio: !!e.frameRatio,
         seed: !!e.seed,
         enhance: !!e.enhance,
@@ -623,6 +635,21 @@ export function apiMartVideoRequestSpec(config, prompt, imageUrls = []) {
             if (images.length > maxImages) throw new Error(`${label} 全能参考最多 ${maxImages} 张图`);
             if (entry.ratios.includes(ratio)) body.aspect_ratio = ratio;
             Object.assign(body, { image_urls: images, generation_type: "reference" });
+        }
+        return { endpoint: "/videos/generations", body };
+    }
+    if (entry.kling) {
+        // Only these fields: sound is always on, and the frames go in image_urls (1 or 2).
+        const body = { model, prompt: text, duration: apiMartVideoSeconds(config), resolution: apiMartVideoResolution(config) };
+        const ratio = String(config?.size || "").trim().toLowerCase();
+        if (!images.length) {
+            body.aspect_ratio = entry.ratios.includes(ratio) ? ratio : "16:9";
+        } else if (apiMartVideoRefMode(config) === "first") {
+            if (images.length > 1) throw new Error("首帧模式只能连 1 张图；要用 2 张图请切换到「首尾帧」");
+            body.image_urls = images;
+        } else {
+            if (images.length !== 2) throw new Error("首尾帧模式要连 2 张图：第 1 张是开头，第 2 张是结尾");
+            body.image_urls = String(config?.videoRefSwap) === "true" ? [images[1], images[0]] : images;
         }
         return { endpoint: "/videos/generations", body };
     }
@@ -805,25 +832,72 @@ export async function runApiMartImageGeneration(config, prompt, imageUrls = [], 
     if (!first.taskId) throw new Error("APIMart 没有返回 task_id");
 
     const taskId = first.taskId;
-    options.onProgress?.({ stage: "generating", progress: first.progress, taskId });
+    // lwImageTask: the canvas keeps the task id on the node, so after a page refresh it asks for this
+    // task again instead of marking the picture interrupted (as for channel 1 since 2026-12-11).
+    options.onProgress?.({ stage: "generating", progress: first.progress, taskId, lwImageTask: { id: taskId } });
     await sleep(1500, options.signal);
-    let consecutiveErrors = 0;
+    return pollApiMartImageTask(config, apiKey, taskId, { ...options, fetchImpl, sleep, now, startedAt });
+}
+
+// After a page refresh: asks again for an image task the page had submitted (the node's
+// imagePendingTask). Same answer as runApiMartImageGeneration: the result links.
+export async function resumeApiMartImageTask(config, taskId, options = {}) {
+    const apiKey = String(config?.apiKey || "").trim();
+    if (!apiKey) throw new Error("请先填写 APIMart API Key");
+    const id = String(taskId || "").trim();
+    if (!id) throw new Error("APIMart 没有返回 task_id");
+    return pollApiMartImageTask(config, apiKey, id, options);
+}
+
+// Status checks drop a request that hangs (QUERY_TIMEOUT_MS) and ask again, like a dropped line.
+async function queryApiMartTask(config, apiKey, taskId, options, fetchImpl) {
+    const controller = new AbortController();
+    const forward = () => controller.abort(abortError(options.signal));
+    options.signal?.addEventListener("abort", forward, { once: true });
+    let timer;
+    const timeout = new Promise((_, reject) => {
+        timer = (globalThis.__lwSetTimeout || setTimeout)(() => {
+            const error = new Error("查询生成进度没有响应，请检查网络后重试");
+            error.status = 408;
+            controller.abort(error);
+            reject(error);
+        }, options.queryTimeoutMs || QUERY_TIMEOUT_MS);
+    });
+    try {
+        return await Promise.race([
+            fetchJson(
+                `${apiRoot(config?.baseUrl)}/tasks/${encodeURIComponent(taskId)}?language=zh`,
+                { method: "GET", headers: authHeaders(apiKey), signal: controller.signal },
+                fetchImpl,
+            ),
+            timeout,
+        ]);
+    } finally {
+        (globalThis.__lwClearTimeout || clearTimeout)(timer);
+        options.signal?.removeEventListener("abort", forward);
+    }
+}
+
+async function pollApiMartImageTask(config, apiKey, taskId, options) {
+    const fetchImpl = options.fetchImpl || fetch;
+    const sleep = options.sleep || wait;
+    const now = options.now || Date.now;
+    const startedAt = options.startedAt ?? now();
+    let failingSince;
     while (now() - startedAt < (options.timeoutMs || TASK_TIMEOUT_MS)) {
         throwIfAborted(options.signal);
         try {
-            const payload = await fetchJson(
-                `${apiRoot(config?.baseUrl)}/tasks/${encodeURIComponent(taskId)}?language=zh`,
-                { method: "GET", headers: authHeaders(apiKey), signal: options.signal },
-                fetchImpl,
-            );
-            consecutiveErrors = 0;
+            const payload = await queryApiMartTask(config, apiKey, taskId, options, fetchImpl);
+            failingSince = undefined;
             const result = parseApiMartTask(payload);
             options.onProgress?.({ stage: "generating", progress: result.progress, taskId });
             if (result.status === "completed") return result.urls;
             if (result.status === "failed") throw new Error(result.error);
         } catch (error) {
-            if (!retryableQueryError(error) || consecutiveErrors >= 4) throw error;
-            consecutiveErrors += 1;
+            throwIfAborted(options.signal);
+            if (!retryableQueryError(error)) throw error;
+            failingSince ??= now();
+            if (now() - failingSince >= (options.giveUpMs || QUERY_GIVE_UP_MS)) throw error;
         }
         await sleep(options.pollIntervalMs || POLL_INTERVAL_MS, options.signal);
     }
@@ -852,11 +926,8 @@ export async function queryApiMartVideo(config, taskId, options = {}) {
     const apiKey = String(config?.apiKey || "").trim();
     let payload;
     try {
-        payload = await fetchJson(
-            `${apiRoot(config?.baseUrl)}/tasks/${encodeURIComponent(taskId)}?language=zh`,
-            { method: "GET", headers: authHeaders(apiKey), signal: options.signal },
-            options.fetchImpl || fetch,
-        );
+        // A check that hangs counts as a dropped line (pending), so the next check still goes out.
+        payload = await queryApiMartTask(config, apiKey, taskId, options, options.fetchImpl || fetch);
     } catch (error) {
         if (retryableQueryError(error)) return { status: "pending" };
         throw error;

@@ -6,7 +6,7 @@
         <meta name="description" content="老屋作坊创作工具" />
         <link rel="icon" type="image/png" href="./kitty.png" />
         <link rel="preload" href="./assets/index-DT58oPsm.css" as="style" crossorigin>
-        <link rel="modulepreload" href="./assets/index-B2KJ37fm.js?v=20261217-muse-03" crossorigin>
+        <link rel="modulepreload" href="./assets/index-B2KJ37fm.js?v=20261217-v22-05" crossorigin>
         <link rel="preload" href="./icons/gemini.svg" as="image" type="image/svg+xml" />
         <link rel="preload" href="./icons/openai.svg" as="image" type="image/svg+xml" />
         <link rel="preload" href="./icons/bytedance.svg" as="image" type="image/svg+xml" />
@@ -432,6 +432,34 @@
                     if (panel.style.getPropertyValue("--canvas-panel-auto-width") !== value) {
                         panel.style.setProperty("--canvas-panel-auto-width", value);
                     }
+                    // 2026-12-17: the CSS cap used to be calc(100vw - 32px) in the panel's own, unzoomed
+                    // pixels, so a zoomed-out panel stayed at 660 even with room to spare on screen and its
+                    // last buttons slid under 生成. Cap it at the window width in zoomed pixels instead.
+                    var maxValue = Math.floor(viewportWidth) + "px";
+                    if (panel.style.getPropertyValue("--canvas-panel-max-width") !== maxValue) {
+                        panel.style.setProperty("--canvas-panel-max-width", maxValue);
+                    }
+                };
+
+                // 2026-12-17: when even the widest panel the window allows is too narrow for the row (a
+                // narrow window at a high zoom), the last buttons slid under 生成 (Seedance's 有声, Kling's
+                // 时长). Measure the row at full size first, then squeeze it one step at a time until it
+                // fits: tighter spacing, then no ⌄ arrows, then a shortened model name, and if even that
+                // is too wide, a second line — the buttons must never sit under 生成 (user, 12-17).
+                var toolbarFitLevels = ["tight", "compact", "squeeze", "wrap"];
+
+                var clearToolbarFit = function (panel) {
+                    var toolbar = panel.querySelector(".canvas-generation-toolbar");
+                    if (toolbar && toolbar.hasAttribute("data-lw-fit")) toolbar.removeAttribute("data-lw-fit");
+                    return toolbar;
+                };
+
+                var fitToolbar = function (toolbar) {
+                    var controls = toolbar && toolbar.firstElementChild;
+                    if (!controls || controls === toolbar.lastElementChild) return;
+                    for (var i = 0; i < toolbarFitLevels.length && controls.scrollWidth > controls.clientWidth + 1; i++) {
+                        toolbar.setAttribute("data-lw-fit", toolbarFitLevels[i]);
+                    }
                 };
 
                 var scheduleAutoWidths = function (panel) {
@@ -449,7 +477,9 @@
                         panels.forEach(function (element) {
                             if (!element.isConnected) return;
                             syncPanelObservation(element);
+                            var toolbar = clearToolbarFit(element);
                             updateAutoWidth(element);
+                            fitToolbar(toolbar);
                         });
                     });
                 };
@@ -768,8 +798,8 @@
                 else document.addEventListener("DOMContentLoaded", observe, { once: true });
             })();
         </script>
-        <script type="module" crossorigin src="./assets/index-B2KJ37fm.js?v=20261217-muse-03"></script>
-      <script type="module" src="./display-model-names.js?v=20261217-muse-03"></script>
+        <script type="module" crossorigin src="./assets/index-B2KJ37fm.js?v=20261217-v22-05"></script>
+      <script type="module" src="./display-model-names.js?v=20261217-v22-05"></script>
       <script type="module" src="./canvas-price-table.js?v=20261217-muse-03"></script>
       <script src="./prevent-canvas-drag-download.js?v=20260827-01"></script>
       <script src="./avatar.js?v=20261022-avatar-01"></script>
@@ -779,7 +809,7 @@
       <script src="./canvas-health.js?v=20261217-crash-01"></script>
       <!-- 更新提醒里「这次更新」的内容：每次上线改 items，并把 for 改成这次的打包文件版本（测试会检查）。
            version 是用户定的版本号（12-11 从 v1.1 开始），每次上线加 0.1：设置弹窗左下角和更新弹窗都显示它 -->
-      <script type="application/json" id="lw-update-notes">{"for": "index-B2KJ37fm.js?v=20261217-muse-03", "version": "v2.1", "items": ["新增：生图模型「Muse Image 2.0」（渠道 2），出 1K、2K 图，最多 10 张参考图", "升级：「Muse Video」升到 2.0，时长 4～30 秒，最多 10 张参考图，多了 21:9 比例", "新增：「Muse Video」连的图有三种用法：首帧、首帧＋参考、全能参考"]}</script>
+      <script type="application/json" id="lw-update-notes">{"for": "index-B2KJ37fm.js?v=20261217-v22-05", "version": "v2.2", "items": ["新增：视频模型「Kling 4.5 Preview」（渠道 2），3～45 秒，480p / 1080p，自带声音，可以连首帧或首尾帧", "修复：渠道 2 生图途中刷新页面，图片不会再丢，刷新后会自动接着取回", "修复：查询生成进度偶尔卡住时会自动重新查，不再一直转圈", "修复：双击编辑文本节点时，文字里的「图片3」「文本1」这类字样不再被删掉，也不会多出 @", "修复：窗口比较窄时，视频参数栏最后的「时长」「有声」按钮会被「生成」挡住，现在会自动收紧排下"]}</script>
       <script src="./update-notice.js?v=20261217-muse-06"></script>
       <script src="./winter-snow.js?v=20261207-fix-02" defer></script>
       <script src="./canvas-assistant.js?v=20261215-glass-01" defer></script>
@@ -1742,10 +1772,10 @@
           position: relative;
           display: flex;
           flex-direction: column;
-          width: min(var(--canvas-panel-auto-width, 660px), calc(100vw - 32px)) !important;
+          width: min(var(--canvas-panel-auto-width, 660px), var(--canvas-panel-max-width, calc(100vw - 32px))) !important;
           min-width: 660px;
           min-height: 0;
-          max-width: calc(100vw - 32px) !important;
+          max-width: var(--canvas-panel-max-width, calc(100vw - 32px)) !important;
           box-sizing: border-box;
           resize: none !important;
           overflow: visible !important;
@@ -1959,6 +1989,37 @@
         }
         .canvas-generation-panel[data-canvas-resize-height-ready="true"] {
           height: var(--canvas-panel-resize-height) !important;
+        }
+        /* Narrow windows (fitToolbar in the panel script): squeeze the parameter row instead of
+           letting its last buttons slide under 生成. */
+        .canvas-generation-toolbar[data-lw-fit] > div:first-child {
+          gap: 2px !important;
+        }
+        .canvas-generation-toolbar[data-lw-fit] > div:first-child > * {
+          padding-left: 5px !important;
+          padding-right: 5px !important;
+          column-gap: 4px !important;
+        }
+        .canvas-generation-toolbar[data-lw-fit="compact"] > div:first-child > * > svg.lucide-chevron-down,
+        .canvas-generation-toolbar[data-lw-fit="squeeze"] > div:first-child > * > svg.lucide-chevron-down {
+          display: none !important;
+        }
+        .canvas-generation-toolbar[data-lw-fit="squeeze"] > div:first-child > * {
+          padding-left: 3px !important;
+          padding-right: 3px !important;
+          column-gap: 3px !important;
+        }
+        .canvas-generation-toolbar[data-lw-fit="squeeze"] > div:first-child > .canvas-model-select {
+          flex: 0 1 auto !important;
+          min-width: 72px !important;
+        }
+        .canvas-generation-toolbar[data-lw-fit="wrap"] {
+          height: auto !important;
+          min-height: 3rem;
+        }
+        .canvas-generation-toolbar[data-lw-fit="wrap"] > div:first-child {
+          flex-wrap: wrap !important;
+          row-gap: 2px !important;
         }
         .canvas-generation-panel[data-canvas-resize-ready="true"] {
           height: var(--canvas-panel-resize-height) !important;

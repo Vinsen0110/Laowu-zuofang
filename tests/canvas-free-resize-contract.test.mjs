@@ -35,7 +35,7 @@ test("text generation panels use the same outer-frame resize contract", () => {
 test("generation panels derive their default width from visible controls before a user resize", () => {
     assert.match(
         indexHtml,
-        /\.canvas-generation-panel \{[\s\S]*?width: min\(var\(--canvas-panel-auto-width, 660px\), calc\(100vw - 32px\)\) !important;/s,
+        /\.canvas-generation-panel \{[\s\S]*?width: min\(var\(--canvas-panel-auto-width, 660px\), var\(--canvas-panel-max-width, calc\(100vw - 32px\)\)\) !important;/s,
     );
     assert.match(indexHtml, /var updateAutoWidth = function \(panel\)/);
     assert.match(bundle, /canvasTextBoxResizeStyle\(636,96\)/);
