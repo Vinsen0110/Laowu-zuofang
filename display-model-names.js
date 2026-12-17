@@ -23,7 +23,8 @@ const DISPLAY_NAME_MAP = new Map([
   ["MiniMax-H3-Lite", "MiniMax H3 Lite"],
   ["MiniMax-H3", "MiniMax H3"],
   ["magi-2", "MAGI-2"],
-  ["muse-video-ext", "Muse Video"],
+  ["muse-video-ext", "Muse Video 2.0"],
+  ["muse-image-2", "Muse Image 2.0"],
   ["happywan-prime", "HappyWan Prime"],
   ["happywan", "HappyWan"],
 ]);

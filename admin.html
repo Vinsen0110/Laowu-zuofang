@@ -1188,6 +1188,7 @@ label.check-field input:focus-visible+.sw{outline:2px solid var(--brand);outline
     if (r.label.startsWith("Nano Banana 3")) return { id: "nano3", title: "Nano Banana 3", sub: "主力生图 · 支持 1K / 2K / 4K / 8K", fam: "nano", icon: "spark" };
     if (r.label.startsWith("Nano Banana Pro")) return { id: "nanopro", title: "Nano Banana Pro", sub: "旗舰生图 · 1K / 2K / 4K", fam: "nano", icon: "spark" };
     if (r.label.startsWith("GPT Image 2.6")) return { id: "gpt26", title: "GPT Image 2.6", sub: "Flare / Sunburst 固定与分辨率规格", fam: "gpt", icon: "cpu" };
+    if (r.label.startsWith("Muse Image")) return { id: "museimg", title: "Muse Image 2.0", sub: "Meta 生图 · 只有 1K / 2K", fam: "muse", icon: "spark" };
     if (r.label.startsWith("视频 · ")) {
       const name = r.label.split(" · ")[1] || r.label;
       return { id: "vid:" + name, title: `视频 · ${name}`, sub: "按秒计费 / 超额参考图附加费", fam: "video", icon: "film" };
@@ -1245,7 +1246,7 @@ label.check-field input:focus-visible+.sw{outline:2px solid var(--brand);outline
       card.searchText += " " + r.label.toLowerCase() + " " + chName(r.channel).toLowerCase();
     }
     const disabledCnt = channels.filter((c) => c.enabled === false).length;
-    const seg = [["all", "全部"], ["nano", "Nano Banana"], ["gpt", "GPT Image"], ["video", "视频"], ["text", "文本"]];
+    const seg = [["all", "全部"], ["nano", "Nano Banana"], ["gpt", "GPT Image"], ["muse", "Muse Image"], ["video", "视频"], ["text", "文本"]];
     const cardsHtml = [...groups.values()].map((card) => {
       const chList = COLS.filter((cid) => card.byChannel.has(cid) && (!hideDisabledChs || chEnabled(cid)));
       if (!chList.length) return "";

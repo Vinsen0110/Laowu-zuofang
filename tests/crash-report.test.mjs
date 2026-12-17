@@ -96,12 +96,6 @@ test("the server accepts crash reports and keeps their fields", () => {
     assert.deepEqual(entry.snap, { heapMB: 30 });
 });
 
-test("v2.0 notes: bundle and reporter reload, no supplier names", () => {
-    const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-    assert.equal(block.version, "v2.0");
-    assert.equal(block.for, "index-B2KJ37fm.js?v=20261217-crash-01");
-    assert.match(block.items.join(""), /重新加载[\s\S]*自动/);
-    assert.doesNotMatch(block.items.join(""), /土豆|tudou|apimart|mart|runninghub|grsai|React|Router/i);
-    assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261217-crash-01/g) || []).length, 2);
+test("v2.0 crash reporter stays loaded (the release notes moved on to v2.1, see muse-2.test.mjs)", () => {
     assert.match(html, /<script src="\.\/canvas-health\.js\?v=20261217-crash-01"><\/script>/);
 });

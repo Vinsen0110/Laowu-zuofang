@@ -2,7 +2,7 @@ export const APIMART_ORIGIN = "https://api.apimart.ai";
 export const APIMART_SITE_ID = "apimart";
 export const APIMART_SITE_NAME = "Mart";
 // Nano Banana 2.1 was taken off every channel on 2026-12-10 (its request code stays for old records).
-export const APIMART_IMAGE_MODELS = ["nano-banana-3", "nano-banana-pro", "gpt-image-2.6"];
+export const APIMART_IMAGE_MODELS = ["nano-banana-3", "nano-banana-pro", "gpt-image-2.6", "muse-image-2"];
 export const APIMART_TEXT_MODELS = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-4-argon", "gpt-6.2-sol", "deepseek-v4.1-flash"];
 export const APIMART_VIDEO_MODELS = ["seedance-2.5", "seedance-2-5-flash", "seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "MiniMax-H3-Max", "MiniMax-H3", "MiniMax-H3-Lite", "magi-2", "muse-video-ext", "happywan", "happywan-prime"];
 export const APIMART_SITE_MODELS = [...APIMART_IMAGE_MODELS, ...APIMART_TEXT_MODELS, ...APIMART_VIDEO_MODELS];
@@ -14,6 +14,14 @@ export const APIMART_NANO3_BACKEND_MODEL = "gemini-nano-banana-3";
 // Same request fields on both. The choice is kept in the node's apimartNano3Mode.
 export const APIMART_NANO3_FIXED_BACKEND_MODEL = "nano-banana-3-ext";
 export const APIMART_NANO3_MODES = ["fixed", "official"];
+// Muse Image 2.0 (Meta, docs .../images/muse-image-ext/generation, 2026-12-17): 1K / 2K only, eight
+// ratios ("auto" = 1:1, or the shape of the reference images), up to 10 reference images that together
+// stay under 11 MiB, one WebP per request. The canvas calls it "muse-image-2".
+export const APIMART_MUSE_IMAGE_MODEL = "muse-image-2";
+export const APIMART_MUSE_IMAGE_BACKEND_MODEL = "muse-image-2-ext";
+export const APIMART_MUSE_IMAGE_RATIOS = ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"];
+export const APIMART_MUSE_REFERENCE_BYTES = 11 * 1024 * 1024;
+const MUSE_IMAGE_MAX_REFERENCES = 10;
 // Nano Banana 3 thinking (thinking_level) is kept in the node's gptImageQuality field.
 export const APIMART_NANO3_THINKING = ["minimal", "medium", "high"];
 // Layers are asked for in the prompt (Mart has no field for it); the model then returns one image per layer.
@@ -96,6 +104,14 @@ const NANO3_FIXED_PRICE_USD = {
     "8k": 0.02,
 };
 
+// muse-image-2-ext, member (黄金价) price per image:
+// https://api.apimart.ai/api/pricing/model?model=muse-image-2-ext (resolution_paid_prices, 2026-12-17;
+// 1K was on a 4.8折 sale that day).
+const MUSE_IMAGE_PRICE_USD = {
+    "1k": 0.0048,
+    "2k": 0.0072,
+};
+
 function abortError(signal) {
     return signal?.reason instanceof Error
         ? signal.reason
@@ -162,14 +178,38 @@ export const apiMartNano3Layers = (config) => String(config?.apimartNanoLayers |
 export function apiMartResolution(config) {
     const value = String(config?.quality || "auto").trim().toLowerCase();
     // 8K is Nano Banana 3 only; a leftover 8K on any other model means its largest size.
-    if (value === "8k") return modelName(config) === "nano-banana-3" ? "8K" : "4K";
-    if (["4k", "high"].includes(value)) return "4K";
+    if (value === "8k") return modelName(config) === "nano-banana-3" ? "8K" : modelName(config) === APIMART_MUSE_IMAGE_MODEL ? "2K" : "4K";
+    // Muse Image stops at 2K: a leftover 4K means 2K.
+    if (["4k", "high"].includes(value)) return modelName(config) === APIMART_MUSE_IMAGE_MODEL ? "2K" : "4K";
     if (["2k", "medium", "hd"].includes(value)) return "2K";
     return "1K";
 }
 
 function apiMartResolutionKey(config) {
     return apiMartResolution(config).toLowerCase();
+}
+
+// Muse Image: its 11 MiB is for all reference images together, so each image gets a share
+// (like Muse Video). Other models: no per-request budget (undefined).
+export function apiMartImageReferenceBudget(config, count) {
+    if (modelName(config) !== APIMART_MUSE_IMAGE_MODEL || !(count > 0)) return undefined;
+    return Math.floor(APIMART_MUSE_REFERENCE_BYTES * 0.97 / count);
+}
+
+// Muse Image ratio: one of its eight, or a pixel size whose shape is one of them; "auto" (or nothing)
+// sends no ratio. Anything else is refused.
+function museImageRatio(value) {
+    if (!value || value === "auto") return null;
+    if (APIMART_MUSE_IMAGE_RATIOS.includes(value)) return value;
+    const dimensions = /^(\d+)x(\d+)$/.exec(value);
+    if (dimensions) {
+        let divisor = Number(dimensions[1]), remainder = Number(dimensions[2]);
+        const width = divisor, height = remainder;
+        while (remainder) [divisor, remainder] = [remainder, divisor % remainder];
+        const ratio = divisor ? `${width / divisor}:${height / divisor}` : "";
+        if (APIMART_MUSE_IMAGE_RATIOS.includes(ratio)) return ratio;
+    }
+    throw new Error(`Muse Image 2.0 不支持尺寸比例 ${value}`);
 }
 
 export function validateApiMartNano21ReferenceBytes(config, byteSizes) {
@@ -256,6 +296,7 @@ export function apiMartImagePrice(config) {
     const model = modelName(config);
     if (model === "nano-banana-2.1") return NANO21_FIXED_PRICE_USD[apiMartResolutionKey(config)];
     if (model === "nano-banana-3") return (apiMartNano3Mode(config) === "official" ? NANO3_PRICE_USD : NANO3_FIXED_PRICE_USD)[apiMartResolutionKey(config)];
+    if (model === APIMART_MUSE_IMAGE_MODEL) return MUSE_IMAGE_PRICE_USD[apiMartResolutionKey(config)];
     if (model === "gpt-image-2.6") {
         return apiMartGptImageQuality(config) === APIMART_GPT_FIXED_QUALITY
             ? GPT26_FIXED_PRICE_USD[apiMartResolutionKey(config)]
@@ -274,8 +315,29 @@ export function apiMartImagePrice(config) {
 
 export function apiMartImageRequestSpec(config, prompt, imageUrls = []) {
     const model = modelName(config);
-    if (!["nano-banana-pro", "nano-banana-2.1", "nano-banana-3", "gpt-image-2", "gpt-image-2.6"].includes(model)) {
-        throw new Error("APIMart 当前只支持 Nano Banana 3、Nano Banana Pro、Nano Banana 2.1、GPT Image 2 和 GPT Image 2.6");
+    if (!["nano-banana-pro", "nano-banana-2.1", "nano-banana-3", "gpt-image-2", "gpt-image-2.6", APIMART_MUSE_IMAGE_MODEL].includes(model)) {
+        throw new Error("APIMart 当前只支持 Nano Banana 3、Nano Banana Pro、Nano Banana 2.1、GPT Image 2、GPT Image 2.6 和 Muse Image 2.0");
+    }
+    if (model === APIMART_MUSE_IMAGE_MODEL) {
+        // No quality, seed, negative prompt or output format: only prompt, ratio, size and images.
+        if (!Array.isArray(imageUrls) || imageUrls.some((url) => !validNano21Reference(url))) {
+            throw new Error("Muse Image 2.0 参考图必须是 HTTP(S) URL 或完整图片 Data URL");
+        }
+        if (imageUrls.length > MUSE_IMAGE_MAX_REFERENCES) throw new Error(`Muse Image 2.0 最多可选择 ${MUSE_IMAGE_MAX_REFERENCES} 张参考图`);
+        const text = String(prompt || "").trim();
+        if (!text) throw new Error("请输入提示词");
+        const ratio = museImageRatio(String(config?.size || "auto").trim().toLowerCase());
+        return {
+            endpoint: "/images/generations",
+            body: {
+                model: APIMART_MUSE_IMAGE_BACKEND_MODEL,
+                prompt: text,
+                ...(ratio ? { aspect_ratio: ratio } : {}),
+                resolution: apiMartResolution(config),
+                n: 1,
+                ...(imageUrls.length ? { image_urls: imageUrls } : {}),
+            },
+        };
     }
     if (model === "nano-banana-3") {
         // Same request shape as 2.1 (14 ratios, image_urls, one image), plus thinking, background and
@@ -403,12 +465,14 @@ const VIDEO_MODELS = {
     // Unlike the others, its first/last frame videos may also take a ratio (no 21:9), and it has a
     // seed and a prompt-enhance switch (explicit on/off routes to the official SandBase channel).
     "magi-2": { label: "MAGI-2", magi: true, frameRatio: true, seed: true, enhance: true, minSeconds: 4, maxSeconds: 30, maxImages: 10, price: { "1080p": 0.08 } },
-    // Muse Video (Meta, docs .../videos/muse-video-ext/generation.md, 2026-12-03): always 720p with
-    // sound, 2–10 s, prompt required, up to 9 reference images that together stay under 11 MiB.
-    // Images are references only (no first/last frame). Seven ratios; with images and no ratio it
-    // follows the images. Price from https://api.apimart.ai/api/pricing/model?model=muse-video-ext
-    // (resolution_paid_prices, member price).
-    "muse-video-ext": { label: "Muse Video", muse: true, minSeconds: 2, maxSeconds: 10, maxImages: 9, referenceBytes: 11 * 1024 * 1024, refModes: ["reference"], ratios: ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3"], price: { "720p": 0.002352 } },
+    // Muse Video 2.0 (Meta, docs .../videos/muse-video-ext/generation, 2026-12-17): the old id
+    // muse-video-ext now runs 2.0 with the same fields. Always 720p with sound, 4–30 s, prompt
+    // required, up to 10 images that together stay under 11 MiB, used three ways: one first frame
+    // (generation_type "frame"); image 1 as first frame and the rest as references (no
+    // generation_type, "firstref", added 12-17 at the user's request); or references only
+    // ("reference"). Eight ratios; with images and no ratio it follows the images. Price from https://api.apimart.ai/api/pricing/model?model=muse-video-2-ext
+    // (resolution_paid_prices, member price; 12-03 it was $0.002352 for the first version).
+    "muse-video-ext": { label: "Muse Video 2.0", muse: true, minSeconds: 4, maxSeconds: 30, maxImages: 10, referenceBytes: APIMART_MUSE_REFERENCE_BYTES, refModes: ["first", "firstref", "reference"], ratios: ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "21:9"], price: { "720p": 0.012 } },
     // HappyWan (Alibaba, docs .../videos/happywan/generation, 2026-12-09): 480P / 720P / 1080P,
     // 2–45 s, sound can be switched off (field "audio"), prompt optional when images are connected.
     // First frame / first+last frame go in image_with_roles; references need generation_type and
@@ -490,7 +554,8 @@ export function apiMartVideoSeconds(config) {
     return Number.isFinite(value) && value >= minSeconds ? Math.min(maxSeconds, value) : Math.max(5, minSeconds);
 }
 
-// How connected images are used: first frame, first + last frame, or all-round reference.
+// How connected images are used: first frame, first + last frame, first frame plus references
+// (Muse only), or all-round reference.
 export function apiMartVideoRefMode(config) {
     const value = String(config?.videoRefMode || "").trim();
     const modes = apiMartVideoOptions(videoModelName(config)).refModes;
@@ -540,12 +605,25 @@ export function apiMartVideoRequestSpec(config, prompt, imageUrls = []) {
     if (!text && !images.length) throw new Error("请输入视频提示词，或连接参考图片");
     if (entry.muse) {
         // Sound is always on and 720p is the only size: neither is sent as a choice.
-        if (images.length > maxImages) throw new Error(`${label} 最多 ${maxImages} 张参考图`);
         const body = { model, prompt: text, duration: apiMartVideoSeconds(config), resolution: "720p" };
         const ratio = String(config?.size || "").trim().toLowerCase();
-        if (entry.ratios.includes(ratio)) body.aspect_ratio = ratio;
-        else if (!images.length) body.aspect_ratio = "16:9";
-        if (images.length) body.image_urls = images;
+        if (!images.length) {
+            body.aspect_ratio = entry.ratios.includes(ratio) ? ratio : "16:9";
+        } else if (apiMartVideoRefMode(config) === "first") {
+            // The one image is the opening frame, and the video keeps its shape.
+            if (images.length > 1) throw new Error("首帧模式只能连 1 张图；要用多张图请切换到「首帧＋参考」或「全能参考」");
+            Object.assign(body, { image_urls: images, generation_type: "frame" });
+        } else if (apiMartVideoRefMode(config) === "firstref") {
+            // No generation_type: 2.0 opens on image 1 and uses the rest as references; the shape
+            // follows image 1, like the first frame mode.
+            if (images.length > maxImages) throw new Error(`${label} 首帧＋参考最多 ${maxImages} 张图`);
+            body.image_urls = images;
+        } else {
+            // Said explicitly: without generation_type 2.0 takes the first image as the opening frame.
+            if (images.length > maxImages) throw new Error(`${label} 全能参考最多 ${maxImages} 张图`);
+            if (entry.ratios.includes(ratio)) body.aspect_ratio = ratio;
+            Object.assign(body, { image_urls: images, generation_type: "reference" });
+        }
         return { endpoint: "/videos/generations", body };
     }
     if (entry.wan) {
@@ -846,7 +924,8 @@ async function encodeReferenceImage(image, width, height, quality) {
 export async function prepareApiMartReferenceBlob(blob, options = {}) {
     if (!blob?.size) throw new Error("APIMart 参考图为空");
     const maxBytes = options.maxBytes || APIMART_UPLOAD_MAX_BYTES;
-    if (blob.size <= maxBytes) return blob;
+    // options.reencode: redraw even a small file (a fresh canvas copy carries no extra chunks).
+    if (blob.size <= maxBytes && !options.reencode) return blob;
     const decoded = await (options.decodeImage || decodeReferenceBlob)(blob);
     const encodeImage = options.encodeImage || encodeReferenceImage;
     const targetBytes = options.targetBytes || APIMART_UPLOAD_TARGET_BYTES;
@@ -891,13 +970,36 @@ export async function uploadApiMartReferenceBlob(config, originalBlob, options =
     const isNano21 = ["nano-banana-2.1", "nano-banana-3"].includes(modelName(config));
     // options.maxBytes: a smaller per-image budget (Muse Video: 11 MiB for all its images together).
     const maxBytes = options.maxBytes || (isNano21 ? APIMART_NANO21_UPLOAD_MAX_BYTES : APIMART_UPLOAD_MAX_BYTES);
-    const requestBlob = await prepareApiMartReferenceBlob(originalBlob, {
+    const prepareOptions = {
         ...options,
         ...(options.maxBytes ? { targetBytes: Math.floor(options.maxBytes * 0.92) } : isNano21 ? { maxBytes, targetBytes: 18_000_000 } : {}),
-    });
+    };
+    let requestBlob = await prepareApiMartReferenceBlob(originalBlob, prepareOptions);
     if (requestBlob.size > maxBytes) throw new Error(options.maxBytes ? `参考图压缩后仍超过 ${(maxBytes / 1048576).toFixed(1)} MB，请减少图片张数或换小一点的图` : "APIMart 临时参考图超过 20 MB");
-    options.onPrepared?.(requestBlob);
 
+    let url;
+    try {
+        url = await postReferenceUpload(config, apiKey, requestBlob, options);
+    } catch (error) {
+        // Pictures made by Muse Image 2.0 are WebP with XMP + C2PA chunks, and the upload
+        // endpoint answers "invalid image content" (seen 2026-12-17). Redraw once and retry.
+        if (!INVALID_IMAGE_CONTENT.test(error?.message || "") || options.signal?.aborted) throw error;
+        requestBlob = await prepareApiMartReferenceBlob(requestBlob, { ...prepareOptions, reencode: true });
+        try {
+            url = await postReferenceUpload(config, apiKey, requestBlob, options);
+        } catch (retryError) {
+            if (INVALID_IMAGE_CONTENT.test(retryError?.message || "")) throw new Error("参考图上传被拒绝（图片内容无效），请换一张图再试");
+            throw retryError;
+        }
+    }
+    // Called with the file actually sent, so the size checks see the redrawn copy.
+    options.onPrepared?.(requestBlob);
+    return url;
+}
+
+const INVALID_IMAGE_CONTENT = /invalid image content/i;
+
+async function postReferenceUpload(config, apiKey, requestBlob, options) {
     const form = new FormData();
     form.set("file", requestBlob, uploadFilename(options.filename, requestBlob));
     options.onProgress?.({ stage: "uploading", progress: 2 });
