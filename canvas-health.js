@@ -121,6 +121,58 @@
     onError(message, { kind: "rejection", data: { stack: String(reason?.stack || "").slice(0, 500) } });
   });
 
+  // 2026-12-17: the last few things the user did, sent with a crash so it can be made to happen again
+  // (a user crashed the canvas by double-clicking generated text, selecting a lot and clicking outside,
+  // and it could not be repeated here). Only what was clicked or which key, never any text.
+  const trail = [];
+  function describe(el) {
+    if (el && el.nodeType === 3) el = el.parentElement;
+    if (!el || el.nodeType !== 1) return "?";
+    const node = el.closest ? el.closest("[data-node-id]") : null;
+    const parts = [];
+    if (node) parts.push(String(node.getAttribute("data-node-id") || "").split("-")[0] + "-node");
+    if (el.isContentEditable) parts.push("editing");
+    else if (el.nodeName === "TEXTAREA" || el.nodeName === "INPUT") parts.push(el.nodeName.toLowerCase());
+    if (!node) parts.push(el.closest && el.closest(".laowu-canvas-viewport") ? "canvas" : String(el.nodeName || "").toLowerCase());
+    return parts.join("/");
+  }
+  function note(text) {
+    trail.push({ t: Date.now(), s: text });
+    if (trail.length > 12) trail.shift();
+  }
+  function keyName(e) {
+    if (e.isComposing) return "ime";
+    const mod = e.ctrlKey || e.metaKey ? "mod+" : "";
+    return mod + (String(e.key || "").length === 1 ? (mod ? String(e.key).toLowerCase() : "char") : String(e.key || "?"));
+  }
+  const watch = (type, text) => document.addEventListener(type, (e) => { try { note(text(e)); } catch (_) {} }, true);
+  watch("pointerdown", (e) => `down ${describe(e.target)}`);
+  watch("dblclick", (e) => `dblclick ${describe(e.target)}`);
+  watch("pointerup", (e) => {
+    const sel = typeof getSelection === "function" ? String(getSelection() || "").length : 0;
+    return `up ${describe(e.target)}${sel ? ` sel=${sel}` : ""}`;
+  });
+  watch("keydown", (e) => `key ${keyName(e)} ${describe(e.target)}`);
+  for (const type of ["paste", "cut", "dragstart", "drop", "compositionstart"]) watch(type, (e) => `${type} ${describe(e.target)}`);
+
+  // The page's error screen (React Router's boundary in the bundle) calls this once it catches a
+  // render error. Those errors never reach window "error", so before this nothing was reported.
+  let crashes = 0;
+  globalThis.__lwCrashReport = (error, componentStack) => {
+    if (crashes >= 3) return;
+    crashes += 1;
+    const now = Date.now();
+    const short = (text) => String(text || "").replace(/https?:\/\/[^\s)]*\//g, "");
+    send("crash", {
+      message: String(error && error.message || error || "").slice(0, 300),
+      name: String(error && error.name || ""),
+      stack: short(error && error.stack).slice(0, 600),
+      components: short(componentStack).replace(/\s+/g, " ").trim().slice(0, 600),
+      trail: trail.map((x) => `${((now - x.t) / 1000).toFixed(1)}s ${x.s}`).join("; ").slice(-600),
+      snap: snapshot(),
+    });
+  };
+
   // Main thread frozen (a timer 5 s apart comes back more than 20 s late while the page is in front).
   // 2026-12-06: most stalls in the log were the computer sleeping (lid closed), not the page.
   // During sleep the wall clock runs on but performance.now() stands still, so a sleep shows

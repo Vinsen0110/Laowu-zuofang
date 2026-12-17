@@ -136,14 +136,8 @@ test("motion.js lwGlide: puts the slider under the selected item, follows a chan
     assert.equal(c.classList.contains("is-glide-near"), false);
 });
 
-test("v1.9 notes: version bumped, bundle reloads so users get the update, no supplier names", async () => {
+test("v1.9 motion files stay loaded (the release notes moved on to v2.0, see crash-report.test.mjs)", async () => {
     const html = await read("index.html");
-    const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-    assert.equal(block.version, "v1.9");
-    assert.equal(block.for, "index-B2KJ37fm.js?v=20261215-glass-01");
-    assert.match(block.items.join(""), /小光球[\s\S]*滚到新值[\s\S]*回弹/);
-    assert.doesNotMatch(block.items.join(""), /玻璃/);
-    assert.doesNotMatch(block.items.join(""), /土豆|tudou|apimart|mart|runninghub|grsai|LiquidGlass/i);
     assert.match(html, /<script src="\.\/motion\.js\?v=20261215-glass-01"><\/script>\n      <script src="\.\/account-ui\.js/, "loaded before the account corner, which rolls the balance");
     assert.match(html, /<script src="\.\/canvas-polish\.js\?v=20261215-glass-01"><\/script>/);
     assert.match(html, /canvas-assistant\.js\?v=20261215-glass-01/);
