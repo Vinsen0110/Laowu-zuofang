@@ -97,9 +97,8 @@ test("canvas: Muse Image shows 1K / 2K, its eight ratios, its name, and shares t
     // References: each image gets its share of 11 MiB.
     assert.match(bundle, /validateApiMartNano21ReferenceBytes\(a,referenceBytes\)\},apiMartImageReferenceBudget\(a,n\.length\)\)/);
     assert.match(bundle, /apiMartImageReferenceBudget\}from"\.\.\/apimart-api\.js\?v=20261217-v22-05"/);
-    // Canvas price table: 1K and 2K chips.
-    assert.match(priceTable, /if \(model === "muse-image-2"\) \{/);
-    assert.match(priceTable, /\[\{ label: "1K", price: priceAt\("1k"\) \}, \{ label: "2K", price: priceAt\("2k"\) \}\]/);
+    // Canvas price table: 1K and 2K columns.
+    assert.match(priceTable, /if \(model === "muse-image-2"\) return add\(model, "Muse Image 2\.0", \{ sizes: \["1k", "2k"\] \}\);/);
 });
 
 test("canvas: the video toolbar lists only the reference modes a model has", () => {
@@ -112,10 +111,10 @@ test("canvas: the video toolbar lists only the reference modes a model has", () 
     assert.ok(bundle.includes("reference:`\\u8FDE 1\\u2013${apiMartVideoOptions(e.model||e.videoModel).maxImages} \\u5F20\\u56FE"));
 });
 
-test("Muse version tags (v2.1; the bundle, pricing and channel 2 module moved on in v2.2)", () => {
+test("Muse version tags (v2.1; the bundle, pricing and channel 2 module moved on in v2.2, the price table in v2.3)", () => {
     assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261217-v22-05/g) || []).length, 2);
     assert.match(html, /display-model-names\.js\?v=20261217-v22-05/);
-    assert.match(html, /canvas-price-table\.js\?v=20261217-muse-03/);
+    assert.match(html, /canvas-price-table\.js\?v=20261217-v23-01/);
     // One copy of each module: the bundle and the pricing module ask for the same tags.
     assert.match(bundle, /from"\.\.\/account-pricing\.js\?v=20261217-v22-05"/);
     assert.match(pricing, /from "\.\/apimart-api\.js\?v=20261217-v22-05"/);

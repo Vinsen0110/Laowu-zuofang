@@ -97,14 +97,15 @@ test("node and site identity colors keep their original values in theme.css", ()
     assert.equal(resolve("site-apimart"), "#0ea5e9");
 });
 
-test("canvas-price-table.js takes every color from theme.css and has dark provider headers", async () => {
+test("canvas-price-table.js takes every color from theme.css, channel chips use the site colors, and it has a dark look", async () => {
     const table = await read("canvas-price-table.js");
     const styleText = table.slice(table.indexOf("const css = `"), table.indexOf("`;", table.indexOf("const css = `")));
     const values = [...styleText.matchAll(/:([^;{}]*)(?=[;}])/g)].map(match => match[1]);
     assert.deepEqual(values.filter(value => /#[0-9a-fA-F]{3,8}\b|rgba?\((?!var\()/.test(value)), []);
-    for (const site of ["rh", "mart", "tudou", "grsai"])
-        assert.match(styleText, new RegExp(`\\.dark \\.canvas-price-table-group\\.provider-${site} \\.canvas-price-table-group-head\\{`));
-    assert.match(styleText, /\.dark \.canvas-price-table-thinking-select\{/);
+    for (const [cls, site] of [["rh", "runninghub"], ["mart", "apimart"], ["tudou", "tudou"], ["grsai", "grsai"]])
+        assert.ok(styleText.includes(`.cpt-ch.provider-${cls}{--site:var(--lw-site-${site})}`), cls);
+    for (const rule of [".dark .cpt-window{", ".dark .cpt-ch{", ".dark .cpt-thinking{", ".dark .cpt-price.is-low{"])
+        assert.ok(styleText.includes(rule) || styleText.includes(rule.replace("{", ",")), rule);
 });
 
 test("app code keeps colors in theme.css except antd tokens and drawing colors", () => {

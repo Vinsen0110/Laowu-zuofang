@@ -25,7 +25,7 @@ test("login cover lists Nano Banana Pro / 3, 8K and video models", () => {
     assert.doesNotMatch(ui, /<span>GPT Image 2\.6<\/span>|<span>最高 4K<\/span>/);
     for (const cls of ["lw-gate-tagrow", "lw-gate-note"]) assert.match(ui, new RegExp(`\\.${cls}\\{`));
     assert.match(html, /account-ui\.js\?v=20261215-glass-01/);
-    assert.match(html, /canvas-layout\.js\?v=20261215-glass-01/);
+    assert.match(html, /canvas-layout\.js\?v=20261217-v23-01/);
 });
 
 test("text nodes look like image nodes when idle: thin grey frame, green glow only on hover or selection", () => {
