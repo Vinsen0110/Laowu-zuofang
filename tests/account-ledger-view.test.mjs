@@ -35,8 +35,8 @@ test("records read by the price table's model names, never the supplier's", () =
         ["refund", "tudou gemini-3-pro-image-preview 2k（平台未返回图片）", 0.3, { tag: "退回", title: "Nano Banana Pro · 2K", detail: "没有出图" }],
         ["refund", "apimart gemini-nano-banana-2.1-ext 1k（连接失败）", 0.2, { tag: "退回", title: "Nano Banana 2.1 · 1K", detail: "连接失败" }],
         ["usage", "apimart seedance-2.0-mini 720p 6秒", -3, { tag: "扣费", title: "Seedance 2.0 Mini · 720p", detail: "6 秒" }],
-        ["usage", "apimart MiniMax-H3-Max 1080p 8秒 +2张图", -5, { tag: "扣费", title: "MiniMax H3-Max · 1080p", detail: "8 秒 · 参考图 2 张" }],
-        ["refund", "apimart MiniMax-H3-Max 1080p 8秒 +2张图（平台返回 500）", 5, { tag: "退回", title: "MiniMax H3-Max · 1080p", detail: "生成失败 · 8 秒 · 参考图 2 张" }],
+        ["usage", "apimart MiniMax-H3-Max 1080p 8秒 +2张图", -5, { tag: "扣费", title: "MiniMax H3 Max · 1080p", detail: "8 秒 · 参考图 2 张" }],
+        ["refund", "apimart MiniMax-H3-Max 1080p 8秒 +2张图（平台返回 500）", 5, { tag: "退回", title: "MiniMax H3 Max · 1080p", detail: "生成失败 · 8 秒 · 参考图 2 张" }],
         ["usage", "apimart gpt-image-2.6-ext 2k", -0.4, { tag: "扣费", title: "GPT Image 2.6 · 2K", detail: "" }],
         ["usage", "runninghub rhart-image-n-pro 2k", -0.7, { tag: "扣费", title: "Nano Banana Pro · 2K", detail: "" }],
         // A model no longer in the price table still gets a plain name.

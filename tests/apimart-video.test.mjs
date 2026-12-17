@@ -262,8 +262,8 @@ test("MAGI-2: fixed 1080p, 4–30 s, sound switch, prompt required, reference mo
     const ref = body({ videoRefMode: "reference", size: "1:1" }, Array.from({ length: 10 }, (_, i) => `u${i}`));
     assert.equal(ref.omni_reference_task_type, "reference");
     assert.equal(ref.image_urls.length, 10);
-    assert.throws(() => body({ videoRefMode: "reference" }, Array.from({ length: 11 }, (_, i) => `u${i}`)), /MAGI-2 全能参考最多 10 张图/);
-    assert.throws(() => body({}, ["a"], ""), /MAGI-2 必须填写提示词/);
+    assert.throws(() => body({ videoRefMode: "reference" }, Array.from({ length: 11 }, (_, i) => `u${i}`)), /MAGI 2 全能参考最多 10 张图/);
+    assert.throws(() => body({}, ["a"], ""), /MAGI 2 必须填写提示词/);
     assert.deepEqual(apiMartVideoOptions("magi-2").resolutions, ["1080p"]);
     assert.equal(describeRequest(new URL("https://api.apimart.ai/v1/videos/generations"), { model: "magi-2", resolution: "1080p", duration: 30 }).count, 30);
     assert.equal(apiMartVideoPrice({ model: "magi-2" }), 0.08);
@@ -298,7 +298,7 @@ test("MAGI-2 follows its official settings: ratio in first/last-frame mode, seed
 // 固定 720p、带声音，4–30 秒，最多 10 张图（合计 ≤11 MiB），可以 1 张当首帧（generation_type frame），
 // 或全部只作参考（generation_type reference，不说的话 2.0 会把第 1 张当首帧），8 种比例（多了 21:9），$0.012/秒。
 // 同天用户要了第三种「首帧＋参考」（firstref）：不发 generation_type，第 1 张当首帧、其余当参考，比例跟第 1 张。
-test("Muse Video 2.0: 720p with sound, 4–30 s, first frame or references said explicitly, eight ratios", () => {
+test("Muse Video 2: 720p with sound, 4–30 s, first frame or references said explicitly, eight ratios", () => {
     const body = (patch, images = []) => apiMartVideoRequestSpec({ model: "apimart::muse-video-ext", ...patch }, "海浪", images).body;
     assert.deepEqual(body({ videoSeconds: "8", vquality: "1080p", videoGenerateAudio: "false", size: "adaptive" }),
         { model: "muse-video-ext", prompt: "海浪", duration: 8, resolution: "720p", aspect_ratio: "16:9" });
@@ -322,16 +322,16 @@ test("Muse Video 2.0: 720p with sound, 4–30 s, first frame or references said 
     assert.deepEqual(body({ videoRefMode: "firstref" }, ["https://u/a.png"]).image_urls, ["https://u/a.png"]);
     assert.equal(apiMartVideoRatioLocked({ model: "muse-video-ext", videoRefMode: "firstref" }), true);
     assert.doesNotThrow(() => body({ videoRefMode: "firstref" }, Array.from({ length: 10 }, (_, i) => `https://u/${i}.png`)));
-    assert.throws(() => body({ videoRefMode: "firstref" }, Array.from({ length: 11 }, (_, i) => `https://u/${i}.png`)), /Muse Video 2\.0 首帧＋参考最多 10 张图/);
+    assert.throws(() => body({ videoRefMode: "firstref" }, Array.from({ length: 11 }, (_, i) => `https://u/${i}.png`)), /Muse Video 2 首帧＋参考最多 10 张图/);
     assert.throws(() => body({ videoRefMode: "first" }, ["https://u/a.png", "https://u/b.png"]), /切换到「首帧＋参考」或「全能参考」/);
     // Other models never get it: an old firstref setting falls back to first frame.
     assert.equal(apiMartVideoRequestSpec({ model: "apimart::happywan", videoRefMode: "firstref" }, "x", ["https://u/a.png"]).body.image_with_roles[0].role, "first_frame");
     assert.doesNotThrow(() => body({ videoRefMode: "reference" }, Array.from({ length: 10 }, (_, i) => `https://u/${i}.png`)));
-    assert.throws(() => body({ videoRefMode: "reference" }, Array.from({ length: 11 }, (_, i) => `https://u/${i}.png`)), /Muse Video 2\.0 全能参考最多 10 张图/);
-    assert.throws(() => apiMartVideoRequestSpec({ model: "muse-video-ext" }, "", ["https://u/a.png"]), /Muse Video 2\.0 必须填写提示词/);
+    assert.throws(() => body({ videoRefMode: "reference" }, Array.from({ length: 11 }, (_, i) => `https://u/${i}.png`)), /Muse Video 2 全能参考最多 10 张图/);
+    assert.throws(() => apiMartVideoRequestSpec({ model: "muse-video-ext" }, "", ["https://u/a.png"]), /Muse Video 2 必须填写提示词/);
     const opts = apiMartVideoOptions("muse-video-ext");
     assert.deepEqual([opts.label, opts.resolutions, opts.minSeconds, opts.maxSeconds, opts.maxImages, opts.soundToggle, opts.refModes, opts.referenceBytes],
-        ["Muse Video 2.0", ["720p"], 4, 30, 10, false, ["first", "firstref", "reference"], 11534336]);
+        ["Muse Video 2", ["720p"], 4, 30, 10, false, ["first", "firstref", "reference"], 11534336]);
     assert.equal(apiMartVideoPrice({ model: "muse-video-ext", vquality: "720p" }), 0.012);
     // Billing: the seconds asked for, at least 4 (HappyWan still from 2), at most 30.
     const describe = (duration, model = "muse-video-ext") => describeRequest(new URL("https://api.apimart.ai/v1/videos/generations"), { model, resolution: "720p", duration });

@@ -9,7 +9,7 @@
   const FX_STORAGE_KEY = "vinsen-canvas-price-fx-rate";
   const BRIDGE_NAME = "__vinsenPriceBridge";
   // Models shown with a 「新」 tag. Add a model when it launches; drop it a release or two later.
-  const NEW_MODELS = ["Kling 4.5 Preview", "Muse Image 2.0", "Muse Video 2.0"];
+  const NEW_MODELS = ["Kling 4.5 Preview", "Muse Image 2.0", "Muse Video 2"];
   // Model families, in the order of the left-hand list. A model that matches none gets a family of its own.
   const FAMILIES = [
     { id: "nano-banana", kind: "image", name: "Nano Banana", icon: "gemini.svg", test: /nano banana/i },

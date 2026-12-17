@@ -463,22 +463,22 @@ const VIDEO_MODELS = {
     "seedance-2.0-mini": { label: "Seedance 2.0 Mini", minSeconds: 4, maxSeconds: 15, maxImages: 9, price: { "480p": 0.0182, "720p": 0.039 } },
     // Always with sound, prompt always required.
     "MiniMax-H3": { label: "MiniMax H3", minimax: true, minSeconds: 4, maxSeconds: 15, maxImages: 9, freeImages: 5, imagePrice: 0.0229, price: { "768p": 0.0571, "2k": 0.0914 } },
-    "MiniMax-H3-Max": { label: "MiniMax H3-Max", minimax: true, minSeconds: 5, maxSeconds: 15, maxImages: 9, freeImages: 2, imagePrice: 0.0571, price: { "480p": 0.0377, "768p": 0.0571, "1080p": 0.128 } },
+    "MiniMax-H3-Max": { label: "MiniMax H3 Max", minimax: true, minSeconds: 5, maxSeconds: 15, maxImages: 9, freeImages: 2, imagePrice: 0.0571, price: { "480p": 0.0377, "768p": 0.0571, "1080p": 0.128 } },
     // Lite (2026-12-02): same fields and rules as H3, only 480P / 768P, no member discount yet.
     "MiniMax-H3-Lite": { label: "MiniMax H3 Lite", minimax: true, minSeconds: 4, maxSeconds: 15, maxImages: 9, freeImages: 5, imagePrice: 0.02, price: { "480p": 0.025, "768p": 0.04 } },
-    // MAGI-2 (Sand AI, docs .../videos/magi-2/generation.md): always 1080p, 4–30 s, sound can be
+    // MAGI 2 (shown with a space, not "MAGI-2", since 12-17 at the owner's word) (Sand AI, docs .../videos/magi-2/generation.md): always 1080p, 4–30 s, sound can be
     // switched off, prompt required, up to 10 reference images (sent with omni_reference_task_type).
     // Unlike the others, its first/last frame videos may also take a ratio (no 21:9), and it has a
     // seed and a prompt-enhance switch (explicit on/off routes to the official SandBase channel).
-    "magi-2": { label: "MAGI-2", magi: true, frameRatio: true, seed: true, enhance: true, minSeconds: 4, maxSeconds: 30, maxImages: 10, price: { "1080p": 0.08 } },
-    // Muse Video 2.0 (Meta, docs .../videos/muse-video-ext/generation, 2026-12-17): the old id
+    "magi-2": { label: "MAGI 2", magi: true, frameRatio: true, seed: true, enhance: true, minSeconds: 4, maxSeconds: 30, maxImages: 10, price: { "1080p": 0.08 } },
+    // Muse Video 2 (shown as "2", not "2.0", since 12-17 at the owner's word) (Meta, docs .../videos/muse-video-ext/generation, 2026-12-17): the old id
     // muse-video-ext now runs 2.0 with the same fields. Always 720p with sound, 4–30 s, prompt
     // required, up to 10 images that together stay under 11 MiB, used three ways: one first frame
     // (generation_type "frame"); image 1 as first frame and the rest as references (no
     // generation_type, "firstref", added 12-17 at the user's request); or references only
     // ("reference"). Eight ratios; with images and no ratio it follows the images. Price from https://api.apimart.ai/api/pricing/model?model=muse-video-2-ext
     // (resolution_paid_prices, member price; 12-03 it was $0.002352 for the first version).
-    "muse-video-ext": { label: "Muse Video 2.0", muse: true, minSeconds: 4, maxSeconds: 30, maxImages: 10, referenceBytes: APIMART_MUSE_REFERENCE_BYTES, refModes: ["first", "firstref", "reference"], ratios: ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "21:9"], price: { "720p": 0.012 } },
+    "muse-video-ext": { label: "Muse Video 2", muse: true, minSeconds: 4, maxSeconds: 30, maxImages: 10, referenceBytes: APIMART_MUSE_REFERENCE_BYTES, refModes: ["first", "firstref", "reference"], ratios: ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "21:9"], price: { "720p": 0.012 } },
     // Kling 4.5 Preview (Kuaishou, docs .../videos/kling-v4.5-preview/generation, 2026-12-17): 480p / 1080p,
     // 3–45 s, always with sound (audio:false is refused), prompt required. Text to video takes six ratios;
     // with images (1 = first frame, 2 = first + last) the shape follows the first frame and a ratio is
