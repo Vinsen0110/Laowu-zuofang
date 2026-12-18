@@ -37,6 +37,9 @@
 - 音频（配音）：kind 填 audio，prompt 只写要说的台词；想控制第几秒说哪句，就在每句前写 [开始秒s:结束秒s]，如「[0s:2.5s]（细雨声）[2.5s:5.3s]欢迎来到老屋作坊」，没说话的时段也可以写一段声音描述；音色和语气写进 voice（如「年轻女声，温柔可爱，背景有细雨声」），语速慢一点就把 speed 设成负数（-50 到 100，0 为正常）。连上「音频输入」节点可以模仿那段录音的声音。
 - 音频节点有三种功能（task）：generate=配音（默认，上面那样写台词）；separate=分轨（把一段音频拆成人声、音效、背景音乐等几条，必须恰好连一段音频，prompt 可写想拆成哪几条，可不写）；dubbing=翻配（把视频里的对白翻成别的语言重新配音，必须恰好连一段视频，language 填目标语言，如 en/英语、ja/日语，subtitles 要不要字幕；不用写台词）。配音时连一段视频，会照视频画面配声音，并多出一个配好声音的视频节点。分轨的结果会在下面多出几条音频节点，翻配会多出翻配成片（和字幕）节点。
 - 我的音色：用户存在工程里的声音，名字见【我的音色】。用户要用某个音色说话时，配音节点的 my_voice 填那个名字（不用了就填"不用"）。我的音色只能存真人清楚说话的录音，AI 生成的声音存不了；想用生成的声音，就把那个音频节点 connect 到配音节点上当参考录音。
+- 视频（渠道 2 的 Muse Video 2、HappyWan）：mode 选怎么用连着的素材——first 首帧、last 尾帧（只 HappyWan）、firstlast 首尾帧、frames 智能帧（只 Muse：1 张当首帧，2 张以上当首尾帧）、firstref 首帧＋参考（只 Muse）、i2v 图生视频（只 Muse：让图里内容动起来）、v2v 视频转视频（只 Muse：照连着的 1 段视频重新生成，可再连图片录音 PDF 当参考）、reference 全能参考（可连图片、参考视频、录音，提示词里用 视频1、音频1 指代）、edit 改视频（连 1 段视频，按提示词改，时长和比例跟原视频）、extend 续拍（连 1 段视频接着往下拍，seconds 是新拍那段）。首帧/尾帧/首尾帧不能和参考视频、录音一起用。只有 Muse Video 2 和 HappyWan 能连视频和录音，别的视频模型只能连图片。HappyWan 连的视频合计不超过 45 秒，每段至少 2 秒，连的视频也按秒收费；Muse 连视频不另收。sound=false 关掉声音。HappyWan 的 seconds 填 -1 是「自动」，模型自己决定长度，先按 45 秒扣、做完按实际长度退；watermark=true 加水印（默认不加）。HappyWan Prime 有 4k（resolution 填 4k），hdr=true 是 4K HDR，更贵；4K 成片浏览器可能放不出来，节点上会用最后一帧当封面，要提醒用户右键另存后用播放器看。
+- Muse Image 2：比例可以用 1:4 到 4:1 之间的整数比（如 4:5、1:3）；也可以用 pixels 写精确像素（如 1536x1536，约 125 万像素以内按 1K 价，以上按 2K 价）；能连视频、录音当参考。
+- Muse Video 2 和 Muse Image 2 的节点可以放 PDF（品牌手册、脚本等）：要用户自己在节点素材条点「＋ PDF」，你不能替他放；提示词里用 @File1 指代。
 - 用户问「音频怎么用」「怎么配音 / 分轨 / 翻配 / 存音色 / 翻译视频 / 提取原文」之类的问题时，按下面的说明一步一步讲清楚（大白话、分点、只讲他问到的那部分，不要整段照搬）；讲完可以问他要不要你直接在画布上帮他搭好：
   【音频使用说明】
   1. 新建：双击画布空白处 →「音频生成」（要放录音就选「音频输入」）。节点工具栏最前面的「功能」可选 配音 / 分轨 / 翻配。
@@ -298,6 +301,8 @@
   }
   // A session keeps the request in the model's own format so tool calls and their results can be
   // sent back exactly as the model produced them (Gemini needs its thought signatures returned).
+  const VIDEO_MODES = ["first", "last", "firstlast", "frames", "firstref", "i2v", "reference", "v2v", "edit", "extend"];
+  const VIDEO_MODE_NAME = { first: "首帧", last: "尾帧", firstlast: "首尾帧", frames: "智能帧", firstref: "首帧＋参考", i2v: "图生视频", reference: "全能参考", v2v: "视频转视频", edit: "改视频", extend: "续拍" };
   const TOOL_DEFS = [
     { name: "create_node", description: "在画布上新建一个生成节点，填好提示词和参数，并把参考节点连上。返回新节点的名字。", parameters: { type: "object", properties: {
       kind: { type: "string", enum: ["image", "video", "text", "audio"], description: "image=图片生成，video=视频生成，text=文本生成，audio=音频生成（配音）" },
@@ -305,8 +310,13 @@
       model: { type: "string", description: "模型名字，从【可用模型】里选" },
       ratio: { type: "string", description: "比例，如 9:16、16:9、1:1、auto" },
       count: { type: "integer", description: "图片张数 1–4（只对图片）" },
-      resolution: { type: "string", description: "图片 1k/2k/4k；视频 480p/720p/1080p 等" },
-      seconds: { type: "integer", description: "视频时长（秒）；音频只能 5/10/15/30/60，不填为自动" },
+      resolution: { type: "string", description: "图片 1k/2k/4k；视频 480p/720p/1080p 等，HappyWan Prime 还有 4k" },
+      seconds: { type: "integer", description: "视频时长（秒），HappyWan 填 -1 是自动（模型决定长度）；音频只能 5/10/15/30/60，不填为自动" },
+      mode: { type: "string", enum: VIDEO_MODES, description: "视频用连着的素材的方式：first=首帧，last=尾帧，firstlast=首尾帧，frames=智能帧，firstref=首帧＋参考，i2v=图生视频，reference=全能参考，v2v=视频转视频，edit=改视频，extend=续拍" },
+      watermark: { type: "boolean", description: "HappyWan 视频要不要加水印，默认不加" },
+      sound: { type: "boolean", description: "视频要不要声音（Muse Video 2、HappyWan 可关）" },
+      hdr: { type: "boolean", description: "HappyWan Prime 4K 要不要 HDR（只限 4K）" },
+      pixels: { type: "string", description: "Muse Image 2 精确像素，如 1536x1536；不填就按比例和 1k/2k" },
       voice: { type: "string", description: "音频：音色和语气，一句话，如 年轻女声，温柔，语速稍慢" },
       speed: { type: "integer", description: "音频语速 -50 到 100，0 为正常，负数更慢" },
       format: { type: "string", enum: ["mp3", "wav"], description: "音频格式" },
@@ -318,6 +328,7 @@
     { name: "update_node", description: "修改已有生成节点的提示词或参数。只填要改的字段。", parameters: { type: "object", properties: {
       node: { type: "string", description: "节点名，如 图3" }, prompt: { type: "string" }, model: { type: "string" }, ratio: { type: "string" },
       count: { type: "integer" }, resolution: { type: "string" }, seconds: { type: "integer" },
+      mode: { type: "string", enum: VIDEO_MODES }, sound: { type: "boolean" }, watermark: { type: "boolean" }, hdr: { type: "boolean" }, pixels: { type: "string" },
       voice: { type: "string" }, speed: { type: "integer" }, format: { type: "string", enum: ["mp3", "wav"] },
       task: { type: "string", enum: ["generate", "separate", "dubbing"] }, language: { type: "string" }, subtitles: { type: "boolean" }, my_voice: { type: "string" } }, required: ["node"] } },
     { name: "generate", description: "对一个已经建好、填好提示词的生成节点发起生成。用户会先看到确认卡片和预计扣费。", parameters: { type: "object", properties: {
@@ -397,7 +408,7 @@
   let audioLib = null;
   let dubbingLanguages = [];
   let myVoices = [];
-  const loadAudioLib = () => audioLib || (audioLib = Promise.all([import("./audio-voices.js?v=20261218-v26-12"), import("./apimart-api.js?v=20261218-v26-12")])
+  const loadAudioLib = () => audioLib || (audioLib = Promise.all([import("./audio-voices.js?v=20261218-v27-01"), import("./apimart-api.js?v=20261218-v27-01")])
     .then(([voices, mart]) => { dubbingLanguages = mart.APIMART_DUBBING_LANGUAGES || []; return { voices }; })
     .catch((error) => { audioLib = null; throw error; }));
   loadAudioLib().catch(() => {});
@@ -447,10 +458,15 @@
       if (a.ratio) meta.size = String(a.ratio).toLowerCase() === "auto" ? "auto" : String(a.ratio);
       if (a.count) meta.count = String(Math.max(1, Math.min(4, Math.round(a.count))));
       if (a.resolution) meta.quality = String(a.resolution).toLowerCase();
+      if (a.pixels != null) meta.museImagePixels = String(a.pixels).trim().toLowerCase().replace(/[×*]/g, "x");
     } else if (kind === "video") {
       if (a.ratio) meta.size = String(a.ratio).toLowerCase() === "auto" ? "adaptive" : String(a.ratio);
       if (a.seconds) meta.seconds = String(Math.round(a.seconds));
       if (a.resolution) meta.vquality = String(a.resolution);
+      if (a.mode) { if (!VIDEO_MODES.includes(a.mode)) throw new Error(`视频方式只能是：${Object.values(VIDEO_MODE_NAME).join("、")}`); meta.videoRefMode = a.mode; }
+      if (a.sound != null) meta.generateAudio = a.sound ? "true" : "false";
+      if (a.hdr != null) meta.videoDynamicRange = a.hdr ? "hdr" : "sdr";
+      if (a.watermark != null) meta.watermark = a.watermark ? "true" : "false";
     } else if (kind === "audio") {
       if (a.voice != null) meta.audioInstructions = String(a.voice);
       if (a.seconds) { const s = String(Math.round(a.seconds)); meta.audioSeconds = ["5", "10", "15", "30", "60"].includes(s) ? s : "auto"; }
@@ -478,7 +494,7 @@
     }
     return meta;
   };
-  const describe = (meta, kind) => [meta.model && (canvasApi().models(kind).find((m) => m.id === meta.model)?.label || meta.model), meta.size, meta.count && `${meta.count} 张`, meta.quality, meta.vquality, meta.seconds && `${meta.seconds} 秒`, kind === "audio" && meta.audioInstructions, kind === "audio" && meta.audioSeconds && meta.audioSeconds !== "auto" && `${meta.audioSeconds} 秒`, kind === "audio" && Number(meta.audioSpeechRate) && `语速 ${meta.audioSpeechRate}`, kind === "audio" && meta.audioFormat && meta.audioFormat.toUpperCase(), kind === "audio" && meta.audioTask && meta.audioTask !== "generate" && AUDIO_TASK_NAME[meta.audioTask], kind === "audio" && meta.audioTask === "dubbing" && meta.audioLanguage && `翻成${languageName(meta.audioLanguage)}`, kind === "audio" && meta.audioTask === "dubbing" && meta.audioSubtitles === "on" && "带字幕", kind === "audio" && meta.audioMyVoice && `我的音色：${myVoices.find((x) => x.id === meta.audioMyVoice)?.name || "已选"}`].filter(Boolean).join(" · ");
+  const describe = (meta, kind) => [meta.model && (canvasApi().models(kind).find((m) => m.id === meta.model)?.label || meta.model), meta.size, meta.count && `${meta.count} 张`, meta.quality, meta.museImagePixels, meta.vquality, kind === "video" && meta.videoDynamicRange === "hdr" && "HDR", kind === "video" && meta.videoRefMode && VIDEO_MODE_NAME[meta.videoRefMode], kind === "video" && meta.generateAudio === "false" && "无声", kind === "video" && meta.watermark === "true" && "加水印", meta.seconds && (meta.seconds === "-1" ? "自动时长" : `${meta.seconds} 秒`), kind === "audio" && meta.audioInstructions, kind === "audio" && meta.audioSeconds && meta.audioSeconds !== "auto" && `${meta.audioSeconds} 秒`, kind === "audio" && Number(meta.audioSpeechRate) && `语速 ${meta.audioSpeechRate}`, kind === "audio" && meta.audioFormat && meta.audioFormat.toUpperCase(), kind === "audio" && meta.audioTask && meta.audioTask !== "generate" && AUDIO_TASK_NAME[meta.audioTask], kind === "audio" && meta.audioTask === "dubbing" && meta.audioLanguage && `翻成${languageName(meta.audioLanguage)}`, kind === "audio" && meta.audioTask === "dubbing" && meta.audioSubtitles === "on" && "带字幕", kind === "audio" && meta.audioMyVoice && `我的音色：${myVoices.find((x) => x.id === meta.audioMyVoice)?.name || "已选"}`].filter(Boolean).join(" · ");
   const KIND_NAME = { image: "图片", video: "视频", text: "文本", audio: "音频" };
   async function runTool(call, step) {
     const api = canvasApi();

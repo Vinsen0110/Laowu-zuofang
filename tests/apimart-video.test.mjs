@@ -38,7 +38,7 @@ test("each Seedance model keeps its own resolutions, length and reference limits
     assert.equal(body("seedance-2.5", { videoRefMode: "reference" }, imgs(30)).image_urls.length, 30);
     assert.throws(() => body("seedance-2-5-flash", { videoRefMode: "reference" }, imgs(11)), /Seedance 2\.5 Flash 全能参考最多 10 张图/);
     assert.throws(() => body("seedance-2.0", { videoRefMode: "reference" }, imgs(10)), /最多 9 张图/);
-    assert.deepEqual(apiMartVideoOptions("seedance-2-5-flash"), { label: "Seedance 2.5 Flash", resolutions: ["480p", "720p"], minSeconds: 4, maxSeconds: 30, maxImages: 10, soundToggle: true, promptRequired: false, frameRatio: false, seed: false, enhance: false, freeImages: Infinity, refModes: ["first", "firstlast", "reference"], ratios: null, referenceBytes: null });
+    assert.deepEqual(apiMartVideoOptions("seedance-2-5-flash"), { label: "Seedance 2.5 Flash", resolutions: ["480p", "720p"], minSeconds: 4, maxSeconds: 30, maxImages: 10, soundToggle: true, promptRequired: false, frameRatio: false, seed: false, enhance: false, freeImages: Infinity, refModes: ["first", "firstlast", "reference"], ratios: null, referenceBytes: null, videoRefs: false, audioRefs: false, documents: false, hdr: false, maxAttachments: null, sourceModes: [], autoSeconds: false, watermark: false });
 });
 
 test("every Seedance model and resolution has a per-second price row", () => {
@@ -56,7 +56,7 @@ test("every Seedance model and resolution has a per-second price row", () => {
         "muse-video-ext 720p",
         "kling-v4.5-preview 480p", "kling-v4.5-preview 1080p",
         "happywan 480p", "happywan 720p", "happywan 1080p",
-        "happywan-prime 480p", "happywan-prime 720p", "happywan-prime 1080p",
+        "happywan-prime 480p", "happywan-prime 720p", "happywan-prime 1080p", "happywan-prime 4k", "happywan-prime 4k-hdr",
         // Seed Audio (2026-12-18) is sold per second too, by the seconds it really made.
         "seed-audio-1.5 ",
         // 分轨 and 视频翻配 (2026-12-18) have prices of their own.
@@ -169,8 +169,10 @@ test("the canvas sends Mart Seedance to Mart's video API before the Volcengine c
     assert.equal(bundle.match(/videoModels:APIMART_VIDEO_MODELS\.map\(lwM=>`\$\{APIMART_SITE_ID\}::\$\{lwM\}`\)/g)?.length, 2);
     // Node settings remember the reference mode.
     assert.equal(bundle.match(/videoRefMode:t\??\.metadata\?\.videoRefMode\|\|e\.videoRefMode\|\|"first"/g)?.length, 3);
-    // Reference videos/audio are refused up front (not priced yet).
-    assert.match(bundle, /async function apiMartVideoSubmit\(e,t,n,r,o,a,i\)\{if\(o\.length\|\|a\.length\)throw/);
+    // Connected videos / recordings (12-18): checked on stand-in links first, then uploaded and sent as extra;
+    // Muse edit / continue of an earlier Muse result reuses its task instead of uploading.
+    assert.match(bundle, /apiMartVideoRequestSpec\(l,n,lwFakeUrls\(r\),extraOf\(lwFakeUrls\(o\),lwFakeUrls\(a\)\)\);/);
+    assert.match(bundle, /m=await lwUploadMartMaterial\(l,src\?\[\]:o,a,sig\);return\{provider:"apimart-video",model:t,id:await submitApiMartVideo\(l,n,d,\{signal:sig,extra:extraOf\(m\.videos,m\.audios\)\}\)\}/);
 });
 
 test("saving a project writes videos into the folder and opening reads them back", () => {
@@ -302,10 +304,12 @@ test("MAGI-2 follows its official settings: ratio in first/last-frame mode, seed
 // 固定 720p、带声音，4–30 秒，最多 10 张图（合计 ≤11 MiB），可以 1 张当首帧（generation_type frame），
 // 或全部只作参考（generation_type reference，不说的话 2.0 会把第 1 张当首帧），8 种比例（多了 21:9），$0.012/秒。
 // 同天用户要了第三种「首帧＋参考」（firstref）：不发 generation_type，第 1 张当首帧、其余当参考，比例跟第 1 张。
-test("Muse Video 2: 720p with sound, 4–30 s, first frame or references said explicitly, eight ratios", () => {
+test("Muse Video 2: 720p, sound switch, 4–30 s, first frame or references said explicitly, eight ratios", () => {
     const body = (patch, images = []) => apiMartVideoRequestSpec({ model: "apimart::muse-video-ext", ...patch }, "海浪", images).body;
+    // 2026-12-18: sound can be switched off (generate_audio false); on is the default and not sent.
     assert.deepEqual(body({ videoSeconds: "8", vquality: "1080p", videoGenerateAudio: "false", size: "adaptive" }),
-        { model: "muse-video-ext", prompt: "海浪", duration: 8, resolution: "720p", aspect_ratio: "16:9" });
+        { model: "muse-video-ext", prompt: "海浪", duration: 8, resolution: "720p", aspect_ratio: "16:9", generate_audio: false });
+    assert.equal(body({}).generate_audio, undefined);
     assert.equal(body({ videoSeconds: "4" }).duration, 4);
     assert.equal(body({ videoSeconds: "3" }).duration, 5, "below 4 s falls back to the default");
     assert.equal(body({ videoSeconds: "45" }).duration, 30);
@@ -319,23 +323,26 @@ test("Muse Video 2: 720p with sound, 4–30 s, first frame or references said ex
     assert.deepEqual(body({ videoRefMode: "reference", size: "adaptive" }, ["https://u/a.png", "https://u/b.png"]),
         { model: "muse-video-ext", prompt: "海浪", duration: 5, resolution: "720p", image_urls: ["https://u/a.png", "https://u/b.png"], generation_type: "reference" });
     assert.equal(body({ videoRefMode: "reference", size: "9:16" }, ["https://u/a.png"]).aspect_ratio, "9:16");
-    assert.equal(body({ videoRefMode: "firstlast" }, ["https://u/a.png"]).generation_type, "frame", "no first+last frame: falls back to first frame");
+    // 2026-12-18: first + last frame (images 1 and 2 open and close it; swap turns them round).
+    assert.deepEqual(body({ videoRefMode: "firstlast", videoRefSwap: "true" }, ["https://u/a.png", "https://u/b.png"]),
+        { model: "muse-video-ext", prompt: "海浪", duration: 5, resolution: "720p", image_urls: ["https://u/b.png", "https://u/a.png"], generation_type: "first_last" });
+    assert.throws(() => body({ videoRefMode: "firstlast" }, ["https://u/a.png"]), /首尾帧模式要连至少 2 张图/);
     // First frame plus references: no generation_type at all, image 1 opens the video, no ratio sent.
     assert.deepEqual(body({ videoRefMode: "firstref", size: "9:16" }, ["https://u/a.png", "https://u/b.png", "https://u/c.png"]),
         { model: "muse-video-ext", prompt: "海浪", duration: 5, resolution: "720p", image_urls: ["https://u/a.png", "https://u/b.png", "https://u/c.png"] });
     assert.deepEqual(body({ videoRefMode: "firstref" }, ["https://u/a.png"]).image_urls, ["https://u/a.png"]);
     assert.equal(apiMartVideoRatioLocked({ model: "muse-video-ext", videoRefMode: "firstref" }), true);
     assert.doesNotThrow(() => body({ videoRefMode: "firstref" }, Array.from({ length: 10 }, (_, i) => `https://u/${i}.png`)));
-    assert.throws(() => body({ videoRefMode: "firstref" }, Array.from({ length: 11 }, (_, i) => `https://u/${i}.png`)), /Muse Video 2 首帧＋参考最多 10 张图/);
-    assert.throws(() => body({ videoRefMode: "first" }, ["https://u/a.png", "https://u/b.png"]), /切换到「首帧＋参考」或「全能参考」/);
+    assert.throws(() => body({ videoRefMode: "firstref" }, Array.from({ length: 11 }, (_, i) => `https://u/${i}.png`)), /Muse Video 2 (首帧＋参考最多 10 张图|一次最多 10 个素材)/);
+    assert.throws(() => body({ videoRefMode: "first" }, ["https://u/a.png", "https://u/b.png"]), /切换到「首尾帧」「首帧＋参考」或「全能参考」/);
     // Other models never get it: an old firstref setting falls back to first frame.
     assert.equal(apiMartVideoRequestSpec({ model: "apimart::happywan", videoRefMode: "firstref" }, "x", ["https://u/a.png"]).body.image_with_roles[0].role, "first_frame");
     assert.doesNotThrow(() => body({ videoRefMode: "reference" }, Array.from({ length: 10 }, (_, i) => `https://u/${i}.png`)));
-    assert.throws(() => body({ videoRefMode: "reference" }, Array.from({ length: 11 }, (_, i) => `https://u/${i}.png`)), /Muse Video 2 全能参考最多 10 张图/);
+    assert.throws(() => body({ videoRefMode: "reference" }, Array.from({ length: 11 }, (_, i) => `https://u/${i}.png`)), /Muse Video 2 (全能参考最多 10 张图|一次最多 10 个素材)/);
     assert.throws(() => apiMartVideoRequestSpec({ model: "muse-video-ext" }, "", ["https://u/a.png"]), /Muse Video 2 必须填写提示词/);
     const opts = apiMartVideoOptions("muse-video-ext");
     assert.deepEqual([opts.label, opts.resolutions, opts.minSeconds, opts.maxSeconds, opts.maxImages, opts.soundToggle, opts.refModes, opts.referenceBytes],
-        ["Muse Video 2", ["720p"], 4, 30, 10, false, ["first", "firstref", "reference"], 11534336]);
+        ["Muse Video 2", ["720p"], 4, 30, 10, true, ["first", "firstlast", "frames", "firstref", "i2v", "reference", "v2v", "edit", "extend"], 11534336]);
     assert.equal(apiMartVideoPrice({ model: "muse-video-ext", vquality: "720p" }), 0.012);
     // Billing: the seconds asked for, at least 4 (HappyWan still from 2), at most 30.
     const describe = (duration, model = "muse-video-ext") => describeRequest(new URL("https://api.apimart.ai/v1/videos/generations"), { model, resolution: "720p", duration });
@@ -351,7 +358,7 @@ test("HappyWan and Prime: 480P–1080P, 2–45 s, sound switch, frames by role, 
     assert.ok(APIMART_SITE_MODELS.includes("happywan") && APIMART_SITE_MODELS.includes("happywan-prime"));
     // Text to video: upper-case resolution, "audio" (not generate_audio), aspect_ratio, landscape for adaptive.
     assert.deepEqual(body("happywan", { vquality: "720p", videoSeconds: "8", videoGenerateAudio: "false", size: "9:16" }),
-        { model: "happywan", prompt: "海浪", duration: 8, resolution: "720P", audio: false, aspect_ratio: "9:16" });
+        { model: "happywan", prompt: "海浪", duration: 8, resolution: "720P", audio: false, return_last_frame: true, aspect_ratio: "9:16" });
     assert.equal(body("happywan", { size: "adaptive" }).aspect_ratio, "16:9");
     assert.equal(body("happywan", { size: "21:9" }).aspect_ratio, "21:9");
     assert.equal(body("happywan", {}).audio, true);
@@ -363,7 +370,7 @@ test("HappyWan and Prime: 480P–1080P, 2–45 s, sound switch, frames by role, 
     assert.equal(body("happywan", { videoSeconds: "60" }).duration, 45);
     // First frame / first + last frame by role, ratio follows the images; prompt may be empty.
     assert.deepEqual(body("happywan", { videoRefMode: "first", size: "9:16" }, ["https://u/a.png"], ""),
-        { model: "happywan", duration: 5, resolution: "720P", audio: true, aspect_ratio: "adaptive", image_with_roles: [{ url: "https://u/a.png", role: "first_frame" }] });
+        { model: "happywan", duration: 5, resolution: "720P", audio: true, return_last_frame: true, aspect_ratio: "adaptive", image_with_roles: [{ url: "https://u/a.png", role: "first_frame" }] });
     assert.deepEqual(body("happywan", { videoRefMode: "firstlast", videoRefSwap: "true" }, ["https://u/a.png", "https://u/b.png"]).image_with_roles,
         [{ url: "https://u/b.png", role: "first_frame" }, { url: "https://u/a.png", role: "last_frame" }]);
     assert.throws(() => body("happywan", { videoRefMode: "first" }, ["https://u/a.png", "https://u/b.png"]), /首帧模式只能连 1 张图/);
@@ -372,8 +379,9 @@ test("HappyWan and Prime: 480P–1080P, 2–45 s, sound switch, frames by role, 
     assert.deepEqual([ref.image_urls.length, ref.generation_type, ref.omni_reference_task_type, ref.aspect_ratio], [3, "reference", "reference", "adaptive"]);
     assert.throws(() => body("happywan", { videoRefMode: "reference" }, Array.from({ length: 51 }, (_, i) => `https://u/${i}.png`)), /HappyWan 全能参考最多 50 张图/);
     const opts = apiMartVideoOptions("happywan-prime");
-    assert.deepEqual([opts.label, opts.resolutions, opts.minSeconds, opts.maxSeconds, opts.soundToggle, opts.promptRequired, opts.refModes],
-        ["HappyWan Prime", ["480p", "720p", "1080p"], 2, 45, true, false, ["first", "firstlast", "reference"]]);
+    // 2026-12-18: Prime adds 4K; both take a last frame alone, and edit / extend a video.
+    assert.deepEqual([opts.label, opts.resolutions, opts.minSeconds, opts.maxSeconds, opts.soundToggle, opts.promptRequired, opts.refModes, opts.hdr],
+        ["HappyWan Prime", ["480p", "720p", "1080p", "4k"], 2, 45, true, false, ["first", "last", "firstlast", "reference", "edit", "extend"], true]);
     assert.equal(apiMartVideoPrice({ model: "happywan", vquality: "720p" }), 0.0857144);
     assert.equal(apiMartVideoPrice({ model: "happywan-prime", vquality: "1080p" }), 0.2571432);
     // Billing: up to 45 s for HappyWan (others stay at 30), "let the model decide" at 45.

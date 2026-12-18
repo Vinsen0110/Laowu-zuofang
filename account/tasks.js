@@ -23,6 +23,7 @@ ALTER TABLE lw_tasks ADD COLUMN IF NOT EXISTS paid_images INT NOT NULL DEFAULT 1
 ALTER TABLE lw_tasks ADD COLUMN IF NOT EXISTS extra_image_milli BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE lw_tasks ADD COLUMN IF NOT EXISTS paid_seconds INT NOT NULL DEFAULT 0;
 ALTER TABLE lw_tasks ADD COLUMN IF NOT EXISTS second_milli BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE lw_tasks ADD COLUMN IF NOT EXISTS upstream_micro BIGINT NOT NULL DEFAULT 0;
 `;
 
 const FAILED = new Set(["failed", "failure", "fail", "error", "cancelled", "canceled", "expired", "violation"]);
@@ -95,12 +96,23 @@ export function resultSeconds(payload) {
 // further image (0 = the model never returns extras, nothing more is charged).
 // paidSeconds / secondMilli: audio charged up front for an estimated length, settled at the end
 // against the seconds it really made (0 = not billed by length).
-export async function recordTask(db, { channel, taskId, userId, ref, amount, note, paidImages = 1, extraImageMilli = 0, paidSeconds = 0, secondMilli = 0 }) {
+// upstreamMicro: what Mart was expected to charge (millionths of a dollar) for a video whose length is
+// only known at the end (a connected video, edit / extend); the charge is then scaled by Mart's real cost.
+export async function recordTask(db, { channel, taskId, userId, ref, amount, note, paidImages = 1, extraImageMilli = 0, paidSeconds = 0, secondMilli = 0, upstreamMicro = 0 }) {
     await db.query(
-        `INSERT INTO lw_tasks (channel, task_id, user_id, ref, amount_milli, note, paid_images, extra_image_milli, paid_seconds, second_milli)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (channel, task_id) DO NOTHING`,
-        [channel, taskId, userId, ref, amount, note, paidImages, extraImageMilli, paidSeconds, secondMilli],
+        `INSERT INTO lw_tasks (channel, task_id, user_id, ref, amount_milli, note, paid_images, extra_image_milli, paid_seconds, second_milli, upstream_micro)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (channel, task_id) DO NOTHING`,
+        [channel, taskId, userId, ref, amount, note, paidImages, extraImageMilli, paidSeconds, secondMilli, Math.max(0, Math.round(Number(upstreamMicro) || 0))],
     );
+}
+
+// Mart's real charge for a finished task (USD, data.cost), or 0 when not said.
+export function resultCost(payload) {
+    for (const item of candidates(payload)) {
+        const cost = Number(item?.cost);
+        if (Number.isFinite(cost) && cost > 0) return cost;
+    }
+    return 0;
 }
 
 // Applies a status check. Refunds once when the task failed (refunded(milli) is told the amount);
@@ -112,7 +124,7 @@ export async function settleTask(db, channel, taskId, outcome, refunded, payload
     const rows = await db.query(
         `UPDATE lw_tasks SET status = $3, updated_at = now()
          WHERE channel = $1 AND task_id = $2 AND status = 'pending'
-         RETURNING user_id, ref, amount_milli, note, paid_images, extra_image_milli, paid_seconds, second_milli`,
+         RETURNING user_id, ref, amount_milli, note, paid_images, extra_image_milli, paid_seconds, second_milli, upstream_micro`,
         [channel, taskId, next],
     );
     const task = rows[0];
@@ -127,6 +139,7 @@ export async function settleTask(db, channel, taskId, outcome, refunded, payload
         }
     }
     if (task && outcome !== "failed" && Number(task.second_milli) > 0) await settleSeconds(db, task, resultSeconds(payload));
+    if (task && outcome !== "failed" && Number(task.upstream_micro) > 0) await settleCost(db, task, resultCost(payload));
     if (!task || outcome !== "failed") return task ? "done" : null;
     refunded?.(Number(task.amount_milli));
     await adjustBalance(db, Number(task.user_id), Number(task.amount_milli), {
@@ -148,5 +161,24 @@ async function settleSeconds(db, task, actual) {
     } else {
         await chargeUpToBalance(db, userId, milli, { kind: "usage", note: `${task.note}（实际 ${actual} 秒，补扣 ${actual - paid} 秒）`, ref: `${task.ref}:settle` })
             .catch((error) => console.error("Audio settle charge failed:", task.ref, error));
+    }
+}
+
+// Scales the charge by what Mart really charged against what it was expected to (never more than 4×,
+// in case of a wrong answer), and gives back or charges the difference once.
+async function settleCost(db, task, actualUsd) {
+    const expected = Number(task.upstream_micro) / 1e6;
+    if (!(actualUsd > 0) || !(expected > 0)) return;
+    const amount = Number(task.amount_milli);
+    const final = Math.round(amount * Math.min(4, actualUsd / expected));
+    const diff = final - amount;
+    if (Math.abs(diff) < 1) return;
+    const userId = Number(task.user_id);
+    if (diff < 0) {
+        await adjustBalance(db, userId, -diff, { kind: "refund", note: `${task.note}（按平台实际用量，退回多扣）`, ref: `${task.ref}:cost` })
+            .catch((error) => console.error("Video cost refund failed:", task.ref, error));
+    } else {
+        await chargeUpToBalance(db, userId, diff, { kind: "usage", note: `${task.note}（按平台实际用量，补扣）`, ref: `${task.ref}:cost` })
+            .catch((error) => console.error("Video cost charge failed:", task.ref, error));
     }
 }

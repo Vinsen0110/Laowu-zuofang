@@ -97,7 +97,11 @@ export function describeRequest(target, payload) {
     // falls back to the plain resolution price.
     const quality = typeof p.quality === "string" ? p.quality.trim().toLowerCase()
         : typeof p.thinking_level === "string" ? p.thinking_level.trim().toLowerCase() : "";
-    const spec = [resolution, quality].filter(Boolean).join("/");
+    let spec = [resolution, quality].filter(Boolean).join("/");
+    // Muse Image 2 exact pixels ("1536x1536", 2026-12-18): priced as 1K up to 1,250,000 pixels once each
+    // side is rounded up to 16, as 2K above.
+    const exact = /^muse-image/i.test(model) && /^(\d+)x(\d+)$/.exec(String(p.resolution || "").trim().toLowerCase());
+    if (exact) spec = Math.ceil(Number(exact[1]) / 16) * 16 * Math.ceil(Number(exact[2]) / 16) * 16 > 1250000 ? "2k" : "1k";
     if (isAudioModel(model)) {
         // 分轨 / 翻配 are priced apart (spec "separate" / "dubbing"); their length is the input's, which
         // the canvas states in lw_estimate_seconds (the relay drops it before sending). Settled at the end.
@@ -113,7 +117,25 @@ export function describeRequest(target, payload) {
     if (isVideoModel(model)) {
         const free = FREE_VIDEO_IMAGES[model.toLowerCase()];
         const extraImages = free == null ? 0 : Math.max(0, inputImages(p) - free);
-        return { model, spec: resolution, count: videoSeconds(p, model), unit: "秒", ...(extraImages ? { extraImages } : {}) };
+        // 2026-12-18: 4K HDR (HappyWan Prime) has a price of its own.
+        const spec = String(p.dynamic_range || "").toLowerCase() === "hdr" ? `${resolution}-hdr` : resolution;
+        // A connected video (HappyWan, Muse) or an earlier Muse task: its length is stated by the canvas in
+        // lw_input_seconds (the relay drops the field). Editing keeps the source's length, so that is the
+        // output; HappyWan also bills the source's own seconds. Such tasks are settled at the end against
+        // what Mart really charged (settleByCost), so a wrong statement cannot change the final price.
+        const videos = Array.isArray(p.video_urls) ? p.video_urls.filter(Boolean).length : 0;
+        const fromTask = !!String(p.extend_from_task_id || "").trim();
+        const mode = String(p.omni_reference_task_type || p.generation_type || "").toLowerCase();
+        if (videos || fromTask || ["edit", "extend", "video_to_video"].includes(mode)) {
+            const stated = Math.ceil(Number(p.lw_input_seconds));
+            const input = Math.min(/^happywan/i.test(model) ? 45 : 120, Math.max(videos * 2, Number.isFinite(stated) && stated > 0 ? stated : 10));
+            const output = mode === "edit" ? input : videoSeconds(p, model);
+            const inputSeconds = /^happywan/i.test(model) && videos ? input : 0;
+            return { model, spec, count: output + inputSeconds, unit: "秒", settleByCost: true, inputSeconds, ...(extraImages ? { extraImages } : {}) };
+        }
+        // 自动 length (duration -1, HappyWan): charged at the longest up front, settled to what was made.
+        const auto = Number(p.duration) < 0;
+        return { model, spec, count: videoSeconds(p, model), unit: "秒", ...(auto ? { settleByCost: true } : {}), ...(extraImages ? { extraImages } : {}) };
     }
     const n = Math.trunc(Number(p.n ?? p.num_images ?? 1));
     const count = Number.isFinite(n) && n > 0 ? Math.min(n, MAX_COUNT) : 1;

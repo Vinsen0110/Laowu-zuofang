@@ -237,5 +237,5 @@ test("the GPT 2.6 async bundle and its pricing module are still the ones the pag
     assert.equal(block.for, loaded);
     assert.doesNotMatch(block.items.join(""), /土豆|tudou/i);
     // The page asks for the pricing module this bundle was built with.
-    assert.match(bundle, /account-pricing\.js\?v=20261218-v26-06/);
+    assert.match(bundle, /account-pricing\.js\?v=20261218-v27-01/);
 });

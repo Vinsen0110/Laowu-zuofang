@@ -3,7 +3,7 @@
 // same request builders the canvas uses, then read back with describeRequest,
 // so a price saved for a row always matches what the relay sees.
 
-import { APIMART_AUDIO_MODELS, APIMART_ORIGIN, APIMART_VIDEO_MODELS, apiMartAudioDubbingSpec, apiMartAudioModelLabel, apiMartAudioPrice, apiMartAudioRequestSpec, apiMartAudioSeparateSpec, apiMartImagePrice, apiMartImageRequestSpec, apiMartVideoImageFee, apiMartVideoOptions, apiMartVideoPrice, apiMartVideoRequestSpec, apiMartVideoResolutionLabel } from "../apimart-api.js";
+import { APIMART_AUDIO_MODELS, APIMART_ORIGIN, APIMART_VIDEO_MODELS, apiMartAudioDubbingSpec, apiMartAudioModelLabel, apiMartAudioPrice, apiMartAudioRequestSpec, apiMartAudioSeparateSpec, apiMartAudioTaskPrice, apiMartImagePrice, apiMartImageRequestSpec, apiMartVideoImageFee, apiMartVideoOptions, apiMartVideoPrice, apiMartVideoRequestSpec, apiMartVideoResolutionLabel } from "../apimart-api.js";
 import { GRSAI_ORIGIN, grsaiImagePrice, grsaiImageRequestSpec } from "../grsai-api.js";
 import { RUNNINGHUB_ORIGIN, runningHubImagePrice, runningHubImageRequestSpec } from "../runninghub-api.js";
 import { describeRequest, isAdminOnlyModel } from "./relay.js";
@@ -85,6 +85,12 @@ function apimartRows() {
             rows.push({ ...fromBuilder("apimart", `${APIMART_ORIGIN}/v1`, apiMartVideoRequestSpec, apiMartVideoPrice, "USD",
                 `视频 · ${label} · ${apiMartVideoResolutionLabel(model, vquality)}（每秒）`, config), wide: true, perSecond: true });
         }
+        // 4K HDR (HappyWan Prime, 2026-12-18) is a dearer line of its own.
+        if (apiMartVideoOptions(model).hdr) {
+            const config = { provider: "apimart", model: `apimart::${model}`, vquality: "4k", videoDynamicRange: "hdr" };
+            rows.push({ ...fromBuilder("apimart", `${APIMART_ORIGIN}/v1`, apiMartVideoRequestSpec, apiMartVideoPrice, "USD",
+                `视频 · ${label} · 4K HDR（每秒）`, config), wide: true, perSecond: true });
+        }
         const fee = apiMartVideoImageFee(model);
         if (fee) {
             rows.push({ channel: "apimart", label: `视频 · ${label} · 第 ${fee.free + 1} 张起的图（每张）`, model, spec: "image",
@@ -95,11 +101,10 @@ function apimartRows() {
     for (const model of APIMART_AUDIO_MODELS) {
         rows.push({ ...fromBuilder("apimart", `${APIMART_ORIGIN}/v1`, (config, text) => apiMartAudioRequestSpec(config, text), apiMartAudioPrice, "USD",
             `音频 · ${apiMartAudioModelLabel(model)}（每秒）`, { provider: "apimart", model: `apimart::${model}` }), wide: true, perSecond: true });
-        // 分轨 bills every track it makes, 翻配 the dubbed length. Mart's docs give no price of their own
-        // for these yet; the cost column shows the generation price until the admin knows better.
-        rows.push({ ...fromBuilder("apimart", `${APIMART_ORIGIN}/v1`, (config) => apiMartAudioSeparateSpec(config, "", "data:audio/wav;base64,"), apiMartAudioPrice, "USD",
+        // 分轨 bills every track it makes, 翻配 the dubbed length; their costs were measured on real tasks.
+        rows.push({ ...fromBuilder("apimart", `${APIMART_ORIGIN}/v1`, (config) => apiMartAudioSeparateSpec(config, "", "data:audio/wav;base64,"), () => apiMartAudioTaskPrice("separate"), "USD",
             `音频 · ${apiMartAudioModelLabel(model)} · 分轨（每秒，按每条音轨相加）`, { provider: "apimart", model: `apimart::${model}` }), wide: true, perSecond: true });
-        rows.push({ ...fromBuilder("apimart", `${APIMART_ORIGIN}/v1`, (config) => apiMartAudioDubbingSpec(config, "https://example.com/v.mp4"), apiMartAudioPrice, "USD",
+        rows.push({ ...fromBuilder("apimart", `${APIMART_ORIGIN}/v1`, (config) => apiMartAudioDubbingSpec(config, "https://example.com/v.mp4"), () => apiMartAudioTaskPrice("dubbing"), "USD",
             `音频 · ${apiMartAudioModelLabel(model)} · 视频翻配（每秒）`, { provider: "apimart", model: `apimart::${model}` }), wide: true, perSecond: true });
     }
     // 提取原文并翻译: Whisper speech to text, one price per request (Mart: $0.006 a minute; the canvas
