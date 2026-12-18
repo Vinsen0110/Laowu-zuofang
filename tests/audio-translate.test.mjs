@@ -119,3 +119,12 @@ test("an edited box that lost its line breaks still splits at every time mark", 
         { start: 4, end: 8.6, text: "这里可以生成图片和视频" },
     ]);
 });
+
+test("the price table has an 音频 tab: each job, its unit and how it is charged", async () => {
+    const table = await readFile(new URL("../canvas-price-table.js", import.meta.url), "utf8");
+    assert.match(table, /\["audio", "音频", count\(audio\)\]/);
+    for (const words of ['label: "配音", unit: "秒"', 'label: "分轨", unit: "秒"', 'label: "视频翻配", unit: "秒"', 'label: "提取原文（转文字）", unit: "次"']) assert.ok(table.includes(words), words);
+    assert.match(table, /at\("seed-audio-1\.5", "separate", 0\.0025\)/);
+    assert.match(table, /at\("whisper-1", "", 0\.06\)/);
+    assert.ok(table.includes("未开放"));
+});

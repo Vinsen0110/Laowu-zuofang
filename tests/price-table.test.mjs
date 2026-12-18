@@ -166,7 +166,7 @@ test("v2.6 notes and version tags (the bundle moved on with Seed Audio)", () => 
   assert.match(block.items[3], /^新增：我的音色/);
   assert.match(block.items[4], /^调整：新建菜单/);
   assert.doesNotMatch(block.items.join(""), /土豆|tudou|apimart|mart|runninghub|grsai/i);
-  assert.match(html, /canvas-price-table\.js\?v=20261218-v26-02/);
+  assert.match(html, /canvas-price-table\.js\?v=20261218-v26-16/);
   assert.match(html, /canvas-layout\.js\?v=20261217-v23-01/);
 });
 
