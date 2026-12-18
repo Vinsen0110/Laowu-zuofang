@@ -1,5 +1,5 @@
 /* Canvas price table. The 「价格表」 button in the top bar opens a window that lists every model's
- * price, sorted into 图片 / 视频 and model families, with each channel side by side (12-17, user's
+ * price, sorted into 图片 / 视频 / 音频 and model families, with each channel side by side (12-17, user's
  * design). Prices come from the same calculator as the Generate button; this module only owns
  * presentation. window.__vinsenPriceBridge.getRows() returns the rows it shows. */
 (function () {
@@ -9,7 +9,7 @@
   const FX_STORAGE_KEY = "vinsen-canvas-price-fx-rate";
   const BRIDGE_NAME = "__vinsenPriceBridge";
   // Models shown with a 「新」 tag. Add a model when it launches; drop it a release or two later.
-  const NEW_MODELS = ["Kling 4.5 Preview", "Muse Image 2.0", "Muse Video 2"];
+  const NEW_MODELS = ["Kling 4.5 Preview", "Muse Image 2.0", "Muse Video 2", "Seed Audio 1.5"];
   // Model families, in the order of the left-hand list. A model that matches none gets a family of its own.
   const FAMILIES = [
     { id: "nano-banana", kind: "image", name: "Nano Banana", icon: "gemini.svg", test: /nano banana/i },
@@ -21,8 +21,9 @@
     { id: "happywan", kind: "video", name: "HappyWan", icon: "alibaba.svg", test: /happywan/i },
     { id: "magi", kind: "video", name: "MAGI", icon: "sand.svg", test: /magi/i },
     { id: "muse-video", kind: "video", name: "Muse Video", icon: "meta.svg", test: /muse video/i },
+    { id: "seed-audio", kind: "audio", name: "Seed Audio", icon: "bytedance.svg", test: /seed audio/i },
   ];
-  const SEARCH_ALIASES = { "香蕉": "banana", "可灵": "kling" };
+  const SEARCH_ALIASES = { "香蕉": "banana", "可灵": "kling", "音频": "seed audio", "配音": "seed audio", "分轨": "seed audio", "翻配": "seed audio", "转文字": "seed audio" };
   const SECONDS = [1, 5, 10];
 
   // Every color comes from theme.css. Channel colors are the same as the dots in the channel switcher.
@@ -98,6 +99,9 @@
 .cpt-price.is-low{color:var(--lw-brand-blue-500);font-weight:700}
 .cpt-price.is-na{color:var(--lw-stone-300);font-weight:500}
 .cpt-table td.cpt-wide-note{color:var(--lw-stone-500);font-size:12px;text-align:center}
+.cpt-unit{margin-left:2px;color:var(--lw-stone-400);font-size:11px;font-weight:500}
+.cpt-card-note{margin:0;padding:8px 14px 0;color:var(--lw-stone-500);font-size:12px}
+.cpt-sec[data-family="seed-audio"] .cpt-table td.cpt-wide-note{text-align:left}
 .cpt-table tr.is-now td{background:var(--lw-brand-blue-25)}
 .cpt-who{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 .cpt-who .cpt-var{font-weight:600}
@@ -325,6 +329,23 @@
           cols: options.resolutions.map((resolution) => video.resolutionLabel(model, resolution)), prices,
           note: [length, extra].filter(Boolean).join(" · "), match: {} });
       });
+      // Audio (2026-12-18): each job of the audio node with how it is charged. Users see the selling
+      // price saved in the admin page (none yet = 未开放); admins see the upstream cost.
+      if (provider === "apimart") {
+        const sell = (model, spec) => {
+          const hit = (globalThis.__lwPrices || []).find((p) => p.channel === "apimart" && p.model === model && p.spec === spec);
+          return hit ? Number(hit.price) : null;
+        };
+        const cost = (usd) => (isAdmin ? usd : null);
+        const at = (model, spec, usd) => (isAdmin ? cost(usd) : sell(model, spec));
+        rows.push({ kind: "audio", provider, site, currency: isAdmin ? "USD" : "CNY", model: "Seed Audio 1.5", variant: "", modelId: "seed-audio-1.5", match: {},
+          note: "写台词配音，可连录音或用「我的音色」借声音", items: [
+            { label: "配音", unit: "秒", price: at("seed-audio-1.5", "", 0.0025), note: "按实际生成的秒数：先按台词估算扣，做完多退少补" },
+            { label: "分轨", unit: "秒", price: at("seed-audio-1.5", "separate", 0.0025), note: "拆出来的每条音轨时长加起来算" },
+            { label: "视频翻配", unit: "秒", price: at("seed-audio-1.5", "dubbing", 0.0025), note: "按翻配出来的秒数，可带字幕" },
+            { label: "提取原文（转文字）", unit: "次", price: at("whisper-1", "", 0.06), note: "一次最长 10 分钟；之后的「翻译」按 AI 对话计费" },
+          ] });
+      }
     });
     return rows;
   }
@@ -462,6 +483,19 @@
     </div>`;
   }
 
+  // Audio: one card, a row per job with its unit (每秒 / 每次) and how it is charged.
+  function audioCard(entries) {
+    return entries.map(({ row }) => {
+      const body = row.items.map((item) => {
+        const amount = item.price == null ? null : toCny(item.price, row.currency);
+        const price = amount == null ? '<td class="cpt-price is-na">未开放</td>' : `<td class="cpt-price">${esc(formatYuan(amount))}<span class="cpt-unit">/${esc(item.unit)}</span></td>`;
+        return `<tr><td><div class="cpt-who"><span class="cpt-var">${esc(item.label)}</span></div></td>${price}<td class="cpt-wide-note">${esc(item.note)}</td></tr>`;
+      }).join("");
+      return `<div class="cpt-card"><div class="cpt-card-head"><strong>${esc(row.model)}</strong>${chip(row)}${tags(row.model, false)}</div>${row.note ? `<p class="cpt-card-note">${esc(row.note)}</p>` : ""}
+        <table class="cpt-table"><thead><tr><th>功能</th><th>价格</th><th>怎么算</th></tr></thead><tbody>${body}</tbody></table></div>`;
+    }).join("");
+  }
+
   // Video: one table per family, a row per model. Prices per second, or for 5 / 10 seconds.
   function videoCard(entries, oneChannel) {
     const cols = columnsOf(entries.map(({ row }) => row));
@@ -485,6 +519,9 @@
     if (kind === "image") {
       meta = "每张价格";
       cards = [...models].map(([model, list]) => imageCard(model, list)).join("");
+    } else if (kind === "audio") {
+      meta = "按秒或按次";
+      cards = audioCard(entries);
     } else {
       const oneChannel = new Set(entries.map(({ row }) => row.provider)).size === 1;
       meta = `${oneChannel ? chip(entries[0].row) : ""}${state.secs === 1 ? "每秒价格" : `生成 ${state.secs} 秒的价格`}`;
@@ -541,8 +578,8 @@
       state.query = event.target.value;
       // Show the other tab when the search only finds models there.
       if (state.query.trim() && !sections(state.tab).length) {
-        const other = state.tab === "image" ? "video" : "image";
-        if (sections(other).length) state.tab = other;
+        const other = ["image", "video", "audio"].find((kind) => kind !== state.tab && sections(kind).length);
+        if (other) state.tab = other;
       }
       state.picked = null;
       renderContent();
@@ -591,8 +628,9 @@
     const top = main.scrollTop;
     const image = sections("image");
     const video = sections("video");
+    const audio = sections("audio");
     const count = (list) => list.reduce((sum, entry) => sum + entry.models.size, 0);
-    mask.querySelector(".cpt-tabs").innerHTML = [["image", "图片", count(image)], ["video", "视频", count(video)]]
+    mask.querySelector(".cpt-tabs").innerHTML = [["image", "图片", count(image)], ["video", "视频", count(video)], ["audio", "音频", count(audio)]]
       .map(([key, label, total]) => `<button type="button" class="cpt-tab" role="tab" data-tab="${key}" aria-selected="${state.tab === key}">${label}<b>${total}</b></button>`).join("");
     const right = mask.querySelector(".cpt-bar-right");
     if (state.tab === "video") {
@@ -604,7 +642,7 @@
       right.className = "cpt-bar-right cpt-legend";
       right.innerHTML = providers.map((provider) => `<span>${chip(state.rows.find((row) => row.provider === provider))}${esc(channelNote(provider))}</span>`).join("");
     }
-    const list = state.tab === "image" ? image : video;
+    const list = state.tab === "image" ? image : state.tab === "audio" ? audio : video;
     mask.querySelector(".cpt-nav").innerHTML = list.map(({ family, models }, index) => `<button type="button" class="cpt-nav-item" data-go="${esc(family.id)}" aria-current="${index === 0}">${family.icon ? `<img src="./icons/${esc(family.icon)}" alt="">` : ""}<span>${esc(family.name)}</span><em>${models.size}</em></button>`).join("");
     main.innerHTML = list.length
       ? list.map((entry) => sectionHtml(state.tab, entry)).join("")
