@@ -803,6 +803,23 @@
 .dark .lw-audio-keep { color: var(--lw-stone-300); }
 .lw-audio-keep input { accent-color: var(--lw-amber-600); }
 .lw-audio-translate-tip { flex-basis: 100%; font-size: 12px; color: var(--lw-stone-400); }
+/* Mart 12-18：Muse 图片「自定义像素」输入框（填错红框）、视频/图片面板顶部的素材条（连着的视频录音、PDF、4K 提示） */
+.lw-muse-pixels {
+  width: 104px; height: 28px; padding: 0 8px; border: 1px solid var(--lw-video-input-border); border-radius: 8px;
+  background: transparent; color: inherit; font-size: 12px; outline: none;
+}
+.lw-muse-pixels:focus { border-color: var(--lw-stone-400); }
+.lw-muse-pixels.is-bad { border-color: var(--lw-red-600); color: var(--lw-red-600); }
+.dark .lw-muse-pixels.is-bad { border-color: var(--lw-red-400); color: var(--lw-red-400); }
+.lw-mart-material .lw-audio-ref-tip { flex: 1 1 200px; min-width: 0; }
+.lw-doc-chip { gap: 4px; padding-right: 5px; }
+.lw-doc-add { margin-top: 0; white-space: nowrap; }
+.lw-4k-note { flex-basis: 100%; color: var(--lw-amber-600); }
+.dark .lw-4k-note { color: var(--lw-amber-500); }
+.lw-4k-note.is-warn { color: var(--lw-red-600); }
+.lw-mart-material .lw-4k-note { flex-basis: 100%; }
+.lw-mart-material .lw-audio-ref-tip:empty { display: none; }
+.dark .lw-4k-note.is-warn { color: var(--lw-red-400); }
 /* 「声音」按钮：写了语气或动过滑块后文字变琥珀色，一眼看出调过 */
 .lw-audio-voice.is-set { color: var(--lw-amber-600); }
 .dark .lw-audio-voice.is-set { color: var(--lw-amber-500); }

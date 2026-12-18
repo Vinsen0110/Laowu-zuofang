@@ -24,7 +24,7 @@ test("login cover lists Nano Banana Pro / 3, 8K and video models", () => {
     assert.match(ui, /<b>视频<\/b><span>Seedance 2\.5<\/span><span>MiniMax H3<\/span><span>HappyWan<\/span>/);
     assert.doesNotMatch(ui, /<span>GPT Image 2\.6<\/span>|<span>最高 4K<\/span>/);
     for (const cls of ["lw-gate-tagrow", "lw-gate-note"]) assert.match(ui, new RegExp(`\\.${cls}\\{`));
-    assert.match(html, /account-ui\.js\?v=20261218-v26-03/);
+    assert.match(html, /account-ui\.js\?v=20261218-v27-01/);
     assert.match(html, /canvas-layout\.js\?v=20261217-v23-01/);
 });
 
@@ -46,7 +46,7 @@ test("pressing on a connection line and dragging no longer paints the whole canv
     const start = bundle.indexOf("function MTe(");
     const body = bundle.slice(start, bundle.indexOf("function TTe(", start));
     assert.match(body, /"data-connection-id":e\.id[\s\S]*onPointerDown:j=>\{j\.button===0&&j\.preventDefault\(\)\},onMouseDown:j=>\{j\.button===0&&j\.preventDefault\(\)\},onClick:j=>\{if\(j\.stopPropagation\(\),j\.altKey\)\{l\?\.\(\);return\}i\(\)\}/);
-    assert.match(html, /index-B2KJ37fm\.js\?v=20261218-v26-15/);
+    assert.match(html, /index-B2KJ37fm\.js\?v=20261218-v27-01/);
 });
 
 test("right-click copy works on selected text (Agent replies, messages)", async () => {

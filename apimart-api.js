@@ -203,11 +203,18 @@ export function apiMartImageReferenceBudget(config, count) {
     return Math.floor(APIMART_MUSE_REFERENCE_BYTES * 0.97 / count);
 }
 
-// Muse Image ratio: one of its eight, or a pixel size whose shape is one of them; "auto" (or nothing)
-// sends no ratio. Anything else is refused.
+// Muse Image ratio: one of its eight, any whole-number ratio from 1:4 to 4:1 (2026-12-18, e.g. 4:5),
+// or a pixel size whose shape is one of them; "auto" (or nothing) sends no ratio.
+export const APIMART_MUSE_IMAGE_MORE_RATIOS = ["4:5", "5:4", "1:2", "2:1", "1:3", "3:1", "1:4", "4:1"];
 function museImageRatio(value) {
     if (!value || value === "auto") return null;
     if (APIMART_MUSE_IMAGE_RATIOS.includes(value)) return value;
+    const free = /^(\d{1,4}):(\d{1,4})$/.exec(value);
+    if (free) {
+        const shape = Number(free[1]) / Number(free[2]);
+        if (shape >= 0.25 && shape <= 4) return `${Number(free[1])}:${Number(free[2])}`;
+        throw new Error(`Muse Image 2 的比例要在 1:4 到 4:1 之间（现在是 ${value}）`);
+    }
     const dimensions = /^(\d+)x(\d+)$/.exec(value);
     if (dimensions) {
         let divisor = Number(dimensions[1]), remainder = Number(dimensions[2]);
@@ -217,6 +224,24 @@ function museImageRatio(value) {
         if (APIMART_MUSE_IMAGE_RATIOS.includes(ratio)) return ratio;
     }
     throw new Error(`Muse Image 2.0 不支持尺寸比例 ${value}`);
+}
+
+// Muse Image 2 exact pixels (2026-12-18), e.g. "1536x1536": shape 1:4–4:1, at least 262,144 pixels;
+// each side is rounded up to a multiple of 16 and the result must stay within 4,608,000 pixels.
+// Up to 1,250,000 aligned pixels is the 1K price, above it 2K. Answers { size, tier } or null.
+export const APIMART_MUSE_PIXELS = { min: 262144, max: 4608000, tier1k: 1250000 };
+export function apiMartMusePixels(config) {
+    const raw = String(config?.museImagePixels || "").trim().toLowerCase().replace(/[×*\s]/g, "x").replace(/x+/g, "x");
+    if (!raw) return null;
+    const m = /^(\d{2,5})x(\d{2,5})$/.exec(raw);
+    if (!m) throw new Error("自定义像素要写成 宽x高，比如 1536x1536");
+    const width = Number(m[1]), height = Number(m[2]);
+    const shape = width / height;
+    if (shape < 0.25 || shape > 4) throw new Error("自定义像素的宽高比要在 1:4 到 4:1 之间");
+    if (width * height < APIMART_MUSE_PIXELS.min) throw new Error("自定义像素太小了：宽×高至少要 262,144（约 512×512）");
+    const aligned = Math.ceil(width / 16) * 16 * Math.ceil(height / 16) * 16;
+    if (aligned > APIMART_MUSE_PIXELS.max) throw new Error("自定义像素太大了：宽×高最多约 460 万（比如 2144×2144）");
+    return { size: `${width}x${height}`, tier: aligned > APIMART_MUSE_PIXELS.tier1k ? "2k" : "1k" };
 }
 
 export function validateApiMartNano21ReferenceBytes(config, byteSizes) {
@@ -303,7 +328,11 @@ export function apiMartImagePrice(config) {
     const model = modelName(config);
     if (model === "nano-banana-2.1") return NANO21_FIXED_PRICE_USD[apiMartResolutionKey(config)];
     if (model === "nano-banana-3") return (apiMartNano3Mode(config) === "official" ? NANO3_PRICE_USD : NANO3_FIXED_PRICE_USD)[apiMartResolutionKey(config)];
-    if (model === APIMART_MUSE_IMAGE_MODEL) return MUSE_IMAGE_PRICE_USD[apiMartResolutionKey(config)];
+    if (model === APIMART_MUSE_IMAGE_MODEL) {
+        let pixels = null;
+        try { pixels = apiMartMusePixels(config); } catch { pixels = null; }
+        return MUSE_IMAGE_PRICE_USD[pixels ? pixels.tier : apiMartResolutionKey(config)];
+    }
     if (model === "gpt-image-2.6") {
         return apiMartGptImageQuality(config) === APIMART_GPT_FIXED_QUALITY
             ? GPT26_FIXED_PRICE_USD[apiMartResolutionKey(config)]
@@ -320,7 +349,8 @@ export function apiMartImagePrice(config) {
     return null;
 }
 
-export function apiMartImageRequestSpec(config, prompt, imageUrls = []) {
+// extra (Muse Image 2, 2026-12-18): videos (links), recordings and PDFs (links or data URLs) as material.
+export function apiMartImageRequestSpec(config, prompt, imageUrls = [], extra = {}) {
     const model = modelName(config);
     if (!["nano-banana-pro", "nano-banana-2.1", "nano-banana-3", "gpt-image-2", "gpt-image-2.6", APIMART_MUSE_IMAGE_MODEL].includes(model)) {
         throw new Error("APIMart 当前只支持 Nano Banana 3、Nano Banana Pro、Nano Banana 2.1、GPT Image 2、GPT Image 2.6 和 Muse Image 2.0");
@@ -330,19 +360,26 @@ export function apiMartImageRequestSpec(config, prompt, imageUrls = []) {
         if (!Array.isArray(imageUrls) || imageUrls.some((url) => !validNano21Reference(url))) {
             throw new Error("Muse Image 2.0 参考图必须是 HTTP(S) URL 或完整图片 Data URL");
         }
-        if (imageUrls.length > MUSE_IMAGE_MAX_REFERENCES) throw new Error(`Muse Image 2.0 最多可选择 ${MUSE_IMAGE_MAX_REFERENCES} 张参考图`);
+        const videos = (extra.videos || []).filter(Boolean), audios = (extra.audios || []).filter(Boolean), documents = (extra.documents || []).filter(Boolean);
+        const count = imageUrls.length + videos.length + audios.length + documents.length;
+        if (count > MUSE_IMAGE_MAX_REFERENCES) throw new Error(`Muse Image 2 一次最多 ${MUSE_IMAGE_MAX_REFERENCES} 个素材（图片、视频、录音、PDF 加起来），现在连了 ${count} 个`);
         const text = String(prompt || "").trim();
         if (!text) throw new Error("请输入提示词");
-        const ratio = museImageRatio(String(config?.size || "auto").trim().toLowerCase());
+        // Exact pixels go alone in resolution (no ratio); otherwise the ratio and 1K / 2K.
+        const pixels = apiMartMusePixels(config);
+        const ratio = pixels ? null : museImageRatio(String(config?.size || "auto").trim().toLowerCase());
         return {
             endpoint: "/images/generations",
             body: {
                 model: APIMART_MUSE_IMAGE_BACKEND_MODEL,
                 prompt: text,
                 ...(ratio ? { aspect_ratio: ratio } : {}),
-                resolution: apiMartResolution(config),
+                resolution: pixels ? pixels.size : apiMartResolution(config),
                 n: 1,
                 ...(imageUrls.length ? { image_urls: imageUrls } : {}),
+                ...(videos.length ? { video_urls: videos } : {}),
+                ...(audios.length ? { audio_urls: audios } : {}),
+                ...(documents.length ? { document_urls: documents } : {}),
             },
         };
     }
@@ -479,7 +516,11 @@ const VIDEO_MODELS = {
     // generation_type, "firstref", added 12-17 at the user's request); or references only
     // ("reference"). Eight ratios; with images and no ratio it follows the images. Price from https://api.apimart.ai/api/pricing/model?model=muse-video-2-ext
     // (resolution_paid_prices, member price; 12-03 it was $0.002352 for the first version).
-    "muse-video-ext": { label: "Muse Video 2", muse: true, minSeconds: 4, maxSeconds: 30, maxImages: 10, referenceBytes: APIMART_MUSE_REFERENCE_BYTES, refModes: ["first", "firstref", "reference"], ratios: ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "21:9"], price: { "720p": 0.012 } },
+    // 2026-12-18 (Mart's update): sound can be switched off (generate_audio), first + last frame
+    // (generation_type first_last), editing and continuing a video (edit / extend, from a connected
+    // video or an earlier Muse task), and videos, recordings and PDFs as material. At most 10
+    // attachments together under 100 MiB, anything but an image at most 40 MiB. Material is free.
+    "muse-video-ext": { label: "Muse Video 2", muse: true, minSeconds: 4, maxSeconds: 30, maxImages: 10, maxAttachments: 10, referenceBytes: APIMART_MUSE_REFERENCE_BYTES, refModes: ["first", "firstlast", "frames", "firstref", "i2v", "reference", "v2v", "edit", "extend"], videoRefs: true, audioRefs: true, documents: true, ratios: ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "21:9"], price: { "720p": 0.012 } },
     // Kling 4.5 Preview (Kuaishou, docs .../videos/kling-v4.5-preview/generation, 2026-12-17): 480p / 1080p,
     // 3–45 s, always with sound (audio:false is refused), prompt required. Text to video takes six ratios;
     // with images (1 = first frame, 2 = first + last) the shape follows the first frame and a ratio is
@@ -491,14 +532,23 @@ const VIDEO_MODELS = {
     // First frame / first+last frame go in image_with_roles; references need generation_type and
     // omni_reference_task_type "reference". Prime is the same model without the queue, dearer.
     // Price from https://api.apimart.ai/api/pricing/model?model=happywan (resolution_paid_prices).
-    // Reference videos (billed by their own length) are refused by the relay, so output only.
-    "happywan": { label: "HappyWan", wan: true, minSeconds: 2, maxSeconds: 45, maxImages: 50, price: { "480p": 0.0428568, "720p": 0.0857144, "1080p": 0.1714288 } },
-    "happywan-prime": { label: "HappyWan Prime", wan: true, minSeconds: 2, maxSeconds: 45, maxImages: 50, price: { "480p": 0.0642856, "720p": 0.1285712, "1080p": 0.2571432 } },
+    // 2026-12-18 (Mart's update): Prime adds 4K (UHD 3840×2160 / DCI 4096×2160 or the usual ratios)
+    // and 4K HDR; both models take a last frame alone, reference videos and recordings (each 2–45 s,
+    // together at most 45 s), and edit or extend a connected video. Connected videos are billed by
+    // their own length too (inputPrice); the relay settles such tasks against Mart's real cost.
+    "happywan": { label: "HappyWan", wan: true, minSeconds: 2, maxSeconds: 45, maxImages: 50, refModes: ["first", "last", "firstlast", "reference", "edit", "extend"], videoRefs: true, audioRefs: true, price: { "480p": 0.0428568, "720p": 0.0857144, "1080p": 0.1714288 }, inputPrice: { "480p": 0.0428568, "720p": 0.0857144, "1080p": 0.1714288 } },
+    "happywan-prime": { label: "HappyWan Prime", wan: true, minSeconds: 2, maxSeconds: 45, maxImages: 50, refModes: ["first", "last", "firstlast", "reference", "edit", "extend"], videoRefs: true, audioRefs: true, hdr: true, price: { "480p": 0.0642856, "720p": 0.1285712, "1080p": 0.2571432, "4k": 0.4852944 }, hdrPrice: { "4k": 0.5588232 }, inputPrice: { "480p": 0.0385712, "720p": 0.0771432, "1080p": 0.1542856, "4k": 0.2911768 } },
 };
 // Rough size order, to fall back to the nearest resolution a model has.
 const RESOLUTION_RANK = { "480p": 1, "512p": 1, "720p": 2, "768p": 2, "1080p": 3, "2k": 4, "4k": 5 };
 const VIDEO_RATIOS = new Set(["16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "adaptive"]);
 export const APIMART_VIDEO_REF_MODES = ["first", "firstlast", "reference"];
+// Modes that work on a connected video rather than images: edit it, or continue it.
+export const APIMART_VIDEO_SOURCE_MODES = ["edit", "extend", "v2v"];
+// HappyWan Prime 4K shapes besides the usual ratios.
+export const APIMART_VIDEO_4K_SHAPES = ["uhd", "dci"];
+// Muse: a PDF goes inline (data:application/pdf), so keep each one modest.
+export const APIMART_DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
 
 function videoModelName(config) {
     return modelName({ model: config?.model || config?.videoModel });
@@ -522,7 +572,7 @@ export function apiMartVideoOptions(model) {
         minSeconds: e.minSeconds,
         maxSeconds: e.maxSeconds,
         maxImages: e.maxImages,
-        soundToggle: !e.minimax && !e.muse && !e.kling,
+        soundToggle: !e.minimax && !e.kling,
         promptRequired: !!(e.minimax || e.magi || e.muse || e.kling),
         frameRatio: !!e.frameRatio,
         seed: !!e.seed,
@@ -531,7 +581,21 @@ export function apiMartVideoOptions(model) {
         refModes: e.refModes || APIMART_VIDEO_REF_MODES,
         ratios: e.ratios || null,
         referenceBytes: e.referenceBytes || null,
+        videoRefs: !!e.videoRefs,
+        audioRefs: !!e.audioRefs,
+        documents: !!e.documents,
+        hdr: !!e.hdr,
+        maxAttachments: e.maxAttachments || null,
+        sourceModes: (e.refModes || []).filter((m) => APIMART_VIDEO_SOURCE_MODES.includes(m)),
+        // HappyWan (12-18): 自动 length and a watermark switch.
+        autoSeconds: !!e.wan,
+        watermark: !!e.wan,
     };
+}
+
+// HappyWan Prime 4K: sdr (default) or hdr.
+export function apiMartVideoDynamicRange(config) {
+    return apiMartVideoOptions(videoModelName(config)).hdr && apiMartVideoResolution(config) === "4k" && String(config?.videoDynamicRange || "") === "hdr" ? "hdr" : "sdr";
 }
 
 export function apiMartVideoModelLabel(model) {
@@ -558,6 +622,11 @@ export function apiMartVideoResolution(config) {
     if (same) return same;
     const lower = allowed.filter((r) => RESOLUTION_RANK[r] < rank);
     return lower.length ? lower[lower.length - 1] : allowed[0];
+}
+
+// HappyWan's 自动 length (2026-12-18): "-1" lets the model decide; billed up front at 45 s, settled at the end.
+export function apiMartVideoAutoSeconds(config) {
+    return !!videoEntry(videoModelName(config)).wan && String(config?.videoSeconds ?? "").trim() === "-1";
 }
 
 export function apiMartVideoSeconds(config) {
@@ -589,9 +658,16 @@ export function apiMartVideoSeed(config) {
     return value <= 2147483647 ? value : null;
 }
 
-// USD per second of output.
+// USD per second of output (4K HDR has its own price).
 export function apiMartVideoPrice(config) {
-    return videoEntry(videoModelName(config)).price[apiMartVideoResolution(config)];
+    const e = videoEntry(videoModelName(config));
+    const resolution = apiMartVideoResolution(config);
+    return apiMartVideoDynamicRange(config) === "hdr" ? e.hdrPrice[resolution] : e.price[resolution];
+}
+
+// USD per second of a connected video HappyWan reads (0 where material is free).
+export function apiMartVideoInputPrice(config) {
+    return videoEntry(videoModelName(config)).inputPrice?.[apiMartVideoResolution(config)] || 0;
 }
 
 // MiniMax: images beyond the free count cost extra (USD each). Seedance: none.
@@ -605,7 +681,10 @@ export function apiMartVideoExtraImages(model, imageCount) {
     return fee ? Math.max(0, Math.floor(Number(imageCount) || 0) - fee.free) : 0;
 }
 
-export function apiMartVideoRequestSpec(config, prompt, imageUrls = []) {
+// extra (2026-12-18): material besides images, as links or data URLs — videos (with their seconds,
+// for the checks and the relay's charge), recordings, PDFs (Muse) — and, for Muse, the id of an
+// earlier Muse task to edit or continue instead of a connected video.
+export function apiMartVideoRequestSpec(config, prompt, imageUrls = [], extra = {}) {
     const model = videoModelName(config);
     if (!isApiMartVideoModel(model)) throw new Error(`APIMart 不支持视频模型 ${model}`);
     const { maxImages, promptRequired, soundToggle } = apiMartVideoOptions(model);
@@ -614,19 +693,64 @@ export function apiMartVideoRequestSpec(config, prompt, imageUrls = []) {
     const minimax = !!entry.minimax, magi = !!entry.magi, frameFields = minimax || magi;
     const text = String(prompt || "").trim();
     const images = Array.isArray(imageUrls) ? imageUrls.filter(Boolean) : [];
+    const videos = (extra.videos || []).filter(Boolean);
+    const videoSeconds = (extra.videoSeconds || []).map((v) => Number(v) || 0);
+    const audios = (extra.audios || []).filter(Boolean);
+    const documents = (extra.documents || []).filter(Boolean);
+    const sourceTaskId = String(extra.sourceTaskId || "").trim();
+    if (videos.length && !entry.videoRefs) throw new Error(`${label} 不能连参考视频，请换 HappyWan 或 Muse Video 2，或断开视频`);
+    if (audios.length && !entry.audioRefs) throw new Error(`${label} 不能连参考录音，请换 HappyWan 或 Muse Video 2，或断开录音`);
+    if (documents.length && !entry.documents) throw new Error(`${label} 不能用 PDF，请换 Muse Video 2`);
+    const mode = apiMartVideoRefMode(config);
+    const source = APIMART_VIDEO_SOURCE_MODES.includes(mode);
+    const material = images.length + videos.length + audios.length + documents.length;
     if (promptRequired && !text) throw new Error(`${label} 必须填写提示词`);
-    if (!text && !images.length) throw new Error("请输入视频提示词，或连接参考图片");
+    if (!text && !material) throw new Error("请输入视频提示词，或连接参考图片");
+    const sound = String(config?.videoGenerateAudio ?? "true") !== "false";
+    // What the relay charges up front for the length of connected videos (it drops this field).
+    const inputSeconds = Math.ceil(videoSeconds.reduce((a, b) => a + b, 0));
     if (entry.muse) {
-        // Sound is always on and 720p is the only size: neither is sent as a choice.
-        const body = { model, prompt: text, duration: apiMartVideoSeconds(config), resolution: "720p" };
+        // 720p only (not sent as a choice); sound unless switched off.
+        const body = { model, prompt: text, resolution: "720p" };
+        if (!sound) body.generate_audio = false;
         const ratio = String(config?.size || "").trim().toLowerCase();
-        if (!images.length) {
+        const count = material + (sourceTaskId && !videos.length ? 1 : 0);
+        if (count > entry.maxAttachments) throw new Error(`${label} 一次最多 ${entry.maxAttachments} 个素材（图片、视频、录音、PDF 加起来），现在连了 ${count} 个`);
+        const withMaterial = (b) => Object.assign(b, audios.length ? { audio_urls: audios } : {}, documents.length ? { document_urls: documents } : {});
+        if (source) {
+            // Edit or continue one video: a connected one, or an earlier Muse result by its task id.
+            const name = { edit: "改视频", extend: "续拍", v2v: "视频转视频" }[mode];
+            if (videos.length > 1) throw new Error(`${name}一次只能处理 1 段视频，请只连一段`);
+            if (!videos.length && !sourceTaskId) throw new Error(mode === "edit" ? "改视频要先连 1 段要改的视频" : mode === "v2v" ? "视频转视频要先连 1 段原视频" : "续拍要先连 1 段视频，接着它往下拍");
+            Object.assign(body, { generation_type: mode === "v2v" ? "video_to_video" : mode }, sourceTaskId && !videos.length ? { extend_from_task_id: sourceTaskId } : { video_urls: videos });
+            // Continuing: duration is the new part; 视频转视频: the length of the new video. Editing keeps the video's own length.
+            if (mode !== "edit") body.duration = apiMartVideoSeconds(config);
+            if (images.length) body.image_urls = images;
+            if (inputSeconds) body.lw_input_seconds = inputSeconds;
+            return { endpoint: "/videos/generations", body: withMaterial(body) };
+        }
+        body.duration = apiMartVideoSeconds(config);
+        // Frames need images; with only recordings / PDFs / videos the material is a reference.
+        const effective = !images.length && material ? "reference" : mode;
+        if (videos.length && effective !== "reference") throw new Error("连了视频时，请把方式换成「全能参考」（当参考），或「视频转视频」「改视频」「续拍」");
+        if (!material) {
             body.aspect_ratio = entry.ratios.includes(ratio) ? ratio : "16:9";
-        } else if (apiMartVideoRefMode(config) === "first") {
+        } else if (effective === "first") {
             // The one image is the opening frame, and the video keeps its shape.
-            if (images.length > 1) throw new Error("首帧模式只能连 1 张图；要用多张图请切换到「首帧＋参考」或「全能参考」");
+            if (images.length > 1) throw new Error("首帧模式只能连 1 张图；要用多张图请切换到「首尾帧」「首帧＋参考」或「全能参考」");
             Object.assign(body, { image_urls: images, generation_type: "frame" });
-        } else if (apiMartVideoRefMode(config) === "firstref") {
+        } else if (effective === "firstlast") {
+            // Images 1 and 2 open and close the video; any more are references.
+            if (images.length < 2) throw new Error("首尾帧模式要连至少 2 张图：第 1 张是开头，第 2 张是结尾");
+            const ordered = String(config?.videoRefSwap) === "true" ? [images[1], images[0], ...images.slice(2)] : images;
+            Object.assign(body, { image_urls: ordered, generation_type: "first_last" });
+            if (entry.ratios.includes(ratio)) body.aspect_ratio = ratio;
+        } else if (effective === "frames" || effective === "i2v") {
+            // 智能帧: one image opens the video, two or more are first + last frames. 图生视频: the images
+            // are brought to life, not pinned as frames.
+            Object.assign(body, { image_urls: images, generation_type: effective === "frames" ? "frames" : "image_to_video" });
+            if (entry.ratios.includes(ratio)) body.aspect_ratio = ratio;
+        } else if (effective === "firstref") {
             // No generation_type: 2.0 opens on image 1 and uses the rest as references; the shape
             // follows image 1, like the first frame mode.
             if (images.length > maxImages) throw new Error(`${label} 首帧＋参考最多 ${maxImages} 张图`);
@@ -635,9 +759,9 @@ export function apiMartVideoRequestSpec(config, prompt, imageUrls = []) {
             // Said explicitly: without generation_type 2.0 takes the first image as the opening frame.
             if (images.length > maxImages) throw new Error(`${label} 全能参考最多 ${maxImages} 张图`);
             if (entry.ratios.includes(ratio)) body.aspect_ratio = ratio;
-            Object.assign(body, { image_urls: images, generation_type: "reference" });
+            Object.assign(body, { generation_type: "reference" }, images.length ? { image_urls: images } : {}, videos.length ? { video_urls: videos } : {});
         }
-        return { endpoint: "/videos/generations", body };
+        return { endpoint: "/videos/generations", body: withMaterial(body) };
     }
     if (entry.kling) {
         // Only these fields: sound is always on, and the frames go in image_urls (1 or 2).
@@ -655,16 +779,45 @@ export function apiMartVideoRequestSpec(config, prompt, imageUrls = []) {
         return { endpoint: "/videos/generations", body };
     }
     if (entry.wan) {
+        const resolution = apiMartVideoResolution(config);
         const body = {
             model,
             ...(text ? { prompt: text } : {}),
-            duration: apiMartVideoSeconds(config),
-            resolution: apiMartVideoResolution(config).toUpperCase(),
-            audio: String(config?.videoGenerateAudio ?? "true") !== "false",
+            resolution: resolution === "4k" ? "4K" : resolution.toUpperCase(),
+            audio: sound,
+            // The last frame comes back free as a JPEG: the node's cover (4K is H.265 10-bit and browsers
+            // may not play it; the others show it before the video loads).
+            return_last_frame: true,
         };
+        if (apiMartVideoDynamicRange(config) === "hdr") body.dynamic_range = "hdr";
+        if (String(config?.videoWatermark) === "true") body.watermark = true;
+        const wanSeconds = apiMartVideoAutoSeconds(config) ? -1 : apiMartVideoSeconds(config);
         const ratio = String(config?.size || "").trim().toLowerCase();
-        const chosenRatio = VIDEO_RATIOS.has(ratio) ? ratio : "adaptive";
-        const mode = apiMartVideoRefMode(config);
+        const shape4k = resolution === "4k" && APIMART_VIDEO_4K_SHAPES.includes(ratio) ? ratio.toUpperCase() : "";
+        const chosenRatio = shape4k || (VIDEO_RATIOS.has(ratio) ? ratio : "adaptive");
+        if (videos.length > 10 || audios.length > 10) throw new Error(`${label} 最多连 10 段视频、10 段录音`);
+        if (videoSeconds.some((v) => v && v < 2)) throw new Error(`${label} 每段视频至少要 2 秒`);
+        if (inputSeconds > 45) throw new Error(`${label} 连的视频加起来不能超过 45 秒（现在约 ${inputSeconds} 秒），请剪短或少连几段`);
+        if (inputSeconds) body.lw_input_seconds = inputSeconds;
+        if (source) {
+            // Edit or extend one connected video. The shape follows the video; editing keeps its length.
+            if (videos.length !== 1) throw new Error(mode === "edit" ? "改视频要连 1 段要改的视频（只能 1 段）" : "延长要连 1 段视频（只能 1 段）");
+            if (images.length) throw new Error(`${mode === "edit" ? "改视频" : "延长"}时只连要处理的那段视频，请先断开图片`);
+            if (mode === "extend" && audios.length) throw new Error("延长视频时不能连录音，请先断开录音");
+            Object.assign(body, { video_urls: videos, omni_reference_task_type: mode, aspect_ratio: "adaptive" }, audios.length ? { audio_urls: audios } : {});
+            if (mode === "extend") body.duration = wanSeconds;
+            return { endpoint: "/videos/generations", body };
+        }
+        body.duration = wanSeconds;
+        if (videos.length || audios.length) {
+            // Reference videos and recordings cannot go with first / last frames.
+            if (mode !== "reference" && images.length) throw new Error("连了视频或录音时，请把方式换成「全能参考」（首尾帧不能和参考素材一起用）");
+            if (images.length > maxImages) throw new Error(`${label} 全能参考最多 ${maxImages} 张图`);
+            Object.assign(body, { omni_reference_task_type: "reference", aspect_ratio: chosenRatio },
+                images.length ? { image_urls: images, generation_type: "reference" } : {},
+                videos.length ? { video_urls: videos } : {}, audios.length ? { audio_urls: audios } : {});
+            return { endpoint: "/videos/generations", body };
+        }
         if (!images.length) {
             body.aspect_ratio = chosenRatio === "adaptive" ? "16:9" : chosenRatio;
         } else if (mode === "reference") {
@@ -674,6 +827,9 @@ export function apiMartVideoRequestSpec(config, prompt, imageUrls = []) {
         } else if (mode === "first") {
             if (images.length > 1) throw new Error("首帧模式只能连 1 张图；要用多张图请切换到「全能参考」");
             Object.assign(body, { aspect_ratio: "adaptive", image_with_roles: [{ url: images[0], role: "first_frame" }] });
+        } else if (mode === "last") {
+            if (images.length > 1) throw new Error("尾帧模式只能连 1 张图（视频最后停在这张图）");
+            Object.assign(body, { aspect_ratio: "adaptive", image_with_roles: [{ url: images[0], role: "last_frame" }] });
         } else {
             if (images.length !== 2) throw new Error("首尾帧模式要连 2 张图：第 1 张是开头，第 2 张是结尾");
             const [first, last] = String(config?.videoRefSwap) === "true" ? [images[1], images[0]] : images;
@@ -681,7 +837,6 @@ export function apiMartVideoRequestSpec(config, prompt, imageUrls = []) {
         }
         return { endpoint: "/videos/generations", body };
     }
-    const mode = apiMartVideoRefMode(config);
     const resolution = apiMartVideoResolution(config);
     const { frameRatio, seed: seedOption, enhance } = apiMartVideoOptions(model);
     const body = {
@@ -790,6 +945,13 @@ export function apiMartAudioRate(config, key) {
 }
 
 // USD per second of result.
+// Measured 2026-12-18 on real tasks: a 10 s split billed 30 s (3 tracks) at $0.02502, a 10 s dubbing
+// $0.10. Per billed second: 分轨 $0.000834, 翻配 $0.01.
+export const APIMART_AUDIO_TASK_USD_PER_SECOND = { separate: 0.000834, dubbing: 0.01 };
+export function apiMartAudioTaskPrice(task) {
+    return APIMART_AUDIO_TASK_USD_PER_SECOND[task] ?? 0.0025;
+}
+
 export function apiMartAudioPrice(config) {
     return audioEntry(audioModelName(config)).priceUsdPerSecond;
 }
@@ -997,7 +1159,7 @@ export async function runApiMartImageGeneration(config, prompt, imageUrls = [], 
     const sleep = options.sleep || wait;
     const now = options.now || Date.now;
     const startedAt = now();
-    const spec = apiMartImageRequestSpec(config, prompt, imageUrls);
+    const spec = apiMartImageRequestSpec(config, prompt, imageUrls, options.extra);
     const submitted = await fetchJson(`${apiRoot(config?.baseUrl)}${spec.endpoint}`, {
         method: "POST",
         headers: authHeaders(apiKey),
@@ -1086,7 +1248,7 @@ async function pollApiMartImageTask(config, apiKey, taskId, options) {
 export async function submitApiMartVideo(config, prompt, imageUrls = [], options = {}) {
     const apiKey = String(config?.apiKey || "").trim();
     if (!apiKey) throw new Error("请先填写 APIMart API Key");
-    const spec = apiMartVideoRequestSpec(config, prompt, imageUrls);
+    const spec = apiMartVideoRequestSpec(config, prompt, imageUrls, options.extra);
     const submitted = await fetchJson(`${apiRoot(config?.baseUrl)}${spec.endpoint}`, {
         method: "POST",
         headers: authHeaders(apiKey),
@@ -1111,7 +1273,11 @@ export async function queryApiMartVideo(config, taskId, options = {}) {
         throw error;
     }
     const result = parseApiMartTask(payload);
-    if (result.status === "completed") return { status: "completed", url: result.urls[0] };
+    if (result.status === "completed") {
+        // HappyWan 4K also answers a still of the last frame (asked for: browsers may not play 4K).
+        const still = String(taskRecord(payload)?.result?.last_frame_url || "").trim();
+        return { status: "completed", url: result.urls.find((u) => u !== still) || result.urls[0], ...(/^https?:\/\//i.test(still) ? { lastFrameUrl: still } : {}) };
+    }
     if (result.status === "failed") return { status: "failed", error: result.error };
     return { status: "pending", progress: result.progress };
 }
@@ -1532,4 +1698,26 @@ export async function transcribeApiMart(config, blob, options = {}) {
         try { return String(JSON.parse(text)?.text || ""); } catch { /* plain SRT after all */ }
     }
     return text;
+}
+
+// Recordings a video model reads (HappyWan takes links only): up to Mart's storage like videos.
+export const APIMART_AUDIO_UPLOAD_MAX_BYTES = 15 * 1024 * 1024;
+export async function uploadApiMartAudio(config, blob, options = {}) {
+    const apiKey = String(config?.apiKey || "").trim();
+    if (!apiKey) throw new Error("请先填写 APIMart API Key");
+    if (!blob?.size) throw new Error("读不到这段录音，请重新放一次");
+    if (blob.size > APIMART_AUDIO_UPLOAD_MAX_BYTES) throw new Error("录音超过 15 MB，请换一段短一点的");
+    const type = String(blob.type || "");
+    const ext = /wav/i.test(type) ? "wav" : /m4a|mp4|aac/i.test(type) ? "m4a" : "mp3";
+    const form = new FormData();
+    form.set("file", blob, `audio.${ext}`);
+    const payload = await fetchJson(`${apiRoot(config?.baseUrl)}/uploads/audios?retention_days=3`, {
+        method: "POST",
+        headers: authHeaders(apiKey, ""),
+        body: form,
+        signal: options.signal,
+    }, options.fetchImpl || fetch);
+    const url = String(payload?.url || payload?.data?.url || "").trim();
+    if (!/^https?:\/\//i.test(url)) throw new Error("录音上传后没有拿到地址，请重试");
+    return url;
 }

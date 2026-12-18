@@ -40,12 +40,14 @@ test("Muse Image 2.0 is a channel 2 image model with its own request", () => {
         { model: "muse-image-2-ext", prompt: "红色陶瓷杯", resolution: "2K", n: 1, image_urls: ["https://u/cup.png"] });
     // A pixel size counts when its shape is one of the eight.
     assert.equal(muse({ size: "2048x1152" }).body.aspect_ratio, "16:9");
-    assert.throws(() => muse({ size: "4:5" }), /Muse Image 2\.0 不支持尺寸比例 4:5/);
+    // 2026-12-18: any whole-number ratio from 1:4 to 4:1 is accepted (Mart's update).
+    assert.equal(muse({ size: "4:5" }).body.aspect_ratio, "4:5");
+    assert.throws(() => muse({ size: "1:5" }), /1:4 到 4:1/);
     assert.throws(() => muse({ size: "1000x1300" }), /不支持尺寸比例/);
     assert.throws(() => muse({}, [], "  "), /请输入提示词/);
     assert.throws(() => muse({}, ["file:///tmp/a.png"]), /参考图必须是 HTTP\(S\) URL/);
     assert.doesNotThrow(() => muse({}, Array.from({ length: 10 }, (_, i) => `https://u/${i}.png`)));
-    assert.throws(() => muse({}, Array.from({ length: 11 }, (_, i) => `https://u/${i}.png`)), /最多可选择 10 张参考图/);
+    assert.throws(() => muse({}, Array.from({ length: 11 }, (_, i) => `https://u/${i}.png`)), /一次最多 10 个素材/);
     // Nothing it does not take: no quality, size, seed or output format.
     for (const field of ["quality", "size", "seed", "negative_prompt", "output_format", "background", "thinking_level"]) {
         assert.equal(field in muse({ quality: "2k", size: "1:1", gptImageQuality: "high", apimartBackground: "transparent" }).body, false, field);
@@ -91,12 +93,12 @@ test("canvas: Muse Image shows 1K / 2K, its eight ratios, its name, and shares t
     assert.match(bundle, /pr\(e\.model\)\.toLowerCase\(\)==="muse-image-2"\?Z2e\.filter\(k=>k\.value!=="4k"\):Z2e/);
     assert.match(bundle, /pr\(t\.model\)\.toLowerCase\(\)==="muse-image-2"\?hX\.filter\(k=>k\.value!=="4k"\):hX/);
     assert.match(bundle, /function vX\(e,lwModel\)\{const t=\(e\|\|"auto"\)\.toLowerCase\(\);if\(pr\(lwModel\|\|""\)\.toLowerCase\(\)==="muse-image-2"&&\["8k","4k","high"\]\.includes\(t\)\)return"2k";/);
-    // Ratios: the Pro list without 4:5 and 5:4, and switching to it resets a ratio it lacks to auto.
-    assert.match(bundle, /function nanoRatioPresets\(e\)\{return pr\(e\)\.toLowerCase\(\)==="muse-image-2"\?NANO_PRO_RATIO_PRESETS\.filter\(k=>!\["4:5","5:4"\]\.includes\(k\.value\)\):/);
+    // Ratios (12-18): the whole Pro list plus 1:2 … 4:1, and switching to it resets a ratio it lacks to auto.
+    assert.match(bundle, /function nanoRatioPresets\(e\)\{return pr\(e\)\.toLowerCase\(\)==="muse-image-2"\?\[\.\.\.NANO_PRO_RATIO_PRESETS,\.\.\.MUSE_IMAGE_EXTRA_RATIO_PRESETS\.filter\(/);
     assert.match(bundle, /\["nano-banana-2\.1","nano-banana-3","muse-image-2"\]\.includes\(pr\(e\)\.toLowerCase\(\)\)/);
     // References: each image gets its share of 11 MiB.
     assert.match(bundle, /validateApiMartNano21ReferenceBytes\(a,referenceBytes\)\},apiMartImageReferenceBudget\(a,n\.length\)\)/);
-    assert.match(bundle, /apiMartImageReferenceBudget,[^}]*\}from"\.\.\/apimart-api\.js\?v=20261218-v26-12"/);
+    assert.match(bundle, /apiMartImageReferenceBudget,[^}]*\}from"\.\.\/apimart-api\.js\?v=20261218-v27-01"/);
     // Canvas price table: 1K and 2K columns.
     assert.match(priceTable, /if \(model === "muse-image-2"\) return add\(model, "Muse Image 2\.0", \{ sizes: \["1k", "2k"\] \}\);/);
 });
@@ -104,21 +106,22 @@ test("canvas: Muse Image shows 1K / 2K, its eight ratios, its name, and shares t
 test("canvas: the video toolbar lists only the reference modes a model has", () => {
     assert.match(bundle, /items:MART_VIDEO_REF_ITEMS\.filter\(k=>lwOpts\.refModes\.includes\(k\.value\)\)/);
     // Muse Video's third way (12-17): first frame plus references, between 首帧尾帧 and 全能参考 in both menus.
-    assert.ok(bundle.includes('{value:"firstlast",label:"\\u9996\\u5c3e\\u5e27"},{value:"firstref",label:"\\u9996\\u5e27\\uff0b\\u53c2\\u8003"},{value:"reference"'));
-    assert.ok(bundle.includes('["firstlast","\\u9996\\u5C3E\\u5E27"],["firstref","\\u9996\\u5E27\\uFF0B\\u53C2\\u8003"],["reference"'));
+    // 12-18: 尾帧 after 首帧, 改视频 / 续拍 last, in both menus.
+    assert.ok(bundle.includes('MART_VIDEO_REF_ITEMS=[{value:"first",label:"首帧"},{value:"last",label:"尾帧"},{value:"firstlast",label:"首尾帧"},{value:"frames",label:"智能帧"},{value:"firstref",label:"首帧＋参考"},{value:"i2v",label:"图生视频"},{value:"reference",label:"全能参考"},{value:"v2v",label:"视频转视频"},{value:"edit",label:"改视频"},{value:"extend",label:"续拍"}]'));
+    assert.ok(bundle.includes('["last","尾帧"],["firstlast","\\u9996\\u5C3E\\u5E27"],["frames","智能帧"],["firstref","\\u9996\\u5E27\\uFF0B\\u53C2\\u8003"],["i2v","图生视频"],["reference","\\u5168\\u80FD\\u53C2\\u8003"],["v2v","视频转视频"],["edit","改视频"],["extend","续拍"]]'));
     // Settings hint: the new mode explained, and the reference count follows the model (no fixed 1–9).
     assert.ok(bundle.includes("firstref:`\\u56FE\\u7247 1 \\u662F\\u89C6\\u9891\\u7684\\u7B2C\\u4E00\\u5E27"));
     assert.ok(bundle.includes("reference:`\\u8FDE 1\\u2013${apiMartVideoOptions(e.model||e.videoModel).maxImages} \\u5F20\\u56FE"));
 });
 
 test("Muse version tags (v2.1; the bundle, pricing and channel 2 module moved on in v2.2, the price table in v2.3 and v2.4, all of them in v2.5)", () => {
-    assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261218-v26-15/g) || []).length, 2);
+    assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261218-v27-01/g) || []).length, 2);
     assert.match(html, /display-model-names\.js\?v=20261218-v26-02/);
-    assert.match(html, /canvas-price-table\.js\?v=20261218-v26-16/);
+    assert.match(html, /canvas-price-table\.js\?v=20261218-v27-01/);
     // One copy of each module: the bundle and the pricing module ask for the same tags.
-    assert.match(bundle, /from"\.\.\/account-pricing\.js\?v=20261218-v26-06"/);
-    assert.match(pricing, /from "\.\/apimart-api\.js\?v=20261218-v26-12"/);
-    assert.match(pricing, /from "\.\/account\/describe\.js\?v=20261218-v26-06"/);
+    assert.match(bundle, /from"\.\.\/account-pricing\.js\?v=20261218-v27-01"/);
+    assert.match(pricing, /from "\.\/apimart-api\.js\?v=20261218-v27-01"/);
+    assert.match(pricing, /from "\.\/account\/describe\.js\?v=20261218-v27-01"/);
 });
 
 // A real Muse picture (WebP with XMP + C2PA chunks) was refused by the upload endpoint on 2026-12-17.

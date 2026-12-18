@@ -317,17 +317,21 @@
       if (video) knownModels.filter((model) => video.models.includes(model)).forEach((model) => {
         const options = video.options(model);
         const seconds = Math.max(1, options.minSeconds);
-        const prices = options.resolutions.map((resolution) => {
+        // HappyWan Prime 4K HDR (12-18) is one more column after 4K.
+        const specs = [...options.resolutions.map((resolution) => ({ resolution })), ...(options.hdr ? [{ resolution: "4k", hdr: true }] : [])];
+        const prices = specs.map(({ resolution, hdr }) => {
           let total = null;
-          try { total = video.credits({ ...config, ...channel, channels: [channel], model: `${channel.id}::${model}`, videoModel: `${channel.id}::${model}`, vquality: resolution, videoSeconds: seconds }); } catch (_) { total = null; }
+          try { total = video.credits({ ...config, ...channel, channels: [channel], model: `${channel.id}::${model}`, videoModel: `${channel.id}::${model}`, vquality: resolution, videoSeconds: seconds, videoDynamicRange: hdr ? "hdr" : "sdr" }); } catch (_) { total = null; }
           return total == null ? null : total / seconds;
         });
         const length = Number.isFinite(options.minSeconds) && Number.isFinite(options.maxSeconds)
           ? (options.minSeconds === options.maxSeconds ? `${options.minSeconds} 秒` : `${options.minSeconds}～${options.maxSeconds} 秒`) : "";
         const extra = Number.isFinite(options.freeImages) ? `参考图超过 ${options.freeImages} 张另收费` : "";
+        // HappyWan also charges for the seconds of connected videos; Muse takes them free.
+        const input = /happywan/i.test(model) && options.videoRefs ? "连的视频也按秒收" : "";
         rows.push({ kind: "video", provider, site, currency, model: video.label(model), variant: "", modelId: model,
-          cols: options.resolutions.map((resolution) => video.resolutionLabel(model, resolution)), prices,
-          note: [length, extra].filter(Boolean).join(" · "), match: {} });
+          cols: specs.map(({ resolution, hdr }) => `${video.resolutionLabel(model, resolution)}${hdr ? " HDR" : ""}`), prices,
+          note: [length, extra, input].filter(Boolean).join(" · "), match: {} });
       });
       // Audio (2026-12-18): each job of the audio node with how it is charged. Users see the selling
       // price saved in the admin page (none yet = 未开放); admins see the upstream cost.
@@ -341,8 +345,8 @@
         rows.push({ kind: "audio", provider, site, currency: isAdmin ? "USD" : "CNY", model: "Seed Audio 1.5", variant: "", modelId: "seed-audio-1.5", match: {},
           note: "写台词配音，可连录音或用「我的音色」借声音", items: [
             { label: "配音", unit: "秒", price: at("seed-audio-1.5", "", 0.0025), note: "按实际生成的秒数：先按台词估算扣，做完多退少补" },
-            { label: "分轨", unit: "秒", price: at("seed-audio-1.5", "separate", 0.0025), note: "拆出来的每条音轨时长加起来算" },
-            { label: "视频翻配", unit: "秒", price: at("seed-audio-1.5", "dubbing", 0.0025), note: "按翻配出来的秒数，可带字幕" },
+            { label: "分轨", unit: "秒", price: at("seed-audio-1.5", "separate", 0.000834), note: "拆出来的每条音轨时长加起来算" },
+            { label: "视频翻配", unit: "秒", price: at("seed-audio-1.5", "dubbing", 0.01), note: "按翻配出来的秒数，可带字幕" },
             { label: "提取原文（转文字）", unit: "次", price: at("whisper-1", "", 0.06), note: "一次最长 10 分钟；之后的「翻译」按 AI 对话计费" },
           ] });
       }

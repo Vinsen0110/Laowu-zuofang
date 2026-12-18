@@ -153,20 +153,19 @@ test("canvas bundle exposes the live canvas billing calculator", async () => {
   assert.match(bundle, /__vinsenCanvasConfigGetter/);
 });
 
-test("v2.6 notes and version tags (the bundle moved on with Seed Audio)", () => {
+test("v2.7 notes and version tags (HappyWan / Muse material, 4K, edit and continue)", () => {
   const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-  assert.equal(block.version, "v2.6");
-  assert.equal(block.for, "index-B2KJ37fm.js?v=20261218-v26-15");
+  assert.equal(block.version, "v2.7");
+  assert.equal(block.for, "index-B2KJ37fm.js?v=20261218-v27-01");
   assert.ok(html.includes(`./assets/${block.for}"`), "the notes name the bundle the page loads");
   assert.equal(block.items.length, 5);
-  assert.match(block.items[0], /^新增：音频生成「Seed Audio 1\.5」（渠道 2）/);
-  assert.match(block.items[0], /按实际生成的秒数扣费/);
-  assert.match(block.items[1], /^新增：音频节点可以「分轨」/);
-  assert.match(block.items[2], /^新增：配音连一段视频/);
-  assert.match(block.items[3], /^新增：我的音色/);
-  assert.match(block.items[4], /^调整：新建菜单/);
+  assert.match(block.items[0], /^新增：HappyWan 可以只给「尾帧」/);
+  assert.match(block.items[1], /^新增：HappyWan Prime 出 4K 和 4K HDR/);
+  assert.match(block.items[2], /^新增：Muse Video 2 可以「首尾帧」「智能帧」「图生视频」「视频转视频」「改视频」「续拍」/);
+  assert.match(block.items[3], /^新增：Muse Image 2 比例更多/);
+  assert.match(block.items[4], /^调整：连了视频的生成先按估算扣费/);
   assert.doesNotMatch(block.items.join(""), /土豆|tudou|apimart|mart|runninghub|grsai/i);
-  assert.match(html, /canvas-price-table\.js\?v=20261218-v26-16/);
+  assert.match(html, /canvas-price-table\.js\?v=20261218-v27-01/);
   assert.match(html, /canvas-layout\.js\?v=20261217-v23-01/);
 });
 

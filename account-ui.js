@@ -550,6 +550,8 @@ button.lw-gate-face:hover{transform:scale(1.04)}
   function setUser(next) {
     const sameUser = Boolean(user && next && user.id === next.id && user.role === next.role);
     user = next;
+    // The canvas reads it to warn before a generation that holds more than the balance (自动 video length).
+    globalThis.__lwBalance = next && next.role !== "admin" ? Number(next.balance) : null;
     if (next) { rememberAccount(next); useOtherAccount = false; }
     loaded = true;
     applyRole();

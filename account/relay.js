@@ -9,6 +9,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { background, checkLowBalances } from "./alerts.js";
 import { channelConfig } from "./channels.js";
+import { apiMartVideoInputPrice, apiMartVideoPrice } from "../apimart-api.js";
 import { describeRequest, isVideoModel } from "./describe.js";
 import { CHANNEL_LABELS, rewriteUrls, scrubText, unmaskTarget, verifyImageToken } from "./mask.js";
 import { AccountError, adjustBalance, chargeUpToBalance, milliToYuan } from "./service.js";
@@ -177,6 +178,18 @@ export function droppedBeforeSending(error) {
     const text = `${cause.message || ""} ${error?.message || ""}`;
     return /before secure TLS connection was established/i.test(text)
         || ["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "UND_ERR_CONNECT_TIMEOUT", "ETIMEDOUT"].includes(cause.code);
+}
+
+// What Mart is expected to charge for a video task (millionths of a dollar), from its own prices: the
+// output seconds, plus HappyWan's connected seconds at their (lower) input price. The final charge is
+// scaled by Mart's real cost against this (tasks.js settleCost).
+export function videoUpstreamMicro(model, spec, count, inputSeconds = 0) {
+    const [resolution, range] = String(spec || "").split("-");
+    const config = { model, vquality: resolution, videoDynamicRange: range === "hdr" ? "hdr" : "" };
+    const out = Number(apiMartVideoPrice(config)) || 0;
+    if (!out) return 0;
+    const inPrice = Number(apiMartVideoInputPrice(config)) || out;
+    return Math.round(((count - inputSeconds) * out + inputSeconds * inPrice) * 1e6);
 }
 
 export async function findExactPrice(db, channel, model, spec) {
@@ -481,9 +494,10 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
             } catch {
                 throw new AccountError(400, "bad_json", "请求格式不正确");
             }
-            // The canvas's length estimate for 分轨 / 翻配 is for our charge only, not the platform.
-            if (payload && typeof payload === "object" && "lw_estimate_seconds" in payload) {
-                const { lw_estimate_seconds: _estimate, ...rest } = payload;
+            // The canvas's lengths (lw_estimate_seconds for 分轨 / 翻配, lw_input_seconds for connected
+            // videos) are for our charge only, never for the platform.
+            if (payload && typeof payload === "object" && Object.keys(payload).some((key) => key.startsWith("lw_"))) {
+                const rest = Object.fromEntries(Object.entries(payload).filter(([key]) => !key.startsWith("lw_")));
                 body = restoreImageUrls(new TextEncoder().encode(JSON.stringify(rest)));
             }
         }
@@ -491,13 +505,14 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
         if (/\/audio\/transcriptions$/.test(target.pathname) && !/name="model"\r?\n\r?\nwhisper-1\r?\n/.test(new TextDecoder().decode(raw))) {
             throw new AccountError(400, "bad_model", "转文字只支持 whisper-1");
         }
-        const { model, spec, count, unit: per, extraImages = 0, bySeconds = false } = describeRequest(target, payload);
+        const { model, spec, count, unit: per, extraImages = 0, bySeconds = false, settleByCost = false, inputSeconds = 0 } = describeRequest(target, payload);
         // 香蕉 2.1 was taken off every channel on 2026-12-10; a page opened before then may still ask for it.
         if (isRetiredModel(model)) {
             throw new AccountError(410, "model_retired", "Nano Banana 2.1 已下线，请刷新页面后换用 Nano Banana 3 或 Nano Banana Pro");
         }
-        // Reference videos/audio add their own length to the upstream bill; not sold yet.
-        if (isVideoModel(model) && (payload?.video_urls?.length || payload?.audio_urls?.length)) {
+        // Reference videos / recordings: HappyWan and Muse Video only (2026-12-18), billed by their length
+        // and settled against Mart's real cost. Every other video model still takes images only.
+        if (isVideoModel(model) && !/^(happywan|muse-video)/i.test(model) && (payload?.video_urls?.length || payload?.audio_urls?.length)) {
             throw new AccountError(400, "video_refs_off", "暂不支持参考视频和参考音频，请只连接图片");
         }
         const isAdmin = user.role === "admin";
@@ -547,7 +562,8 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
                 const extraImageMilli = mayReturnExtraImages(channel, model, target)
                     ? (spec.includes("/") ? await findPrice(db, channel, model, spec.split("/")[0]) : unit) ?? unit
                     : 0;
-                charge = { amount, note, ref, ...(extraImageMilli ? { paidImages: count, extraImageMilli } : {}), ...(bySeconds ? { paidSeconds: count, secondMilli: unit } : {}) };
+                charge = { amount, note, ref, ...(extraImageMilli ? { paidImages: count, extraImageMilli } : {}), ...(bySeconds ? { paidSeconds: count, secondMilli: unit } : {}),
+                    ...(settleByCost ? { upstreamMicro: videoUpstreamMicro(model, spec, count, inputSeconds) } : {}) };
                 if (/:generateContent$/.test(target.pathname)) inputHashes = inlineInputHashes(payload);
             }
         }
@@ -657,7 +673,7 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
             if (failedNow) {
                 await refund("平台返回失败");
             } else if (taskId) {
-                await recordTask(db, { channel, taskId, userId: user.id, ref: charge.ref, amount: charge.amount, note: charge.note, paidImages: charge.paidImages, extraImageMilli: charge.extraImageMilli, paidSeconds: charge.paidSeconds, secondMilli: charge.secondMilli });
+                await recordTask(db, { channel, taskId, userId: user.id, ref: charge.ref, amount: charge.amount, note: charge.note, paidImages: charge.paidImages, extraImageMilli: charge.extraImageMilli, paidSeconds: charge.paidSeconds, secondMilli: charge.secondMilli, upstreamMicro: charge.upstreamMicro });
             }
             return;
         }
