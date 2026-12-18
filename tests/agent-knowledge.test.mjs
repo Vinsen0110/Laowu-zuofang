@@ -1,0 +1,43 @@
+// 2026-12-18: the Agent has to know how the canvas works and what each release added. Every release that shows
+// update notes must also add a line to 【更新记录】 in canvas-assistant.js (and a how-to when it adds a feature).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
+const notesOf = (html) => JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
+
+test("the Agent's 【更新记录】 covers the release in index.html", async () => {
+    const [html, agent] = await Promise.all([read("index.html"), read("canvas-assistant.js")]);
+    const { version } = notesOf(html);
+    const history = agent.slice(agent.indexOf("【更新记录】"));
+    assert.ok(agent.includes("【更新记录】"), "Agent has no 【更新记录】");
+    assert.match(history, new RegExp(`\\n\\s*${version.replace(".", "\\.")}：`), `【更新记录】 has no line for ${version}`);
+});
+
+test("the Agent has the canvas and video how-tos and reads the live update notes", async () => {
+    const agent = await read("canvas-assistant.js");
+    for (const part of ["【画布使用说明】", "【视频使用说明", "【音频使用说明】"]) assert.ok(agent.includes(part), part);
+    for (const mode of ["首帧", "尾帧", "首尾帧", "智能帧", "首帧＋参考", "图生视频", "全能参考", "视频转视频", "改视频", "续拍", "尾帧续拍", "自动：让模型决定长度", "＋ PDF", "4K"]) {
+        assert.ok(agent.includes(mode), `how-to misses ${mode}`);
+    }
+    assert.match(agent, /getElementById\("lw-update-notes"\)/);
+    assert.match(agent, /makeSession\(active, convo, agentSystem\(\), TOOL_DEFS\)/);
+});
+
+test("the Agent's how-tos never name the upstream platform", async () => {
+    const agent = await read("canvas-assistant.js");
+    const prompt = agent.slice(agent.indexOf("const SYSTEM"), agent.indexOf("const agentSystem"));
+    assert.doesNotMatch(prompt, /apimart|runninghub|grsai|tudou|土豆|\$\d/i);
+});
+
+test("the Agent answers task requests step by step (translate a video, doodle edit, voice clone …)", async () => {
+    const agent = await read("canvas-assistant.js");
+    const needs = agent.slice(agent.indexOf("【常见需求怎么做】"), agent.indexOf("【更新记录】"));
+    for (const step of ["① 提取原文", "② 翻译", "用视频里原来的声音", "翻配", "涂鸦编辑", "按标注改图", "局部编辑", "AI 修改", "我的音色", "选一段录音",
+        "分轨", "反推提示词", "生成放大图", "切图", "多角度", "配置快捷工具", "截取帧", "尾帧续拍", "存素材", "兑换码充值", "重试"]) {
+        assert.ok(needs.includes(step), `【常见需求怎么做】 misses ${step}`);
+    }
+    // 「超分」 only opens a "暂未实现" box, so the Agent must not send people to it.
+    assert.doesNotMatch(needs, /「超分」|AI 超分/);
+});
