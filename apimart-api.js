@@ -5,7 +5,8 @@ export const APIMART_SITE_NAME = "Mart";
 export const APIMART_IMAGE_MODELS = ["nano-banana-3", "nano-banana-pro", "gpt-image-2.6", "muse-image-2"];
 export const APIMART_TEXT_MODELS = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-4-argon", "gpt-6.2-sol", "deepseek-v4.1-flash"];
 export const APIMART_VIDEO_MODELS = ["seedance-2.5", "seedance-2-5-flash", "seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "MiniMax-H3-Max", "MiniMax-H3", "MiniMax-H3-Lite", "magi-2", "muse-video-ext", "kling-v4.5-preview", "happywan", "happywan-prime"];
-export const APIMART_SITE_MODELS = [...APIMART_IMAGE_MODELS, ...APIMART_TEXT_MODELS, ...APIMART_VIDEO_MODELS];
+export const APIMART_AUDIO_MODELS = ["seed-audio-1.5"];
+export const APIMART_SITE_MODELS = [...APIMART_IMAGE_MODELS, ...APIMART_TEXT_MODELS, ...APIMART_VIDEO_MODELS, ...APIMART_AUDIO_MODELS];
 export const APIMART_BACKEND_MODEL = "gemini-3-pro-image-preview";
 export const APIMART_NANO21_FIXED_BACKEND_MODEL = "gemini-nano-banana-2.1-ext";
 export const APIMART_NANO3_BACKEND_MODEL = "gemini-nano-banana-3";
@@ -726,6 +727,181 @@ export function apiMartVideoRequestSpec(config, prompt, imageUrls = []) {
     return { endpoint: "/videos/generations", body };
 }
 
+// Seed Audio 1.5 (ByteDance, docs https://docs.apimart.ai/cn/api-reference/audios/seed-audio-1-5/generation,
+// 2026-12-18): speech from text, optionally in the voice of up to 6 connected recordings (@音频1…).
+// It has no length field: the length follows the words, and a mark like [0s:10s] before a line says
+// when it is spoken. Billed by the seconds it actually made (result.duration_ms), $0.15 a minute with
+// text or reference recordings; result links last 3 days. Only plain generation is used here
+// (no separate / dubbing, no reference image or video).
+const AUDIO_MODELS = {
+    "seed-audio-1.5": { label: "Seed Audio 1.5", maxRefs: 6, maxChars: 10000, priceUsdPerSecond: 0.0025 },
+};
+// "auto" lets the words decide; the rest are seconds, written into the prompt as [0s:Ns].
+export const APIMART_AUDIO_LENGTHS = ["auto", "5", "10", "15", "30", "60"];
+export const APIMART_AUDIO_FORMATS = ["mp3", "wav"];
+// The platform's own range for each voice slider (0 = as recorded).
+export const APIMART_AUDIO_RATES = {
+    audioSpeechRate: { field: "speech_rate", min: -50, max: 100 },
+    audioLoudness: { field: "loudness_rate", min: -50, max: 100 },
+    audioPitch: { field: "pitch_rate", min: -12, max: 12 },
+};
+// [2.7s:5.7s] — a line's time on the platform's clock.
+const AUDIO_MARK = /\[\s*\d+(?:\.\d+)?\s*s?\s*:\s*\d+(?:\.\d+)?\s*s?\s*\]/i;
+
+function audioModelName(config) {
+    return modelName({ model: config?.model || config?.audioModel || "seed-audio-1.5" });
+}
+
+function audioEntry(model) {
+    return AUDIO_MODELS[String(model || "").split("::").at(-1)] || AUDIO_MODELS["seed-audio-1.5"];
+}
+
+export function isApiMartAudioModel(model) {
+    const name = String(model || "");
+    return APIMART_AUDIO_MODELS.includes(name.includes("::") ? name.slice(name.indexOf("::") + 2) : name);
+}
+
+export function apiMartAudioModelLabel(model) {
+    const name = String(model || "").split("::").at(-1);
+    return AUDIO_MODELS[name]?.label || name;
+}
+
+export function apiMartAudioOptions(model) {
+    const e = audioEntry(model);
+    return { label: e.label, maxRefs: e.maxRefs, maxChars: e.maxChars };
+}
+
+export function apiMartAudioLength(config) {
+    const value = String(config?.audioSeconds ?? "").trim();
+    return APIMART_AUDIO_LENGTHS.includes(value) ? value : "auto";
+}
+
+export function apiMartAudioFormat(config) {
+    const value = String(config?.audioFormat || "").trim().toLowerCase();
+    return APIMART_AUDIO_FORMATS.includes(value) ? value : "mp3";
+}
+
+// Whole numbers inside the platform's range; 0 (or nothing) means "leave it as it is".
+export function apiMartAudioRate(config, key) {
+    const range = APIMART_AUDIO_RATES[key];
+    const value = Math.round(Number(config?.[key]));
+    if (!range || !Number.isFinite(value)) return 0;
+    return Math.min(range.max, Math.max(range.min, value));
+}
+
+// USD per second of result.
+export function apiMartAudioPrice(config) {
+    return audioEntry(audioModelName(config)).priceUsdPerSecond;
+}
+
+// The canvas keeps apart what people know: the words to say (text), how to say them
+// (config.audioInstructions, may be empty), a length and the connected recordings. This turns them
+// into the platform's prompt, so nobody has to learn its marks: the words go in quotes, a chosen
+// length becomes [0s:Ns] before them, and a connected recording lends its voice (@音频1). Words that
+// already carry marks are the user's own script and are sent as written.
+export function apiMartAudioPrompt(config, text, refCount = 0) {
+    const line = String(text || "").trim();
+    const style = String(config?.audioInstructions || "").trim().replace(/[：:，,。.\s]+$/, "");
+    const refs = Math.max(0, Math.min(apiMartAudioOptions(audioModelName(config)).maxRefs, Math.floor(Number(refCount) || 0)));
+    const named = /@音频\d/.test(`${line} ${style}`);
+    const voice = refs && !named
+        ? refs === 1 ? "用 @音频1 的声音" : `参考 ${Array.from({ length: refs }, (_, i) => `@音频${i + 1}`).join("、")} 的声音`
+        : "";
+    const how = [voice, style].filter(Boolean).join("，");
+    if (AUDIO_MARK.test(line)) return how ? `${how}。${line}` : line;
+    const lead = `${how || "用自然的语气"}${/[说道读念唱讲]$/.test(how) ? "" : "说道"}`;
+    const seconds = apiMartAudioLength(config);
+    const mark = seconds === "auto" ? "" : `[0s:${seconds}s]`;
+    const quoted = /^[“"「『]/.test(line) ? line : `“${line}”`;
+    return `${lead}：${mark}${quoted}`;
+}
+
+export function apiMartAudioRequestSpec(config, text, audioUrls = [], extra = {}) {
+    const model = audioModelName(config);
+    if (!isApiMartAudioModel(model)) throw new Error(`APIMart 不支持音频模型 ${model}`);
+    const { label, maxRefs, maxChars } = apiMartAudioOptions(model);
+    const line = String(text || "").trim();
+    if (!line) throw new Error("请先写要说的话");
+    const refs = Array.isArray(audioUrls) ? audioUrls.filter(Boolean) : [];
+    if (refs.length > maxRefs) throw new Error(`${label} 最多连 ${maxRefs} 段参考音频`);
+    const prompt = apiMartAudioPrompt(config, line, refs.length);
+    if (prompt.length > maxChars) throw new Error(`台词太长了：${label} 一次最多 ${maxChars} 个字`);
+    const rates = {};
+    for (const [key, range] of Object.entries(APIMART_AUDIO_RATES)) {
+        const value = apiMartAudioRate(config, key);
+        if (value) rates[range.field] = value;
+    }
+    const body = { model, prompt, output_format: apiMartAudioFormat(config) };
+    if (refs.length) body.audio_urls = refs;
+    if (Object.keys(rates).length) body.audio_config = rates;
+    // A connected video: the sound is made for its pictures, and the video comes back with it.
+    if (extra.videoUrl) {
+        body.video_urls = [extra.videoUrl];
+        body.include = ["video_url"];
+    }
+    return { endpoint: "/audios/generations", body };
+}
+
+// The audio node's three jobs (task_type): 配音 makes speech, 分轨 splits one recording into up to 6
+// tracks, 翻配 re-voices a video's dialogue in another language.
+export const APIMART_AUDIO_TASKS = ["generate", "separate", "dubbing"];
+export const APIMART_AUDIO_SEPARATE_DEFAULT = "将这段音频拆成人声、音效和背景音乐。";
+export const APIMART_DUBBING_LANGUAGES = [
+    ["zh", "中文"], ["en", "英语"], ["ja", "日语"], ["ko", "韩语"], ["th", "泰语"], ["vi", "越南语"],
+    ["id", "印尼语"], ["ms", "马来语"], ["fil", "菲律宾语"], ["hi", "印地语"], ["ar", "阿拉伯语"], ["tr", "土耳其语"],
+    ["ru", "俄语"], ["de", "德语"], ["fr", "法语"], ["it", "意大利语"], ["es-ES", "西班牙语（欧洲）"], ["es-MX", "西班牙语（墨西哥）"],
+    ["pt-BR", "葡萄牙语（巴西）"], ["pt-PT", "葡萄牙语（欧洲）"], ["nl", "荷兰语"], ["pl", "波兰语"], ["sv", "瑞典语"], ["no", "挪威语"],
+    ["da", "丹麦语"], ["fi", "芬兰语"], ["cs", "捷克语"], ["hu", "匈牙利语"], ["ro", "罗马尼亚语"], ["el", "希腊语"],
+];
+
+export function apiMartAudioTask(config) {
+    const value = String(config?.audioTask || "").trim();
+    return APIMART_AUDIO_TASKS.includes(value) ? value : "generate";
+}
+
+export function apiMartDubbingLanguage(config) {
+    const value = String(config?.audioLanguage || "").trim();
+    return APIMART_DUBBING_LANGUAGES.some(([code]) => code === value) ? value : "zh";
+}
+
+// Seconds the relay charges up front for a split or a dubbing, whose length the request does not
+// say: the input's own length (times the tracks for a split, which bills every track). The canvas
+// knows it from the connected node; the relay reads it from lw_estimate_seconds and drops the field.
+export const APIMART_SEPARATE_TRACKS_GUESS = 3;
+export function apiMartAudioEstimateSeconds(task, inputMs) {
+    const ms = Number(inputMs);
+    const seconds = Number.isFinite(ms) && ms > 0 ? Math.ceil(ms / 1000) : 30;
+    return task === "separate" ? seconds * APIMART_SEPARATE_TRACKS_GUESS : seconds;
+}
+
+export function apiMartAudioSeparateSpec(config, text, audioUrl, inputMs = 0) {
+    const model = audioModelName(config);
+    if (!audioUrl) throw new Error("请先连一段要拆分的音频");
+    const prompt = String(text || "").trim() || APIMART_AUDIO_SEPARATE_DEFAULT;
+    return {
+        endpoint: "/audios/generations",
+        body: {
+            model, task_type: "separate", prompt, audio_urls: [audioUrl], output_format: apiMartAudioFormat(config),
+            ...(inputMs ? { lw_estimate_seconds: apiMartAudioEstimateSeconds("separate", inputMs) } : {}),
+        },
+    };
+}
+
+export function apiMartAudioDubbingSpec(config, videoUrl, inputMs = 0) {
+    const model = audioModelName(config);
+    if (!videoUrl) throw new Error("请先连一段要翻配的视频");
+    const subtitles = String(config?.audioSubtitles || "") === "on";
+    return {
+        endpoint: "/audios/generations",
+        body: {
+            model, task_type: "dubbing", video_urls: [videoUrl], output_format: apiMartAudioFormat(config),
+            dubbing_config: { target_language: apiMartDubbingLanguage(config) },
+            include: ["video_url", ...(subtitles ? ["subtitles.srt"] : [])],
+            ...(inputMs ? { lw_estimate_seconds: apiMartAudioEstimateSeconds("dubbing", inputMs) } : {}),
+        },
+    };
+}
+
 function responseError(payload, fallback) {
     return String(
         payload?.error?.message
@@ -765,9 +941,11 @@ function collectTaskResultUrls(record) {
         ? record.result.images
         : Array.isArray(record?.result?.videos)
             ? record.result.videos
-            : Array.isArray(record?.images)
-                ? record.images
-                : [];
+            : Array.isArray(record?.result?.audios)
+                ? record.result.audios
+                : Array.isArray(record?.images)
+                    ? record.images
+                    : [];
     const candidates = [
         record?.result?.url,
         record?.url,
@@ -936,6 +1114,98 @@ export async function queryApiMartVideo(config, taskId, options = {}) {
     if (result.status === "completed") return { status: "completed", url: result.urls[0] };
     if (result.status === "failed") return { status: "failed", error: result.error };
     return { status: "pending", progress: result.progress };
+}
+
+// Audio (Seed Audio 1.5): submit, then ask /tasks/{id} until the result is there. The task id goes
+// to onSubmitted at once, so after a page refresh the canvas can ask for the same task again
+// (waitApiMartAudio). Answers { url, durationMs }: durationMs is what the platform billed.
+const AUDIO_TIMEOUT_MS = 15 * 60 * 1000;
+const AUDIO_POLL_MS = 2000;
+
+export async function submitApiMartAudio(config, text, audioUrls = [], options = {}) {
+    const apiKey = String(config?.apiKey || "").trim();
+    if (!apiKey) throw new Error("请先填写 APIMart API Key");
+    const spec = options.spec || apiMartAudioRequestSpec(config, text, audioUrls, options.extra);
+    const submitted = await fetchJson(`${apiRoot(config?.baseUrl)}${spec.endpoint}`, {
+        method: "POST",
+        headers: authHeaders(apiKey),
+        body: JSON.stringify(spec.body),
+        signal: options.signal,
+    }, options.fetchImpl || fetch);
+    const first = parseApiMartTask(submitted);
+    if (first.status === "failed") throw new Error(first.error);
+    if (!first.taskId) throw new Error("APIMart 没有返回 task_id");
+    return first.taskId;
+}
+
+// { status: "pending" | "completed" | "failed", url?, durationMs?, error? }. Network hiccups count as pending.
+export async function queryApiMartAudio(config, taskId, options = {}) {
+    const apiKey = String(config?.apiKey || "").trim();
+    let payload;
+    try {
+        payload = await queryApiMartTask(config, apiKey, taskId, options, options.fetchImpl || fetch);
+    } catch (error) {
+        if (retryableQueryError(error)) return { status: "pending" };
+        throw error;
+    }
+    const result = parseApiMartTask(payload);
+    if (result.status === "completed") {
+        const done = apiMartAudioResult(taskRecord(payload)?.result);
+        return { status: "completed", url: result.urls[0], ...done };
+    }
+    if (result.status === "failed") return { status: "failed", error: result.error };
+    return { status: "pending", progress: result.progress };
+}
+
+export async function waitApiMartAudio(config, taskId, options = {}) {
+    const id = String(taskId || "").trim();
+    if (!id) throw new Error("APIMart 没有返回 task_id");
+    const sleep = options.sleep || wait;
+    const now = options.now || Date.now;
+    const startedAt = options.startedAt ?? now();
+    while (now() - startedAt < (options.timeoutMs || AUDIO_TIMEOUT_MS)) {
+        throwIfAborted(options.signal);
+        const result = await queryApiMartAudio(config, id, options);
+        if (result.status === "completed") { const { status: _done, ...made } = result; return { ...made, taskId: id }; }
+        if (result.status === "failed") throw new Error(result.error || "音频生成失败");
+        options.onProgress?.({ stage: "generating", progress: result.progress, taskId: id });
+        await sleep(options.pollIntervalMs || AUDIO_POLL_MS, options.signal);
+    }
+    throw new Error("音频生成超时，请稍后重试");
+}
+
+// What a finished audio task gave besides its first link: every track (a split has several, each
+// with its kind: speaker / sfx / bgm / composite), the video with its new sound, and subtitles.
+const AUDIO_TRACK_NAMES = { speaker: "人声", sfx: "音效", bgm: "背景音乐", composite: "合并轨" };
+export function apiMartAudioResult(result) {
+    const out = {};
+    const ms = Number(result?.duration_ms);
+    if (Number.isFinite(ms) && ms > 0) out.durationMs = ms;
+    const first = Array.isArray(result?.audios) ? result.audios[0] : null;
+    const links = first ? (Array.isArray(first.url) ? first.url : [first.url]).map((u) => String(u || "").trim()) : [];
+    const items = Array.isArray(first?.items) ? first.items : [];
+    const tracks = links.map((url, i) => ({
+        url,
+        type: String(items[i]?.type || ""),
+        label: AUDIO_TRACK_NAMES[items[i]?.type] || "",
+        description: String(items[i]?.description || ""),
+    })).filter((t) => /^https?:\/\//i.test(t.url));
+    if (tracks.length) out.tracks = tracks;
+    const video = String(result?.dubbed_video?.url || "").trim();
+    if (/^https?:\/\//i.test(video)) out.videoUrl = video;
+    const subtitles = (Array.isArray(result?.subtitles) ? result.subtitles : [])
+        .map((s) => ({ format: String(s?.format || ""), url: String(s?.url || "").trim() }))
+        .filter((s) => /^https?:\/\//i.test(s.url));
+    if (subtitles.length) out.subtitles = subtitles;
+    return out;
+}
+
+export async function runApiMartAudioGeneration(config, text, audioUrls = [], options = {}) {
+    const now = options.now || Date.now;
+    const startedAt = now();
+    const taskId = await submitApiMartAudio(config, text, audioUrls, options);
+    options.onSubmitted?.({ id: taskId });
+    return waitApiMartAudio(config, taskId, { ...options, now, startedAt });
 }
 
 async function decodeReferenceBlob(blob) {
@@ -1129,4 +1399,137 @@ export function fetchApiMartTokenBalance(config, options = {}) {
 
 export function fetchApiMartUserBalance(config, options = {}) {
     return fetchBalance(config, "/user/balance", "用户余额", options);
+}
+
+// A video the audio node works on (翻配, or the pictures to make sound for) goes up to Mart first:
+// its generation endpoint takes links, not files. Kept 3 days, the free tier.
+export const APIMART_VIDEO_UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
+export async function uploadApiMartVideo(config, blob, options = {}) {
+    const apiKey = String(config?.apiKey || "").trim();
+    if (!apiKey) throw new Error("请先填写 APIMart API Key");
+    if (!blob?.size) throw new Error("读不到这段视频，请重新放一次");
+    if (blob.size > APIMART_VIDEO_UPLOAD_MAX_BYTES) throw new Error("视频超过 50 MB，请换一段短一点的");
+    const type = String(blob.type || "");
+    const ext = /quicktime|mov/i.test(type) ? "mov" : /webm/i.test(type) ? "webm" : "mp4";
+    const form = new FormData();
+    form.set("file", blob, `video.${ext}`);
+    const payload = await fetchJson(`${apiRoot(config?.baseUrl)}/uploads/videos?retention_days=3`, {
+        method: "POST",
+        headers: authHeaders(apiKey, ""),
+        body: form,
+        signal: options.signal,
+    }, options.fetchImpl || fetch);
+    const url = String(payload?.url || payload?.data?.url || "").trim();
+    if (!/^https?:\/\//i.test(url)) throw new Error("视频上传后没有拿到地址，请重试");
+    return url;
+}
+
+// 我的音色: a 2–30 s recording registered with Mart answers a reference (file://voice-…) that
+// generation takes in audio_urls. Mart keeps it 3 days; the canvas keeps the recording in the
+// project folder and registers it again when needed (audio-voices.js).
+export const APIMART_VOICE_MAX_BYTES = 15 * 1024 * 1024;
+function voiceRecord(payload) {
+    const v = payload?.data && typeof payload.data === "object" && !Array.isArray(payload.data) ? payload.data
+        : Array.isArray(payload?.data) ? payload.data[0] || {} : payload || {};
+    return {
+        id: String(v.id || v.voice_id || "").trim(),
+        reference: String(v.reference || "").trim(),
+        status: String(v.status || "").trim().toLowerCase(),
+        error: responseError(v, ""),
+    };
+}
+
+const VOICE_REJECTED = /voice sample was rejected|clear speech/i;
+export const VOICE_REJECTED_TEXT = "平台没收下这段录音做音色：要真人清楚说话的录音（2–30 秒，只有一个人，没有背景音乐或雨声）。AI 生成的声音、电脑合成的声音都会被拒绝。想用生成的声音，直接把它连线到配音节点当参考录音就行";
+export async function registerApiMartVoice(config, blob, description = "", options = {}) {
+    const apiKey = String(config?.apiKey || "").trim();
+    if (!apiKey) throw new Error("请先填写 APIMart API Key");
+    if (!blob?.size) throw new Error("读不到这段录音");
+    if (blob.size > APIMART_VOICE_MAX_BYTES) throw new Error("音色录音不能超过 15 MB");
+    const form = new FormData();
+    form.set("file", blob, /wav/i.test(blob.type || "") ? "voice.wav" : "voice.mp3");
+    form.set("description", String(description || "我的音色").slice(0, 60));
+    // Registering is free, so a dropped line is simply tried again (up to 3 times).
+    let payload;
+    for (let attempt = 1; ; attempt += 1) {
+        try {
+            payload = await fetchJson(`${apiRoot(config?.baseUrl)}/audios/voices`, {
+                method: "POST",
+                headers: authHeaders(apiKey, ""),
+                body: form,
+                signal: options.signal,
+            }, options.fetchImpl || fetch);
+            break;
+        } catch (error) {
+            // Mart only takes a real person speaking clearly: generated voices, the Mac's own voices
+            // and recordings with music or rain under them were all refused (tried 2026-12-18).
+            if (VOICE_REJECTED.test(error?.message || "")) throw new Error(VOICE_REJECTED_TEXT);
+            const dropped = error instanceof TypeError || error?.status === 502 || error?.status >= 500;
+            if (!dropped || attempt >= 3 || options.signal?.aborted) throw error;
+            await (options.sleep || wait)(1500 * attempt, options.signal);
+        }
+    }
+    const voice = voiceRecord(payload);
+    if (!voice.id && !voice.reference) throw new Error("音色注册没有成功，请换一段录音再试");
+    return voice;
+}
+
+export async function queryApiMartVoice(config, id, options = {}) {
+    const apiKey = String(config?.apiKey || "").trim();
+    const payload = await fetchJson(`${apiRoot(config?.baseUrl)}/audios/voices/${encodeURIComponent(id)}`, {
+        method: "GET",
+        headers: authHeaders(apiKey),
+        signal: options.signal,
+    }, options.fetchImpl || fetch);
+    return voiceRecord(payload);
+}
+
+// Registers and waits until the voice can be used (status active). Answers its reference.
+export async function readyApiMartVoice(config, blob, description = "", options = {}) {
+    const sleep = options.sleep || wait;
+    let voice = await registerApiMartVoice(config, blob, description, options);
+    const deadline = (options.now || Date.now)() + (options.timeoutMs || 3 * 60 * 1000);
+    while (voice.status !== "active") {
+        if (voice.status === "failed") throw new Error("这段录音没能做成音色，请换一段 2–30 秒、只有一个人说话的清楚录音");
+        if (voice.status === "expired") throw new Error("音色已过期，请重试");
+        if ((options.now || Date.now)() > deadline) throw new Error("音色处理太久了，请稍后再试");
+        await sleep(2000, options.signal);
+        if (voice.id) voice = { ...voice, ...(await queryApiMartVoice(config, voice.id, options)) };
+        else break;
+    }
+    if (!/^file:\/\//.test(voice.reference)) throw new Error("音色没有返回可用的引用，请重试");
+    return voice;
+}
+
+// Speech to text (Whisper, synchronous): answers the subtitles of what was said, with timing (SRT).
+export const APIMART_TRANSCRIBE_MODEL = "whisper-1";
+export const APIMART_TRANSCRIBE_MAX_BYTES = 25 * 1024 * 1024;
+export async function transcribeApiMart(config, blob, options = {}) {
+    const apiKey = String(config?.apiKey || "").trim();
+    if (!apiKey) throw new Error("请先填写 APIMart API Key");
+    if (!blob?.size) throw new Error("读不到要转文字的声音");
+    if (blob.size > APIMART_TRANSCRIBE_MAX_BYTES) throw new Error("声音太长了，转文字一次最多 25 MB，请先剪短");
+    // The model goes before the file, so it is found without reading past megabytes of sound.
+    const form = new FormData();
+    form.set("model", APIMART_TRANSCRIBE_MODEL);
+    form.set("response_format", "srt");
+    form.set("file", blob, /wav/i.test(blob.type || "") ? "speech.wav" : "speech.mp3");
+    if (options.language) form.set("language", options.language);
+    const response = await (options.fetchImpl || fetch)(`${apiRoot(config?.baseUrl)}/audio/transcriptions`, {
+        method: "POST",
+        headers: authHeaders(apiKey, ""),
+        body: form,
+        signal: options.signal,
+    });
+    const text = await response.text();
+    if (!response.ok) {
+        let payload = {};
+        try { payload = JSON.parse(text); } catch { payload = { message: text }; }
+        throw new Error(responseError(payload, `转文字失败（HTTP ${response.status}）`));
+    }
+    // A JSON answer (some gateways wrap it) carries the subtitles in text.
+    if (/^\s*\{/.test(text)) {
+        try { return String(JSON.parse(text)?.text || ""); } catch { /* plain SRT after all */ }
+    }
+    return text;
 }

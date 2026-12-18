@@ -13,8 +13,11 @@ test("both existing canvas create menus expose text generation", () => {
     assert.match(connectionMenu, /onClick:\(\)=>t\("text-generation"\)/);
     assert.match(quickMenu, /label:"\\u6587\\u672C\\u751F\\u6210"/);
     assert.match(quickMenu, /onClick:\(\)=>t\("text-generation"\)/);
+    // 2026-12-18 Seed Audio: 音频生成 in both menus; uploading a recording (音频输入) only on a blank-canvas double click.
+    assert.match(connectionMenu, /onClick:\(\)=>t\("audio-generation"\)/);
     assert.doesNotMatch(connectionMenu, /audio-input/);
-    assert.doesNotMatch(quickMenu, /audio-input/);
+    assert.match(quickMenu, /onClick:\(\)=>t\("audio-input"\)/);
+    assert.match(quickMenu, /onClick:\(\)=>t\("audio-generation"\)/);
 });
 
 test("double-click text generation creates a configured text node", () => {
@@ -33,7 +36,7 @@ test("connected text generation becomes reverse prompt for an image source", () 
     );
     assert.match(
         bundle,
-        /O==="text-generation"\?c1\(Ne\.Text,Ge\):O==="video-generation"\?c1\(Ne\.Video,Ge\):c1\(Ne\.Image,Ge\)/,
+        /O==="text-generation"\?c1\(Ne\.Text,Ge\):O==="video-generation"\?c1\(Ne\.Video,Ge\):O==="audio-generation"\?c1\(Ne\.Audio,Ge\):c1\(Ne\.Image,Ge\)/,
     );
     assert.match(bundle, /O!==Ne\.Audio&&ln\(le\.id\)/);
     assert.equal(
@@ -82,7 +85,8 @@ test("connected text can be used directly as an image prompt", () => {
         bundle,
         /D=v==="image"\?i\.filter\(z=>z\.active&&z\.kind==="text"&&String\(z\.text\|\|""\)\.trim\(\)\):\[\],B=D\.length>0/,
     );
-    assert.match(bundle, /\(!z&&!A&&!B\)\|\|t\|\|o\(e\.id,v,z\)/);
+    // (2026-12-18: an audio node's 分轨 / 翻配 also starts once it has what it needs connected.)
+    assert.match(bundle, /\(!z&&!A&&!B\)\|\|t\|\|martAudio&&!lwAudioReady\(lwAudioJob,P,lwAudioRefs,lwAudioVideos\)\|\|o\(e\.id,v,z\)/);
     assert.match(bundle, /canSubmit:A\|\|B,credits:j/);
     assert.match(bundle, /function V6\([\s\S]+?prompt:i\?`\$\{r\}[\s\S]*?\$\{i\}`:r/);
 });
@@ -133,8 +137,8 @@ test("connected image and text references are visible in generation panels", () 
 test("image generation panels keep a stable width when text references are long", () => {
     const panel = bundle.slice(bundle.indexOf("function ske("), bundle.indexOf("function fke("));
 
-    assert.match(panel, /style:\{width:v==="image"\|\|martVideo\?660:void 0,maxWidth:v==="image"\|\|martVideo\?660:void 0/);
-    assert.match(panel, /v==="image"\|\|martVideo\?\{width:"100%",maxWidth:"100%",resize:"none"\}:\{\}/);
+    assert.match(panel, /style:\{width:v==="image"\|\|martVideo\|\|martAudio\?660:void 0,maxWidth:v==="image"\|\|martVideo\|\|martAudio\?660:void 0/);
+    assert.match(panel, /v==="image"\|\|martVideo\|\|martAudio\?\{width:"100%",maxWidth:"100%",resize:"none"\}:\{\}/);
 });
 
 test("the connection resolver passes generated text into an empty image node", () => {

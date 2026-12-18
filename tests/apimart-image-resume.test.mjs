@@ -131,6 +131,6 @@ test("the canvas resumes channel 2 pictures with the channel 2 poller, channel 1
     assert.match(bundle, /runApiMartImageGeneration,resumeApiMartImageTask,/);
     assert.match(bundle, /lwAll=isApiMartSite\(lwSe\)\?\(await resumeApiMartImageTask\(lwSe,lwImg\.id,\{signal:lwCtl\.signal,onProgress:createGenerationProgressUpdater\(n\.id,_\)\}\)\)\.map\(u=>\(\{id:cn\(\),dataUrl:u\}\)\):\(await pollImageTask\(lwSe,lwImg\.id,/);
     // The new export only loads with a new tag (the module is cached for a year).
-    assert.match(bundle, /apimart-api\.js\?v=20261217-v25-01"/);
-    assert.match(pricing, /apimart-api\.js\?v=20261217-v25-01"/);
+    assert.match(bundle, /apimart-api\.js\?v=20261218-v26-12"/);
+    assert.match(pricing, /apimart-api\.js\?v=20261218-v26-12"/);
 });

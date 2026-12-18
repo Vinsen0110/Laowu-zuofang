@@ -140,8 +140,8 @@ test("v1.9 motion files stay loaded (the release notes moved on to v2.0, see cra
     const html = await read("index.html");
     assert.match(html, /<script src="\.\/motion\.js\?v=20261215-glass-01"><\/script>\n      <script src="\.\/account-ui\.js/, "loaded before the account corner, which rolls the balance");
     assert.match(html, /<script src="\.\/canvas-polish\.js\?v=20261215-glass-01"><\/script>/);
-    assert.match(html, /canvas-assistant\.js\?v=20261215-glass-01/);
-    assert.match(html, /theme\.css\?v=20261215-glass-01/);
+    assert.match(html, /canvas-assistant\.js\?v=20261218-v26-14/);
+    assert.match(html, /theme\.css\?v=20261218-v26-11/); // 2026-12-18 audio styles
 });
 
 test("motion.js lwRoll: a changed number rolls from its old digits and settles back to plain text", async () => {

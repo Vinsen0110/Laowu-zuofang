@@ -10,12 +10,12 @@ const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta
 const server = await readFile(new URL("../local-preview-server.mjs", import.meta.url), "utf8");
 
 test("opening a project creates the video folders too", () => {
-    assert.match(bundle, /for\(const lwDir of\["\\u751F\\u6210\\u89C6\\u9891","\\u4E0A\\u4F20\\u89C6\\u9891"\]\)await Q\.getDirectoryHandle\(lwDir,\{create:!0\}\)\.catch\(\(\)=>\{\}\)/);
+    assert.match(bundle, /for\(const lwDir of\["\\u751F\\u6210\\u89C6\\u9891","\\u4E0A\\u4F20\\u89C6\\u9891","\\u751F\\u6210\\u97F3\\u9891","\\u4E0A\\u4F20\\u97F3\\u9891"\]\)await Q\.getDirectoryHandle\(lwDir,\{create:!0\}\)\.catch\(\(\)=>\{\}\)/);
 });
 
 test("a finished video the browser cannot download is fetched through our server", () => {
     assert.match(bundle, /const i=await lwFetchVideoViaServer\(e,l\.signal\);if\(i\)return await \$W\(i\),\{blob:i,lwRemoteUrl:e\}/);
-    assert.match(bundle, /return\/\^https\?:\/\.test\(t\.content\)\?await lwFetchVideoViaServer\(t\.content\):null\}/, "saving the project retries the same way");
+    assert.match(bundle, /return\/\^https\?:\/\.test\(t\.content\)\?await\(e\.type===Ne\.Audio\?lwFetchAudioViaServer:lwFetchVideoViaServer\)\(t\.content\):null\}/, "saving the project retries the same way");
     assert.match(server, /requestUrl\.pathname === "\/api\/apimart-video"\) \{\n\s+await proxyApiMartVideo\(request, response, requestUrl\);/);
     assert.deepEqual(cleanClientLog({ kind: "video-download", host: "x.example", status: 502 }), { kind: "video-download", host: "x.example", status: 502 });
 });

@@ -160,7 +160,7 @@ test("a submitted video task is remembered on the node and picked up again after
 
     // Loading a project: a video still waiting on a task stays "loading"; anything else that was loading fails.
     // 12-11: images with a saved task are kept too (tests/canvas-image-resume.test.mjs); none here.
-    const load = vm.runInNewContext(`${block("function n4e(", "function ZM(")};n4e`, { Ne: { Image: "image", Video: "video", Text: "text" }, ZM: (n) => n, lwResumableImageTask: () => null, LW_RELOAD_INTERRUPTED: "页面刷新后生成已中断，请重新生成。" });
+    const load = vm.runInNewContext(`${block("function n4e(", "function ZM(")};n4e`, { Ne: { Image: "image", Video: "video", Text: "text" }, ZM: (n) => n, lwResumableImageTask: () => null, lwResumableAudioTask: () => null, LW_RELOAD_INTERRUPTED: "页面刷新后生成已中断，请重新生成。" });
     const [video, image, oldVideo] = load([
         { type: "video", metadata: { status: "loading", videoPendingTask: { id: "task-1" } } },
         { type: "image", metadata: { status: "loading" } },

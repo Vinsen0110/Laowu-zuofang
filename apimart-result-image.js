@@ -55,3 +55,28 @@ export async function fetchApiMartResultVideo(value, options = {}) {
     }
     return response;
 }
+
+// Finished Mart voice-overs, the same way: through /api/apimart-audio when the browser cannot read
+// the link, so the file can be saved into the project folder before the link expires (3 days).
+export async function fetchApiMartResultAudio(value, options = {}) {
+    if (!isApiMartResultImageUrl(value)) {
+        throw new Error("Unsupported APIMart result audio URL");
+    }
+    const response = await (options.fetchImpl || fetch)(String(value), {
+        headers: {
+            Accept: "audio/*,text/*,application/octet-stream",
+            "Accept-Encoding": "identity",
+        },
+        redirect: "manual",
+        signal: options.signal,
+    });
+    if (!response.ok) {
+        throw new Error(`APIMart result audio request failed (${response.status})`);
+    }
+    const contentType = String(response.headers.get("content-type") || "").toLowerCase();
+    // Subtitles (.srt / .jsonl) of a voice-over come from the same place.
+    if (contentType && !/^(audio\/|application\/octet-stream|text\/plain|application\/(x-subrip|jsonl|x-ndjson))/.test(contentType)) {
+        throw new Error("APIMart result URL did not return audio");
+    }
+    return response;
+}

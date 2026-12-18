@@ -2,10 +2,10 @@
 // provider request the canvas sends and reads it with the relay's
 // describeRequest, so the price shown is exactly what the relay charges.
 
-import { APIMART_ORIGIN, apiMartImageRequestSpec, apiMartVideoRequestSpec, isApiMartVideoModel } from "./apimart-api.js?v=20261217-v25-01";
+import { APIMART_ORIGIN, apiMartAudioDubbingSpec, apiMartAudioPrompt, apiMartAudioSeparateSpec, apiMartAudioTask, apiMartImageRequestSpec, apiMartVideoRequestSpec, isApiMartVideoModel } from "./apimart-api.js?v=20261218-v26-12";
 import { GRSAI_ORIGIN, grsaiImageRequestSpec } from "./grsai-api.js?v=20261210-no21-01";
 import { RUNNINGHUB_ORIGIN, runningHubImageRequestSpec } from "./runninghub-api.js?v=20261207-fix-01";
-import { describeRequest } from "./account/describe.js?v=20261217-v25-01";
+import { describeRequest } from "./account/describe.js?v=20261218-v26-06";
 
 const TUDOU_ORIGIN = "https://api.ai-tudou.net";
 
@@ -85,4 +85,28 @@ export function lwSellPrice(config, site, prices = globalThis.__lwPrices) {
     const hit = find(spec) || find(resolution) || find("");
     if (!hit) return null;
     return unit ? Math.round(Number(hit.price) * count * 1000) / 1000 : Number(hit.price);
+}
+
+// Audio (Seed Audio) is charged on an estimate of its length and settled at the end by what it really
+// made. These give the canvas the same estimate the relay charges: the seconds, and their price (CNY).
+// 分轨 / 翻配 (config.audioTask) are estimated from the connected input's length (inputMs).
+function audioRequest(config, text, refCount, inputMs = 0) {
+    const model = modelName(config?.model || config?.audioModel);
+    const target = new URL(`${APIMART_ORIGIN}/v1/audios/generations`);
+    const cfg = { ...config, model };
+    const task = apiMartAudioTask(config);
+    if (task === "separate") return describeRequest(target, apiMartAudioSeparateSpec(cfg, text, "data:", inputMs).body);
+    if (task === "dubbing") return describeRequest(target, apiMartAudioDubbingSpec(cfg, "https://v", inputMs).body);
+    return describeRequest(target, { model, prompt: apiMartAudioPrompt(config, text, refCount) });
+}
+
+export function lwAudioSeconds(config, text = "", refCount = 0, inputMs = 0) {
+    return audioRequest(config, text, refCount, inputMs).count;
+}
+
+export function lwAudioSellPrice(config, text = "", refCount = 0, prices = globalThis.__lwPrices, inputMs = 0) {
+    if (!Array.isArray(prices)) return null;
+    const { model, spec, count } = audioRequest(config, text, refCount, inputMs);
+    const hit = prices.find((p) => p.channel === "apimart" && p.model === model && p.spec === spec);
+    return hit ? Math.round(Number(hit.price) * count * 1000) / 1000 : null;
 }

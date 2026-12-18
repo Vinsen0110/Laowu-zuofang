@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS lw_tasks (
 );
 ALTER TABLE lw_tasks ADD COLUMN IF NOT EXISTS paid_images INT NOT NULL DEFAULT 1;
 ALTER TABLE lw_tasks ADD COLUMN IF NOT EXISTS extra_image_milli BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE lw_tasks ADD COLUMN IF NOT EXISTS paid_seconds INT NOT NULL DEFAULT 0;
+ALTER TABLE lw_tasks ADD COLUMN IF NOT EXISTS second_milli BIGINT NOT NULL DEFAULT 0;
 `;
 
 const FAILED = new Set(["failed", "failure", "fail", "error", "cancelled", "canceled", "expired", "violation"]);
@@ -80,25 +82,37 @@ export function countResultImages(payload) {
     return 0;
 }
 
+// Seconds of audio a finished task made (Mart: result.duration_ms, what it billed), or 0 when not said.
+export function resultSeconds(payload) {
+    for (const item of candidates(payload)) {
+        const ms = Number(item?.result?.duration_ms ?? item?.duration_ms);
+        if (Number.isFinite(ms) && ms > 0) return Math.ceil(ms / 1000);
+    }
+    return 0;
+}
+
 // paidImages / extraImageMilli: how many images the charge covered, and the price of each
 // further image (0 = the model never returns extras, nothing more is charged).
-export async function recordTask(db, { channel, taskId, userId, ref, amount, note, paidImages = 1, extraImageMilli = 0 }) {
+// paidSeconds / secondMilli: audio charged up front for an estimated length, settled at the end
+// against the seconds it really made (0 = not billed by length).
+export async function recordTask(db, { channel, taskId, userId, ref, amount, note, paidImages = 1, extraImageMilli = 0, paidSeconds = 0, secondMilli = 0 }) {
     await db.query(
-        `INSERT INTO lw_tasks (channel, task_id, user_id, ref, amount_milli, note, paid_images, extra_image_milli)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (channel, task_id) DO NOTHING`,
-        [channel, taskId, userId, ref, amount, note, paidImages, extraImageMilli],
+        `INSERT INTO lw_tasks (channel, task_id, user_id, ref, amount_milli, note, paid_images, extra_image_milli, paid_seconds, second_milli)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (channel, task_id) DO NOTHING`,
+        [channel, taskId, userId, ref, amount, note, paidImages, extraImageMilli, paidSeconds, secondMilli],
     );
 }
 
 // Applies a status check. Refunds once when the task failed (refunded(milli) is told the amount);
-// on success, charges once for images beyond the paid ones (never below a zero balance).
+// on success, charges once for images beyond the paid ones (never below a zero balance), and settles
+// audio by its real length: gives back the seconds charged but not made, or charges the extra ones.
 export async function settleTask(db, channel, taskId, outcome, refunded, payload = null) {
     if (!taskId || outcome === "pending") return null;
     const next = outcome === "failed" ? "refunded" : "done";
     const rows = await db.query(
         `UPDATE lw_tasks SET status = $3, updated_at = now()
          WHERE channel = $1 AND task_id = $2 AND status = 'pending'
-         RETURNING user_id, ref, amount_milli, note, paid_images, extra_image_milli`,
+         RETURNING user_id, ref, amount_milli, note, paid_images, extra_image_milli, paid_seconds, second_milli`,
         [channel, taskId, next],
     );
     const task = rows[0];
@@ -112,6 +126,7 @@ export async function settleTask(db, channel, taskId, outcome, refunded, payload
             }).catch((error) => console.error("Extra image charge failed:", task.ref, error));
         }
     }
+    if (task && outcome !== "failed" && Number(task.second_milli) > 0) await settleSeconds(db, task, resultSeconds(payload));
     if (!task || outcome !== "failed") return task ? "done" : null;
     refunded?.(Number(task.amount_milli));
     await adjustBalance(db, Number(task.user_id), Number(task.amount_milli), {
@@ -120,4 +135,18 @@ export async function settleTask(db, channel, taskId, outcome, refunded, payload
         ref: task.ref,
     });
     return "refunded";
+}
+
+async function settleSeconds(db, task, actual) {
+    const paid = Number(task.paid_seconds || 0);
+    if (!(actual > 0) || actual === paid) return;
+    const userId = Number(task.user_id);
+    const milli = Math.abs(actual - paid) * Number(task.second_milli);
+    if (actual < paid) {
+        await adjustBalance(db, userId, milli, { kind: "refund", note: `${task.note}（实际 ${actual} 秒，退回多扣）`, ref: `${task.ref}:settle` })
+            .catch((error) => console.error("Audio settle refund failed:", task.ref, error));
+    } else {
+        await chargeUpToBalance(db, userId, milli, { kind: "usage", note: `${task.note}（实际 ${actual} 秒，补扣 ${actual - paid} 秒）`, ref: `${task.ref}:settle` })
+            .catch((error) => console.error("Audio settle charge failed:", task.ref, error));
+    }
 }

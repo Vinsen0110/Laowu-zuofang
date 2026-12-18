@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { fetchApiMartResultImage, fetchApiMartResultVideo } from "./apimart-result-image.js";
+import { fetchApiMartResultAudio, fetchApiMartResultImage, fetchApiMartResultVideo } from "./apimart-result-image.js";
 import { handleAccountRequest } from "./account/http.js";
 
 const root = resolve(process.cwd());
@@ -58,11 +58,12 @@ async function readRequestBody(request, maxBytes = 8 * 1024 * 1024) {
 // this site's own origin and the signed-in user's session when opened as a link.
 const RESULT_IMAGE_TYPES = /^image\/(?:png|jpe?g|webp|gif|avif)\b/i;
 const RESULT_VIDEO_TYPES = /^(?:video\/|application\/octet-stream\b)/i;
+const RESULT_AUDIO_TYPES = /^(?:audio\/|application\/octet-stream\b|text\/plain\b|application\/(?:x-subrip|jsonl|x-ndjson)\b)/i;
 
 async function pipeFetchResponse(upstream, response, extraHeaders = {}, allowedTypes = null) {
     if (allowedTypes && upstream.ok && !allowedTypes.test(String(upstream.headers.get("content-type") || ""))) {
         await upstream.body?.cancel().catch(() => {});
-        sendJson(response, 502, allowedTypes === RESULT_VIDEO_TYPES ? "视频加载失败" : "图片加载失败");
+        sendJson(response, 502, allowedTypes === RESULT_VIDEO_TYPES ? "视频加载失败" : allowedTypes === RESULT_AUDIO_TYPES ? "音频加载失败" : "图片加载失败");
         return;
     }
     response.statusCode = upstream.status;
@@ -131,6 +132,22 @@ async function proxyApiMartVideo(request, response, requestUrl) {
         try { host = new URL(requestUrl.searchParams.get("url") || "").hostname; } catch {}
         console.error(`APIMart video proxy failed (host ${host || "?"}):`, errorDetails(error));
         if (!response.headersSent) sendJson(response, 502, "视频加载失败");
+        else response.destroy(error);
+    }
+}
+
+async function proxyApiMartAudio(response, requestUrl) {
+    const abort = new AbortController();
+    response.on("close", () => { if (!response.writableFinished) abort.abort(); });
+    try {
+        const upstream = await fetchApiMartResultAudio(requestUrl.searchParams.get("url"), { signal: abort.signal });
+        await pipeFetchResponse(upstream, response, { "X-APIMart-Audio-Proxy": "local-node-stream" }, RESULT_AUDIO_TYPES);
+    } catch (error) {
+        if (abort.signal.aborted) return;
+        let host = "";
+        try { host = new URL(requestUrl.searchParams.get("url") || "").hostname; } catch {}
+        console.error(`APIMart audio proxy failed (host ${host || "?"}):`, errorDetails(error));
+        if (!response.headersSent) sendJson(response, 502, "音频加载失败");
         else response.destroy(error);
     }
 }
@@ -222,6 +239,8 @@ const server = createServer(async (request, response) => {
             await proxyApiMartImage(response, requestUrl);
         } else if (requestUrl.pathname === "/api/apimart-video") {
             await proxyApiMartVideo(request, response, requestUrl);
+        } else if (requestUrl.pathname === "/api/apimart-audio") {
+            await proxyApiMartAudio(response, requestUrl);
         } else {
             await serveStatic(request, response, requestUrl);
         }

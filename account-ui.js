@@ -403,10 +403,12 @@ button.lw-gate-face:hover{transform:scale(1.04)}
       || (mod && !event.shiftKey && !event.altKey && event.code === "KeyU");
     if (opens) { event.preventDefault(); event.stopPropagation(); }
   }
-  // Right-click stays on pictures (图片另存为) and text boxes (paste); the
+  // Right-click stays on pictures (图片另存为), text boxes (paste) and selected text (copy); the
   // debugger trap still catches 检查 from there.
   function blockContextMenu(event) {
     if (event.target instanceof Element && event.target.closest("img, video, input, textarea, [contenteditable=''], [contenteditable='true']")) return;
+    // Selected text (an Agent reply, a prompt) can still be copied from the menu.
+    if (String(window.getSelection?.() || "").trim()) return;
     event.preventDefault();
   }
   function lockForDevtools() {

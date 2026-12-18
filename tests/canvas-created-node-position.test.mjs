@@ -40,6 +40,9 @@ function harness(sourceType = "image") {
         e: { warning: message => assert.fail(message) },
     };
     scope.zc = vm.runInNewContext(`${bundle.slice(start, end)};zc`, scope);
+    // 音频生成 nodes start on Seed Audio (2026-12-18).
+    const audioStart = bundle.indexOf("function lwAudioNodeDefaults(");
+    scope.lwAudioNodeDefaults = vm.runInNewContext(`${bundle.slice(audioStart, bundle.indexOf("function lwMarkAudioTask(", audioStart))};lwAudioNodeDefaults`, { ...scope, APIMART_SITE_ID: "apimart" });
     return {
         state, scope,
         create: callback("c1=c.useCallback", ",u1=c.useCallback", scope),
@@ -71,6 +74,10 @@ test("connected nodes use the exact release point for their top-left at any canv
                 assert.equal(node.height, 260);
                 assert.equal(node.metadata.reversePrompt, true);
                 assert.equal(node.metadata.model, "apimart::gemini-3.8-flash");
+            }
+            if (type === "audio") {
+                assert.equal(node.metadata.model, "apimart::seed-audio-1.5");
+                assert.equal(node.metadata.audioSeconds, "auto");
             }
         }
     }

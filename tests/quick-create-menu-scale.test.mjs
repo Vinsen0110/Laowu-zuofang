@@ -35,7 +35,7 @@ function renderMenu({ k = 1, rect = canvas, dimensions = screen, anchor = { x: 2
         },
         c: { useEffect: effect => { cleanup = effect(); } },
         y: { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
-        G0: "menu-action", g7: "input-icon", GP: "image-icon", cl: "video-icon", lwFilmIcon: "film-icon",
+        G0: "menu-action", g7: "input-icon", GP: "image-icon", cl: "video-icon", lwFilmIcon: "film-icon", su: "audio-icon",
     };
     const render = vm.runInNewContext(source, scope);
     const viewport = { x: 40, y: 30, k };
@@ -53,7 +53,8 @@ test("blank-canvas quick create uses fixed world dimensions and follows canvas z
         const { tree } = renderMenu({ k });
         const { style } = tree.props;
         assert.equal(style.width, 160);
-        assert.equal(style.height, 174);
+        // 2026-12-18: seven items (音频输入 / 音频生成 added), so 238 tall.
+        assert.equal(style.height, 238);
         assert.equal(style.transform, `scale(${k})`);
         assert.equal(style.transformOrigin, "top left");
         assert.equal(style.boxSizing, "border-box");
@@ -68,7 +69,7 @@ test("quick create anchors to world position after pan and zoom, not stale click
         assert.equal(tree.props.style.left, 200);
         assert.equal(tree.props.style.top, 300);
         assert.ok(tree.props.style.left + 160 * k <= canvas.right);
-        assert.ok(tree.props.style.top + 174 * k <= canvas.bottom);
+        assert.ok(tree.props.style.top + 238 * k <= canvas.bottom);
     }
 });
 
@@ -80,7 +81,7 @@ test("scaled quick-create menu stays inside all four viewport corners", () => {
             const { tree } = renderMenu({ k, rect, dimensions, anchor });
             const { style } = tree.props;
             const width = Math.min(160, style.maxWidth) * k;
-            const height = Math.min(174, style.maxHeight) * k;
+            const height = Math.min(238, style.maxHeight) * k;
             assert.ok(style.left >= rect.left, `left at zoom ${k}`);
             assert.ok(style.top >= rect.top, `top at zoom ${k}`);
             assert.ok(style.left + width <= rect.right + 1e-9, `right at zoom ${k}`);
@@ -99,11 +100,11 @@ test("small canvases constrain local menu bounds and keep overflow scrollable", 
     assert.equal(tree.props.style.overflowY, "auto");
 });
 
-test("all five quick-create actions and canvas event isolation are preserved", () => {
+test("all seven quick-create actions and canvas event isolation are preserved", () => {
     const { tree, actions } = renderMenu();
-    assert.equal(tree.props.children.length, 5);
+    assert.equal(tree.props.children.length, 7);
     for (const child of tree.props.children) child.props.onClick();
-    assert.deepEqual(actions, ["image-input", "video-input", "text-generation", "image-generation", "video-generation"]);
+    assert.deepEqual(actions, ["image-input", "image-generation", "text-generation", "video-input", "video-generation", "audio-input", "audio-generation"]);
     let stopped = 0;
     tree.props.onPointerDown({ stopPropagation: () => { stopped++; } });
     tree.props.onMouseDown({ stopPropagation: () => { stopped++; } });

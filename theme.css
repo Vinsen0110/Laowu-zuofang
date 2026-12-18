@@ -437,11 +437,11 @@
   --lw-node-audio: var(--lw-amber-500);     /* 节点色：音频（黑暗模式相同） */
   --lw-node-video: var(--lw-video-accent);  /* 节点色：视频，和视频节点边框同色（小地图用） */
   --lw-prompt-caret: var(--lw-pink-brand);  /* 提示词输入框光标（黑暗模式相同） */
-  --lw-icon-video: var(--lw-violet-600);    /* 新建菜单图标：视频输入（黑暗模式相同） */
-  --lw-icon-audio: var(--lw-amber-500);     /* 新建菜单图标：音频（黑暗模式相同） */
+  --lw-icon-video: var(--lw-video-accent);  /* 新建菜单图标：视频输入（12-18 起视频统一蓝色） */
+  --lw-icon-audio: var(--lw-amber-500);     /* 新建菜单图标：音频（黄色，黑暗模式相同） */
   --lw-icon-image-gen: var(--lw-pink-500);  /* 新建菜单图标：图片生成（黑暗模式相同） */
-  --lw-icon-image: var(--lw-blue-500);      /* 新建菜单图标：图片输入（黑暗模式相同） */
-  --lw-icon-video-gen: var(--lw-violet-500); /* 新建菜单图标：视频生成（黑暗模式相同） */
+  --lw-icon-image: var(--lw-pink-500);      /* 新建菜单图标：图片输入（12-18 起图片统一粉色） */
+  --lw-icon-video-gen: var(--lw-video-accent); /* 新建菜单图标：视频生成（12-18 起视频统一蓝色） */
   --lw-mention-chip-bg: var(--color-blue-50); /* 提示词里 @ 引用标签的背景 */
   --lw-mention-chip-border: var(--color-blue-200); /* 提示词里 @ 引用标签的描边 */
   --lw-mention-menu-bg: var(--lw-white);    /* @ 引用菜单背景 */
@@ -769,6 +769,100 @@
   background: transparent !important;
   color: var(--lw-video-muted) !important;
 }
+/* 2026-12-18 音频生成（Seed Audio 1.5）：琥珀色是音频节点色（光标、参考声音、图标、生成按钮）。 */
+.canvas-generation-panel.lw-kind-audio [contenteditable],
+.canvas-generation-panel.lw-kind-audio textarea { caret-color: var(--lw-amber-600) !important; }
+.canvas-generation-panel.is-audio [contenteditable]:focus,
+.canvas-generation-panel.is-audio textarea:focus { --tw-ring-color: rgb(var(--lw-amber-500-rgb) / .35) !important; border-color: rgb(var(--lw-amber-500-rgb) / .6) !important; }
+.canvas-generation-toolbar.is-audio .canvas-model-select { flex: 0 0 auto; width: auto !important; max-width: 196px; }
+.lw-audio-accent { color: var(--lw-amber-600); }
+.dark .lw-audio-accent { color: var(--lw-amber-500); }
+.lw-audio-refs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.lw-audio-ref {
+  display: inline-flex; align-items: center; gap: 5px; height: 26px; max-width: 260px; padding: 0 9px;
+  border: 1px solid rgb(var(--lw-amber-500-rgb) / .35); border-radius: 8px;
+  background: var(--lw-amber-50); color: var(--lw-amber-600); font-size: 12px; line-height: 1;
+}
+.lw-audio-ref b { font-weight: 700; white-space: nowrap; }
+.lw-audio-ref-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lw-stone-600); }
+.lw-audio-ref-tip { font-size: 12px; color: var(--lw-stone-400); }
+.dark .lw-audio-ref { background: rgb(var(--lw-amber-500-rgb) / .12); color: var(--lw-amber-500); }
+.dark .lw-audio-ref-name { color: var(--lw-stone-300); }
+.dark .lw-audio-ref-tip { color: var(--lw-stone-500); }
+/* 分轨/翻配连错了素材（或还没连）：提示用琥珀色，让人一眼看到为什么点不了生成 */
+.lw-audio-ref-tip.is-warn { color: var(--lw-amber-600); font-weight: 600; }
+/* 提取原文并翻译：连了视频或录音的配音节点，在素材条下面一行 */
+.lw-audio-translate { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: -2px 0 8px; }
+.lw-audio-translate-btn {
+  height: 30px; padding: 0 12px; border: 1px solid rgb(var(--lw-amber-500-rgb) / .5); border-radius: 8px;
+  background: var(--lw-amber-50); color: var(--lw-amber-600); font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.lw-audio-translate-btn:disabled { opacity: .6; cursor: default; }
+.dark .lw-audio-translate-btn { background: rgb(var(--lw-amber-500-rgb) / .14); }
+.lw-audio-keep { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--lw-stone-600); cursor: pointer; }
+.dark .lw-audio-keep { color: var(--lw-stone-300); }
+.lw-audio-keep input { accent-color: var(--lw-amber-600); }
+.lw-audio-translate-tip { flex-basis: 100%; font-size: 12px; color: var(--lw-stone-400); }
+/* 「声音」按钮：写了语气或动过滑块后文字变琥珀色，一眼看出调过 */
+.lw-audio-voice.is-set { color: var(--lw-amber-600); }
+.dark .lw-audio-voice.is-set { color: var(--lw-amber-500); }
+.lw-audio-voice-pop { color: var(--lw-stone-700); }
+.dark .lw-audio-voice-pop { color: var(--lw-stone-200); }
+.lw-audio-pop-title { margin-bottom: 6px; font-size: 12px; font-weight: 600; }
+.lw-audio-voice-text {
+  display: block; width: 100%; resize: none; padding: 6px 8px; border: 1px solid var(--lw-stone-200); border-radius: 10px;
+  background: transparent; color: inherit; font-size: 13px; line-height: 1.5; outline: none;
+}
+.lw-audio-voice-text:focus { border-color: rgb(var(--lw-amber-500-rgb) / .6); }
+.dark .lw-audio-voice-text { border-color: var(--lw-stone-600); }
+.lw-audio-pop-hint { margin: 4px 0 6px; font-size: 11px; color: var(--lw-stone-400); }
+.lw-audio-slider { display: block; margin-top: 8px; }
+.lw-audio-slider-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--lw-stone-500); }
+.lw-audio-slider input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 16px; margin: 2px 0; background: transparent; cursor: pointer; }
+.lw-audio-slider input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: var(--lw-stone-200); }
+.lw-audio-slider input[type="range"]::-moz-range-track { height: 4px; border-radius: 999px; background: var(--lw-stone-200); }
+.lw-audio-slider input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--lw-amber-600); border: 2px solid #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
+.lw-audio-slider input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--lw-amber-600); border: 2px solid #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
+.lw-audio-slider input[type="range"]:focus-visible { outline: none; }
+.lw-audio-slider input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgb(var(--lw-amber-500-rgb) / .35); }
+.dark .lw-audio-slider input[type="range"]::-webkit-slider-runnable-track { background: var(--lw-stone-600); }
+.dark .lw-audio-slider input[type="range"]::-moz-range-track { background: var(--lw-stone-600); }
+.dark .lw-audio-slider input[type="range"]::-webkit-slider-thumb { border-color: var(--lw-stone-800); }
+.lw-audio-slider-ends { display: flex; justify-content: space-between; font-size: 10px; color: var(--lw-stone-400); }
+.lw-audio-reset { margin-top: 10px; padding: 0; border: 0; background: none; color: var(--lw-amber-600); font-size: 12px; font-weight: 600; cursor: pointer; }
+.lw-audio-reset:disabled { opacity: .4; cursor: default; }
+/* 我的音色（声音弹层顶部）：存在工程「我的音色」文件夹里的录音，点一个就用它的声音 */
+.lw-my-voices { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--lw-stone-200); }
+.dark .lw-my-voices { border-bottom-color: var(--lw-stone-600); }
+.lw-my-voice-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.lw-my-voice {
+  display: inline-flex; align-items: center; gap: 2px; max-width: 100%; height: 26px; padding: 0 8px; border: 1px solid var(--lw-stone-200);
+  border-radius: 999px; background: transparent; color: inherit; font-size: 12px; cursor: pointer;
+}
+.dark .lw-my-voice { border-color: var(--lw-stone-600); }
+.lw-my-voice.is-on { border-color: var(--lw-amber-500); background: var(--lw-amber-50); color: var(--lw-amber-600); font-weight: 600; }
+.dark .lw-my-voice.is-on { background: rgb(var(--lw-amber-500-rgb) / .14); }
+.lw-my-voice-pick { max-width: 120px; padding: 0; border: 0; background: none; color: inherit; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.lw-my-voice-del { padding: 0 0 0 4px; border: 0; background: none; color: var(--lw-stone-400); font-size: 14px; line-height: 1; cursor: pointer; }
+.lw-my-voice-del:hover { color: var(--lw-red-600, #dc2626); }
+.lw-my-voice-add { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.lw-my-voice-add .lw-audio-reset { margin-top: 0; white-space: nowrap; }
+.lw-my-voice-name {
+  flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--lw-stone-200); border-radius: 8px;
+  background: transparent; color: inherit; font-size: 12px; outline: none;
+}
+.lw-my-voice-name:focus { border-color: rgb(var(--lw-amber-500-rgb) / .6); }
+.dark .lw-my-voice-name { border-color: var(--lw-stone-600); }
+/* 音频节点工具栏最前面的「功能」：配音 / 分轨 / 翻配 */
+.lw-audio-task { font-weight: 700; }
+.lw-my-voice-from { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+.lw-my-voice-from .lw-audio-reset { margin-top: 0; }
+.lw-my-voice-from .lw-audio-pop-hint { flex-basis: 100%; margin: 2px 0 0; }
+.lw-audio-node audio { height: 40px; }
+/* 标题行给右上角「音频1」标签让出位置，不叠在台词上 */
+.lw-audio-node-title { padding-right: 52px; }
+.lw-audio-node-meta { font-size: 11px; color: var(--lw-stone-400); font-variant-numeric: tabular-nums; }
+.dark .lw-audio-node-meta { color: var(--lw-stone-500); }
 /* MAGI-2 等模型的「高级」面板：种子、提示词增强 */
 .lw-video-advanced { font-variant-numeric: tabular-nums; }
 .lw-video-advanced-pop { color: var(--lw-video-option-text); }
@@ -1168,6 +1262,8 @@
 .lw-gen-image.ant-btn{background:var(--lw-node-image-gen) !important}
 .lw-gen-video.ant-btn{background:var(--lw-node-video) !important}
 .lw-gen-text.ant-btn{background:var(--lw-node-text) !important}
+/* 2026-12-18 音频生成按钮：琥珀 600（琥珀 500 上白字太淡）。 */
+.lw-gen-audio.ant-btn{background:var(--lw-amber-600) !important}
 .lw-gen-btn.ant-btn:not(:disabled):hover{filter:brightness(.94)}
 .lw-gen-btn.ant-btn:disabled{opacity:.42;cursor:not-allowed}
 /* 2026-12-08：当前渠道不支持视频时，视频面板下方的一行说明 */
@@ -1252,3 +1348,19 @@ html .lw-as .lw-as-send:not(:disabled):active { scale: .93; transition: all .2s 
   html .lw-gen-btn:not(:disabled):active, html .lw-as .lw-as-send:not(:disabled):active { scale: none; }
   .lw-cfg-switch::after { transition: none; }
 }
+/* 音频「教程」弹层（12-18） */
+.lw-audio-guide { scrollbar-width: thin; overscroll-behavior: contain; }
+.lw-audio-guide-btn.is-open { color: var(--lw-amber-600); }
+.lw-audio-guide-step { padding: 8px 0; border-top: 1px solid var(--lw-stone-100); }
+.lw-audio-guide-step:first-of-type { border-top: 0; padding-top: 2px; }
+.dark .lw-audio-guide-step { border-color: var(--lw-stone-700); }
+.lw-audio-guide-head { font-size: 12px; font-weight: 600; }
+.lw-audio-guide-text { margin-top: 2px; font-size: 12px; line-height: 1.55; color: var(--lw-stone-500); }
+.dark .lw-audio-guide-text { color: var(--lw-stone-400); }
+.lw-audio-guide-example {
+  margin: 6px 0 0; padding: 6px 8px; border-radius: 8px; white-space: pre-wrap; font-family: inherit;
+  font-size: 12px; line-height: 1.6; background: rgb(var(--lw-amber-500-rgb) / .08); color: inherit;
+}
+.lw-audio-guide-use { margin-top: 4px; font-size: 11px; }
+.lw-audio-guide-foot { margin: 6px 0 0; padding-top: 8px; border-top: 1px solid var(--lw-stone-100); }
+.dark .lw-audio-guide-foot { border-color: var(--lw-stone-700); }
