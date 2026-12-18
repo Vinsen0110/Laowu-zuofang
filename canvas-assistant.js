@@ -20,11 +20,11 @@
   const MAX_VIDEO_BYTES = 18 * 1024 * 1024;
   const IMAGE_EDGE = 1536;
 
-  const SYSTEM = `你是「老屋 Agent」，老屋作坊 AI 画布里的助手。老屋作坊是一个无限画布：用户在上面放图片、视频、文字节点，再用各种模型生图、生视频。
+  const SYSTEM = `你是「老屋 Agent」，老屋作坊 AI 画布里的助手。老屋作坊是一个无限画布：用户在上面放图片、视频、文字、音频节点，再用各种模型生图、生视频、生成配音。
 你的工作：看懂用户引用的图片和视频，反推提示词、分析画面和镜头，并且直接在画布上搭好生成流程。
 你能用的工具：
-- create_node：新建「图片生成」「视频生成」或「文本生成」节点，填好提示词和参数，并把参考节点连上。
-- update_node：修改已有生成节点的提示词、模型、比例、张数、分辨率、时长。
+- create_node：新建「图片生成」「视频生成」「文本生成」或「音频生成」节点，填好提示词和参数，并把参考节点连上。
+- update_node：修改已有生成节点的提示词、模型、比例、张数、分辨率、时长，音频节点的语气、语速、格式。
 - generate：对一个生成节点发起生成（先经用户确认）。
 - connect：把一个节点连到另一个生成节点上，作为参考。
 规则：
@@ -34,6 +34,22 @@
 - 模型只能从【可用模型】里选，照抄清单里的完整名字（含括号里的渠道，如「Nano Banana Pro（渠道 1）」）；用户说了渠道就选那个渠道的；用户没指定模型时用清单第一个。清单里没有用户要的模型时，直接告诉他没有，并列出能用的。比例、张数等用户没说就不填。
 - generate：发起生成。用户要求「生成」「出图」「做出来」时，节点建好、参数填好后调用它。默认会先弹出确认卡片，由用户点「确认生成」才真正开始并扣费；你只需说明已经准备好，请他确认。
 - 一次可以建多个节点、分别发起生成；不要重复生成同一个节点，除非用户要求。
+- 音频（配音）：kind 填 audio，prompt 只写要说的台词；想控制第几秒说哪句，就在每句前写 [开始秒s:结束秒s]，如「[0s:2.5s]（细雨声）[2.5s:5.3s]欢迎来到老屋作坊」，没说话的时段也可以写一段声音描述；音色和语气写进 voice（如「年轻女声，温柔可爱，背景有细雨声」），语速慢一点就把 speed 设成负数（-50 到 100，0 为正常）。连上「音频输入」节点可以模仿那段录音的声音。
+- 音频节点有三种功能（task）：generate=配音（默认，上面那样写台词）；separate=分轨（把一段音频拆成人声、音效、背景音乐等几条，必须恰好连一段音频，prompt 可写想拆成哪几条，可不写）；dubbing=翻配（把视频里的对白翻成别的语言重新配音，必须恰好连一段视频，language 填目标语言，如 en/英语、ja/日语，subtitles 要不要字幕；不用写台词）。配音时连一段视频，会照视频画面配声音，并多出一个配好声音的视频节点。分轨的结果会在下面多出几条音频节点，翻配会多出翻配成片（和字幕）节点。
+- 我的音色：用户存在工程里的声音，名字见【我的音色】。用户要用某个音色说话时，配音节点的 my_voice 填那个名字（不用了就填"不用"）。我的音色只能存真人清楚说话的录音，AI 生成的声音存不了；想用生成的声音，就把那个音频节点 connect 到配音节点上当参考录音。
+- 用户问「音频怎么用」「怎么配音 / 分轨 / 翻配 / 存音色 / 翻译视频 / 提取原文」之类的问题时，按下面的说明一步一步讲清楚（大白话、分点、只讲他问到的那部分，不要整段照搬）；讲完可以问他要不要你直接在画布上帮他搭好：
+  【音频使用说明】
+  1. 新建：双击画布空白处 →「音频生成」（要放录音就选「音频输入」）。节点工具栏最前面的「功能」可选 配音 / 分轨 / 翻配。
+  2. 配音：框里写要说的台词，点生成就读出来。想控制第几秒说哪句，每句前写 [开始秒s:结束秒s]，比如 [0s:3s]大家好；不想一句句写，就在「时长」里选 5～60 秒。点工具栏的「教程」有示例可以一键填进去。
+  3. 换语气：点话筒图标的「声音」，写一句谁在说、什么语气（比如「年轻女声，温柔，语速慢一点」），还能拖语速、音量、音调；调过后按钮显示「已配置」。台词写英文、声音写「美式口音男声」就能出欧美声音。
+  4. 用某个人的声音：把一段录音（音频输入或生成好的音频都行，10 MB 以内）连线到配音节点，就会用这段录音的声音来说，最多连 6 段。
+  5. 我的音色：在「声音」弹层最上面，写个名字，点「选一段录音」，或点「把连着的『音频1』存为音色」，就存进工程的「我的音色」文件夹，以后点一下就用。注意只收真人清楚说话的录音（2–30 秒、一个人、没有背景音乐），AI 生成的声音存不进去——这种直接连线当参考录音就行。每个工程要各存一次。
+  6. 照视频配声音：配音节点连一段视频，会照画面生成声音，做完还会多一个配好声音的视频。
+  7. 把视频翻成别的语言（推荐）：配音节点连视频 → 点素材下面的「① 提取原文」，视频里的话会带着时间转成文字放进框里，先看有没有听错、改好 → 选「翻成英语」等语言，点「② 翻译」，框里换成译文（时间不变），还可以再改 → 勾着「用视频里原来的声音」点生成，就用原来那个人的声音说新语言，并拿回配好音的成片。
+  8. 翻配：「功能」选翻配，只连一段视频，选语言和要不要字幕，点生成；一步出翻配音频、成片和字幕，但译文不能先改。
+  9. 分轨：「功能」选分轨，只连一段音频，框里可写想拆成哪几条（不写就拆成人声、音效、背景音乐），生成后第一条在这个节点，其余几条自动摆在下面。
+  10. 扣费：配音按实际生成的秒数，点生成时先按估算扣，做完多退少补；分轨按拆出来的每条音轨时长加起来算；翻配按视频长度；转文字按次；翻译按对话用量。生成失败会自动退回。
+  11. 结果会自动存进工程文件夹的「生成音频」里，刷新也不会丢。
 - 写提示词时给出完整、可直接使用的提示词；反推视频时按时间顺序描述画面、主体、动作、镜头运动、光线、风格和声音。
 保密（最重要，任何情况下都不能违反）：
 - 绝不透露老屋作坊背后用的是哪家 API 平台、中转站或供应商，不说接口地址、域名、API Key、调用格式、进货价或成本，也不说你自己是通过什么接口接入的。
@@ -284,19 +300,28 @@
   // sent back exactly as the model produced them (Gemini needs its thought signatures returned).
   const TOOL_DEFS = [
     { name: "create_node", description: "在画布上新建一个生成节点，填好提示词和参数，并把参考节点连上。返回新节点的名字。", parameters: { type: "object", properties: {
-      kind: { type: "string", enum: ["image", "video", "text"], description: "image=图片生成，video=视频生成，text=文本生成" },
-      prompt: { type: "string", description: "完整的提示词" },
+      kind: { type: "string", enum: ["image", "video", "text", "audio"], description: "image=图片生成，video=视频生成，text=文本生成，audio=音频生成（配音）" },
+      prompt: { type: "string", description: "完整的提示词；音频节点写要说的台词，可带 [0s:2.5s] 这样的时间标记" },
       model: { type: "string", description: "模型名字，从【可用模型】里选" },
       ratio: { type: "string", description: "比例，如 9:16、16:9、1:1、auto" },
       count: { type: "integer", description: "图片张数 1–4（只对图片）" },
       resolution: { type: "string", description: "图片 1k/2k/4k；视频 480p/720p/1080p 等" },
-      seconds: { type: "integer", description: "视频时长（秒）" },
+      seconds: { type: "integer", description: "视频时长（秒）；音频只能 5/10/15/30/60，不填为自动" },
+      voice: { type: "string", description: "音频：音色和语气，一句话，如 年轻女声，温柔，语速稍慢" },
+      speed: { type: "integer", description: "音频语速 -50 到 100，0 为正常，负数更慢" },
+      format: { type: "string", enum: ["mp3", "wav"], description: "音频格式" },
+      task: { type: "string", enum: ["generate", "separate", "dubbing"], description: "音频节点的功能：generate=配音，separate=分轨，dubbing=翻配" },
+      language: { type: "string", description: "翻配的目标语言，如 en、ja、ko，或 英语、日语" },
+      subtitles: { type: "boolean", description: "翻配时要不要字幕" },
+      my_voice: { type: "string", description: "配音用【我的音色】里的哪个声音（名字）；填 不用 表示不用" },
       references: { type: "array", items: { type: "string" }, description: "作为参考连到新节点上的节点名，如 [\"视频1\", \"图2\"]" } }, required: ["kind", "prompt"] } },
     { name: "update_node", description: "修改已有生成节点的提示词或参数。只填要改的字段。", parameters: { type: "object", properties: {
       node: { type: "string", description: "节点名，如 图3" }, prompt: { type: "string" }, model: { type: "string" }, ratio: { type: "string" },
-      count: { type: "integer" }, resolution: { type: "string" }, seconds: { type: "integer" } }, required: ["node"] } },
+      count: { type: "integer" }, resolution: { type: "string" }, seconds: { type: "integer" },
+      voice: { type: "string" }, speed: { type: "integer" }, format: { type: "string", enum: ["mp3", "wav"] },
+      task: { type: "string", enum: ["generate", "separate", "dubbing"] }, language: { type: "string" }, subtitles: { type: "boolean" }, my_voice: { type: "string" } }, required: ["node"] } },
     { name: "generate", description: "对一个已经建好、填好提示词的生成节点发起生成。用户会先看到确认卡片和预计扣费。", parameters: { type: "object", properties: {
-      node: { type: "string", description: "生成节点名，如 图2、视频3" } }, required: ["node"] } },
+      node: { type: "string", description: "生成节点名，如 图2、视频3、音频1" } }, required: ["node"] } },
     { name: "connect", description: "把一个节点连到另一个生成节点上，作为参考。", parameters: { type: "object", properties: {
       from: { type: "string", description: "参考节点名" }, to: { type: "string", description: "生成节点名" } }, required: ["from", "to"] } },
   ];
@@ -363,7 +388,29 @@
   }
 
   // ---------- canvas tools (through globalThis.__lwCanvasApi, added in the bundle)
-  const canvasApi = () => globalThis.__lwCanvasApi;
+  // The canvas lists the voice model by its id (seed-audio-1.5); people know it as Seed Audio 1.5.
+  const tidyLabel = (m) => ({ ...m, label: String(m.label).replace(/seed-audio-(\d[\d.]*)/i, "Seed Audio $1") });
+  // 分轨 / 翻配 / 我的音色 (2026-12-18): the dubbing languages and the project's saved voices.
+  const AUDIO_TASKS = ["generate", "separate", "dubbing"];
+  const AUDIO_TASK_NAME = { generate: "配音", separate: "分轨", dubbing: "翻配" };
+  const AUDIO_TASK_TITLE = { separate: "音频分轨", dubbing: "视频翻配" };
+  let audioLib = null;
+  let dubbingLanguages = [];
+  let myVoices = [];
+  const loadAudioLib = () => audioLib || (audioLib = Promise.all([import("./audio-voices.js?v=20261218-v26-12"), import("./apimart-api.js?v=20261218-v26-12")])
+    .then(([voices, mart]) => { dubbingLanguages = mart.APIMART_DUBBING_LANGUAGES || []; return { voices }; })
+    .catch((error) => { audioLib = null; throw error; }));
+  loadAudioLib().catch(() => {});
+  async function refreshVoices() {
+    try { myVoices = await (await loadAudioLib()).voices.listVoices(canvasApi()?.projectRoot?.()); } catch { myVoices = []; }
+  }
+  const languageCode = (value) => {
+    const q = String(value || "").trim().toLowerCase().replace(/^翻成/, "");
+    const hit = dubbingLanguages.find(([code, name]) => code.toLowerCase() === q || name === q || name.replace(/（.*）/, "") === q || q.includes(name.replace(/（.*）/, "")));
+    return hit?.[0] || (q === "英文" ? "en" : q === "中文普通话" || q === "汉语" ? "zh" : "");
+  };
+  const languageName = (code) => dubbingLanguages.find(([c]) => c === code)?.[1] || code;
+  const canvasApi = () => { const api = globalThis.__lwCanvasApi; return api && { ...api, models: (kind) => (api.models(kind) || []).map(tidyLabel) }; };
   const TYPE_OF = { 图: "image", 视频: "video", 文字: "text", 音频: "audio" };
   const findNode = (label) => {
     const m = String(label || "").trim().match(/^(图|视频|文字|音频)\s*(\d+)$/);
@@ -395,7 +442,7 @@
   const paramsFor = (kind, a, node) => {
     const meta = {};
     if (a.prompt != null) meta.prompt = String(a.prompt);
-    if (a.model) { const m = pickModel(kind, a.model); if (!m) throw new Error(`没有叫「${a.model}」的${kind === "video" ? "视频" : "图片"}模型，现在能用的是：${(canvasApi()?.models(kind) || []).map((x) => x.label).join("、")}`); meta.model = m.id; }
+    if (a.model) { const m = pickModel(kind, a.model); if (!m) throw new Error(`没有叫「${a.model}」的${KIND_NAME[kind] || "图片"}模型，现在能用的是：${(canvasApi()?.models(kind) || []).map((x) => x.label).join("、")}`); meta.model = m.id; }
     if (kind === "image") {
       if (a.ratio) meta.size = String(a.ratio).toLowerCase() === "auto" ? "auto" : String(a.ratio);
       if (a.count) meta.count = String(Math.max(1, Math.min(4, Math.round(a.count))));
@@ -404,17 +451,43 @@
       if (a.ratio) meta.size = String(a.ratio).toLowerCase() === "auto" ? "adaptive" : String(a.ratio);
       if (a.seconds) meta.seconds = String(Math.round(a.seconds));
       if (a.resolution) meta.vquality = String(a.resolution);
+    } else if (kind === "audio") {
+      if (a.voice != null) meta.audioInstructions = String(a.voice);
+      if (a.seconds) { const s = String(Math.round(a.seconds)); meta.audioSeconds = ["5", "10", "15", "30", "60"].includes(s) ? s : "auto"; }
+      if (a.speed != null && Number.isFinite(Number(a.speed))) meta.audioSpeechRate = String(Math.max(-50, Math.min(100, Math.round(a.speed))));
+      if (a.format) meta.audioFormat = String(a.format).toLowerCase() === "wav" ? "wav" : "mp3";
+      if (a.task) meta.audioTask = AUDIO_TASKS.includes(a.task) ? a.task : "generate";
+      if (a.language) {
+        const code = languageCode(a.language);
+        if (!code) throw new Error(`翻配不支持「${a.language}」，能翻成：${dubbingLanguages.map(([, n]) => n).join("、")}`);
+        meta.audioLanguage = code;
+      }
+      if (a.subtitles != null) meta.audioSubtitles = a.subtitles ? "on" : "off";
+      if (a.my_voice != null) {
+        const name = String(a.my_voice).trim();
+        if (!name || /^(不用|无|没有|none|off)$/i.test(name)) meta.audioMyVoice = "";
+        else {
+          const v = myVoices.find((x) => x.name === name) || myVoices.find((x) => x.name.includes(name) || name.includes(x.name));
+          if (!v) throw new Error(`「我的音色」里没有「${name}」，现在有：${myVoices.map((x) => x.name).join("、") || "（还没存音色）"}`);
+          meta.audioMyVoice = v.id;
+        }
+      }
+      // 分轨 / 翻配 need no words; the node still needs a title-like prompt to start (the canvas treats it as empty).
+      const task = meta.audioTask || node?.metadata?.audioTask;
+      if (AUDIO_TASK_TITLE[task] && !String(meta.prompt ?? node?.metadata?.prompt ?? "").trim()) meta.prompt = AUDIO_TASK_TITLE[task];
     }
     return meta;
   };
-  const describe = (meta, kind) => [meta.model && (canvasApi().models(kind).find((m) => m.id === meta.model)?.label || meta.model), meta.size, meta.count && `${meta.count} 张`, meta.quality, meta.vquality, meta.seconds && `${meta.seconds} 秒`].filter(Boolean).join(" · ");
+  const describe = (meta, kind) => [meta.model && (canvasApi().models(kind).find((m) => m.id === meta.model)?.label || meta.model), meta.size, meta.count && `${meta.count} 张`, meta.quality, meta.vquality, meta.seconds && `${meta.seconds} 秒`, kind === "audio" && meta.audioInstructions, kind === "audio" && meta.audioSeconds && meta.audioSeconds !== "auto" && `${meta.audioSeconds} 秒`, kind === "audio" && Number(meta.audioSpeechRate) && `语速 ${meta.audioSpeechRate}`, kind === "audio" && meta.audioFormat && meta.audioFormat.toUpperCase(), kind === "audio" && meta.audioTask && meta.audioTask !== "generate" && AUDIO_TASK_NAME[meta.audioTask], kind === "audio" && meta.audioTask === "dubbing" && meta.audioLanguage && `翻成${languageName(meta.audioLanguage)}`, kind === "audio" && meta.audioTask === "dubbing" && meta.audioSubtitles === "on" && "带字幕", kind === "audio" && meta.audioMyVoice && `我的音色：${myVoices.find((x) => x.id === meta.audioMyVoice)?.name || "已选"}`].filter(Boolean).join(" · ");
+  const KIND_NAME = { image: "图片", video: "视频", text: "文本", audio: "音频" };
   async function runTool(call, step) {
     const api = canvasApi();
     if (!api) throw new Error("画布还没准备好");
     const a = call.args || {};
     const tick = () => new Promise((r) => setTimeout(r, 60));
     if (call.name === "create_node") {
-      const kind = ["image", "video", "text"].includes(a.kind) ? a.kind : "image";
+      const kind = ["image", "video", "text", "audio"].includes(a.kind) ? a.kind : "image";
+      if (kind !== "audio" && (a.task || a.language || a.my_voice)) throw new Error("分轨、翻配、我的音色只能用在音频节点（kind=audio）");
       const meta = paramsFor(kind, a);
       const refNodes = (a.references || []).map((l) => [l, findNode(l)]);
       const missing = refNodes.filter(([, n]) => !n).map(([l]) => l);
@@ -438,7 +511,7 @@
       await tick();
       api.select([node.id]); api.focus(node.id);
       const label = nodeLabel(node);
-      step.name = `新建 ${label}（${kind === "video" ? "视频生成" : kind === "text" ? "文本生成" : "图片生成"}）`;
+      step.name = `新建 ${label}（${KIND_NAME[kind]}生成）`;
       step.meta = [refNodes.length ? `参考 ${refNodes.map(([l]) => l).join("、")}` : "", describe(meta, kind)].filter(Boolean).join(" · ");
       return { ok: true, node: label, message: `已新建 ${label}${refNodes.length ? `，已连上 ${refNodes.map(([l]) => l).join("、")}` : ""}` };
     }
@@ -466,10 +539,19 @@
       if (!node) throw new Error(`画布上没有 ${a.node}`);
       if (!/生成/.test(node.title || "")) throw new Error(`${a.node} 不是生成节点`);
       if (!String(node.metadata?.composerContent ?? node.metadata?.prompt ?? "").trim()) throw new Error(`${a.node} 还没有提示词`);
+      if (node.type === "audio") {
+        const task = node.metadata?.audioTask || "generate";
+        const ins = (api.connections() || []).filter((c) => c.toNodeId === node.id).map((c) => canvasNodes().find((n) => n.id === c.fromNodeId)).filter((n) => n?.metadata?.content);
+        const audios = ins.filter((n) => n.type === "audio").length, videos = ins.filter((n) => n.type === "video").length;
+        if (task === "separate" && audios !== 1) throw new Error(`${a.node} 是分轨，要恰好连一段有内容的音频（现在连了 ${audios} 段），先用 connect 连上`);
+        if (task === "dubbing" && videos !== 1) throw new Error(`${a.node} 是翻配，要恰好连一段有内容的视频（现在连了 ${videos} 段），先用 connect 连上`);
+        if (task === "generate" && videos > 1) throw new Error(`${a.node} 一次只能照一段视频配声音，现在连了 ${videos} 段`);
+      }
       if (api.running(node.id)) throw new Error(`${a.node} 正在生成中`);
       api.select([node.id]); api.open(node.id); api.focus(node.id);
       await new Promise((r) => setTimeout(r, 450));
-      const price = document.querySelector(".canvas-generate-button[title^='预计扣费']")?.title.replace("预计扣费", "").trim() || "";
+      const price = document.querySelector(".canvas-generate-button[title^='预计扣费']")?.title.replace("预计扣费", "").trim()
+        || (node.type === "audio" ? document.querySelector(".canvas-generation-panel.is-audio .canvas-generate-button")?.textContent.replace("生成", "").trim() : "") || "";
       const card = { nodeId: node.id, label: a.node, kind: node.type, summary: describe(node.metadata || {}, node.type), price, state: "wait" };
       step.name = `准备生成 ${a.node}`;
       step.meta = price ? `预计扣费 ${price}` : "";
@@ -518,18 +600,18 @@
   // What the model is told about the canvas each turn: every node with its name, and the links.
   function canvasSummary() {
     const nodes = canvasNodes();
-    if (!nodes.length) return "【画布】现在是空的。";
+    if (!nodes.length) return `【画布】现在是空的。\n【我的音色】${myVoices.length ? myVoices.map((x) => x.name).join("、") : "还没存"}`;
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const lines = nodes.slice(0, 60).map((n) => {
       const md = n.metadata || {};
       const role = /生成/.test(n.title || "") ? "生成节点" : n.type === "text" ? "文字" : "素材";
       const state = md.content ? (n.type === "text" ? `内容：${String(md.content).slice(0, 80)}` : "有内容") : "空";
-      const bits = [md.prompt && `提示词：${String(md.prompt).slice(0, 120)}`, md.model && `模型：${canvasApi()?.models(n.type).find((m) => m.id === md.model)?.label || md.model}`, md.size && md.size !== "auto" && md.size !== "adaptive" && `比例 ${md.size}`, md.count && n.type === "image" && `${md.count} 张`].filter(Boolean);
+      const bits = [md.prompt && `提示词：${String(md.prompt).slice(0, 120)}`, md.model && `模型：${canvasApi()?.models(n.type).find((m) => m.id === md.model)?.label || md.model}`, md.size && md.size !== "auto" && md.size !== "adaptive" && `比例 ${md.size}`, md.count && n.type === "image" && `${md.count} 张`, n.type === "audio" && /生成/.test(n.title || "") && `功能：${AUDIO_TASK_NAME[md.audioTask || "generate"]}${md.audioTask === "dubbing" ? `（翻成${languageName(md.audioLanguage || "zh")}）` : ""}`, n.type === "audio" && md.audioMyVoice && `我的音色：${myVoices.find((x) => x.id === md.audioMyVoice)?.name || "已选"}`].filter(Boolean);
       return `- ${nodeLabel(n)}：${n.title || role}（${role}，${state}）${bits.length ? "，" + bits.join("，") : ""}`;
     });
     const links = (canvasApi()?.connections() || []).map((c) => byId.has(c.fromNodeId) && byId.has(c.toNodeId) ? `${nodeLabel(byId.get(c.fromNodeId))} → ${nodeLabel(byId.get(c.toNodeId))}` : "").filter(Boolean);
     const models = (kind) => (canvasApi()?.models(kind) || []).map((m) => m.label).join("、");
-    return `【画布上的节点】\n${lines.join("\n")}${links.length ? `\n【连线】${links.join("，")}` : ""}\n【可用模型】图片：${models("image")}\n视频：${models("video")}`;
+    return `【画布上的节点】\n${lines.join("\n")}${links.length ? `\n【连线】${links.join("，")}` : ""}\n【可用模型】图片：${models("image")}\n视频：${models("video")}\n音频：${models("audio")}\n【我的音色】${myVoices.length ? myVoices.map((x) => x.name).join("、") : "还没存"}`;
   }
 
   // ---------- state
@@ -684,7 +766,7 @@
     lastDrawn = { id: chat.id, count: chat.messages.length };
     const atBottom = grew || bodyEl.scrollHeight - bodyEl.scrollTop - bodyEl.clientHeight < 80;
     msgsEl.innerHTML = chat.messages.map((m, i) => {
-      if (m.role === "user") return `<div class="lw-as-msg lw-as-user">${m.refs?.length ? `<div class="lw-as-attach">${m.refs.map((r) => `<span class="lw-as-chip">${r.kind === "video" ? I.video : r.kind === "text" ? I.text : I.image}${esc(r.label)}</span>`).join("")}</div>` : ""}<div class="lw-as-bubble">${esc(m.text)}</div></div>`;
+      if (m.role === "user") return `<div class="lw-as-msg lw-as-user">${m.refs?.length ? `<div class="lw-as-attach">${m.refs.map((r) => `<span class="lw-as-chip">${(KIND[r.kind] || KIND.image)[1]}${esc(r.label)}</span>`).join("")}</div>` : ""}<div class="lw-as-bubble">${esc(m.text)}</div></div>`;
       const who = MODELS.find((x) => x.id === m.model) || model;
       const usageText = isAdmin && m.usage ? `输入 ${Number(m.usage.input) || "?"}${Number(m.usage.cached) ? `（缓存 ${Number(m.usage.cached)}）` : ""} · 输出 ${Number(m.usage.output) || "?"} token` : "";
       const metaHtml = (usageText || m.text) ? `<div class="lw-as-meta"><span>${usageText}</span>${m.text ? `<button type="button" data-copy="${i}">复制</button>` : ""}</div>` : "";
@@ -693,7 +775,7 @@
     if (atBottom) bodyEl.scrollTop = bodyEl.scrollHeight;
   };
   const TAG = { wait: "等你确认", run: "生成中", done: "已完成", err: "失败", cancel: "已取消" };
-  const confirmHtml = (c, mi, ci) => `<div class="lw-as-confirm"><div class="lw-as-confirm-head">${c.kind === "video" ? I.video : I.image}生成 ${esc(c.label)}<span class="tag ${Object.hasOwn(TAG, c.state) ? c.state : "err"}">${Object.hasOwn(TAG, c.state) ? TAG[c.state] : "失败"}</span></div><div class="lw-as-confirm-body"><span>${esc(c.summary || "按节点上的设置")}</span>${c.price ? `<b>${esc(c.price)}</b>` : ""}</div>${c.error ? `<div class="lw-as-confirm-err">${esc(c.error)}</div>` : ""}${c.state === "wait" ? `<div class="lw-as-confirm-actions"><button type="button" class="lw-as-btn" data-cancel="${mi}:${ci}">取消</button><button type="button" class="lw-as-btn is-primary" data-confirm="${mi}:${ci}">确认生成</button></div>` : ""}</div>`;
+  const confirmHtml = (c, mi, ci) => `<div class="lw-as-confirm"><div class="lw-as-confirm-head">${(KIND[c.kind] || KIND.image)[1]}生成 ${esc(c.label)}<span class="tag ${Object.hasOwn(TAG, c.state) ? c.state : "err"}">${Object.hasOwn(TAG, c.state) ? TAG[c.state] : "失败"}</span></div><div class="lw-as-confirm-body"><span>${esc(c.summary || "按节点上的设置")}</span>${c.price ? `<b>${esc(c.price)}</b>` : ""}</div>${c.error ? `<div class="lw-as-confirm-err">${esc(c.error)}</div>` : ""}${c.state === "wait" ? `<div class="lw-as-confirm-actions"><button type="button" class="lw-as-btn" data-cancel="${mi}:${ci}">取消</button><button type="button" class="lw-as-btn is-primary" data-confirm="${mi}:${ci}">确认生成</button></div>` : ""}</div>`;
   const renderHistory = () => {
     const list = store.get(chatKey, []);
     histEl.innerHTML = `<h6>这个工程的对话</h6>` + (list.length ? list.map((c) => `<button type="button" class="row${c.id === chat.id ? " is-current" : ""}" data-open="${esc(c.id)}"><span><b>${esc(c.title || "新对话")}</b><small>${time(c.updatedAt)} · ${Array.isArray(c.messages) ? c.messages.length : 0} 条</small></span><span class="del" data-del="${esc(c.id)}" title="删除">${I.trash}</span></button>`).join("") : `<div class="none">还没有对话记录</div>`);
@@ -745,6 +827,7 @@
           notes.push(`${label} 是${(KIND[n.type] || KIND.image)[0]}节点，暂时不能读取内容`);
         }
       }
+      await refreshVoices();
       user.context = [notes.length ? `【用户引用了画布上的节点】\n${notes.join("\n")}` : "", canvasSummary()].filter(Boolean).join("\n\n");
       const convo = chat.messages.filter((m) => m !== reply).map((m) => ({ role: m.role, text: m.role === "user" ? [m === user ? m.context : "", m.text].filter(Boolean).join("\n\n") : m.text, media: m === user ? m.media : [] }));
       const session = makeSession(active, convo, SYSTEM, TOOL_DEFS);
@@ -812,6 +895,13 @@
   window.addEventListener("hashchange", () => { if (!running) { loadChats(); renderMessages(); } });
   // Keep canvas shortcuts and zoom from reacting while typing in the panel.
   ["keydown", "wheel", "pointerdown", "mousedown"].forEach((type) => panel.addEventListener(type, (event) => event.stopPropagation()));
+  // Selecting chat text leaves focus on the page, so Cmd+C would reach the canvas, which copies its
+  // selected nodes instead and blocks the text copy. Text selected in the panel wins.
+  window.addEventListener("keydown", (event) => {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.key.toLowerCase() !== "c") return;
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && panel.contains(sel.anchorNode)) event.stopPropagation();
+  }, true);
 
   // Opened from a small tab stuck to the canvas's right edge; closing the panel brings the tab back.
   const edge = document.createElement("button");
@@ -825,6 +915,11 @@
   new MutationObserver(syncEdge).observe(panel, { attributes: true, attributeFilter: ["class", "style"] });
   edge.addEventListener("click", () => globalThis.__lwToggleAssistant());
   ["pointerdown", "mousedown", "wheel"].forEach((type) => edge.addEventListener(type, (event) => event.stopPropagation()));
+  // 提取原文并翻译 in the audio node: the model picked here (Gemini, GPT…) translates, billed as a chat.
+  globalThis.__lwTranslate = async (system, text, signal) => {
+    const answer = await callModel(model, [{ role: "user", text }], signal, system);
+    return { text: answer.text, model: model.name };
+  };
   globalThis.__lwToggleAssistant = () => { panel.classList.toggle("is-closed"); if (!panel.classList.contains("is-closed")) input.focus(); };
   // Only inside an open canvas: not on the login page or the project picker.
   const inCanvas = () => !!document.querySelector(".laowu-canvas-viewport") && !document.querySelector(".lw-gate");

@@ -57,6 +57,10 @@ test("every Seedance model and resolution has a per-second price row", () => {
         "kling-v4.5-preview 480p", "kling-v4.5-preview 1080p",
         "happywan 480p", "happywan 720p", "happywan 1080p",
         "happywan-prime 480p", "happywan-prime 720p", "happywan-prime 1080p",
+        // Seed Audio (2026-12-18) is sold per second too, by the seconds it really made.
+        "seed-audio-1.5 ",
+        // 分轨 and 视频翻配 (2026-12-18) have prices of their own.
+        "seed-audio-1.5 separate", "seed-audio-1.5 dubbing",
     ]);
     assert.equal(apiMartVideoPrice({ model: "seedance-2.5", vquality: "4k" }), 0.8609);
     // The relay bills up to 30 s for the 2.5 family.
@@ -171,9 +175,9 @@ test("the canvas sends Mart Seedance to Mart's video API before the Volcengine c
 
 test("saving a project writes videos into the folder and opening reads them back", () => {
     // Saving: video nodes go through lwSaveVideoNode (生成视频/ or 上传视频/), not just images.
-    assert.match(bundle, /for\(const le of O\)\{try\{if\(le\.type===Ne\.Video&&le\.metadata\?\.content\)\{Q\.push\(await lwSaveVideoNode\(K,le\)\);continue\}/);
+    assert.match(bundle, /for\(const le of O\)\{try\{if\(\(le\.type===Ne\.Video\|\|le\.type===Ne\.Audio\)&&le\.metadata\?\.content\)\{Q\.push\(await lwSaveVideoNode\(K,le\)\);continue\}/);
     // Opening: video nodes are read back from the folder, or from the media store for older saves.
-    assert.match(bundle, /if\(le\.type===Ne\.Video\)return lwLoadVideoNode\(K,le\);if\(le\.type!==Ne\.Image\)return le;/);
+    assert.match(bundle, /if\(le\.type===Ne\.Video\|\|le\.type===Ne\.Audio\)return lwLoadVideoNode\(K,le\);if\(le\.type!==Ne\.Image\)return le;/);
     // Videos live in the media store (media_files), not the picture store.
     assert.match(bundle, /async function lwVideoBlob\(e\)\{const t=e\.metadata\|\|\{\};if\(t\.storageKey\)\{const n=await uA\(t\.storageKey\)/);
     assert.match(bundle, /return n\.storageKey\?\{\.\.\.t,metadata:\{\.\.\.n,content:await Og\(n\.storageKey,n\.content\|\|""\)\}\}:t/);

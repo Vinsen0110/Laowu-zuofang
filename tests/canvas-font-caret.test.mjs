@@ -70,8 +70,9 @@ test("the mouse follow ring and trail are gone (user found them odd)", async () 
     await assert.rejects(readFile(new URL("../canvas-smooth-cursor.js", import.meta.url)));
 });
 
-test("prompt carets take the panel colour: picture pink, video blue, text green", () => {
-    assert.match(bundle, /className:no\("canvas-generation-panel rounded-2xl border p-3 shadow-2xl backdrop-blur",martVideo&&"is-video",v==="text"&&"lw-kind-text",v==="video"&&"lw-kind-video"\)/);
+test("prompt carets take the panel colour: picture pink, video blue, text green, audio amber", () => {
+    assert.match(bundle, /className:no\("canvas-generation-panel rounded-2xl border p-3 shadow-2xl backdrop-blur",martVideo&&"is-video",martAudio&&"is-audio",v==="text"&&"lw-kind-text",v==="video"&&"lw-kind-video",v==="audio"&&"lw-kind-audio"\)/);
+    assert.match(theme, /\.canvas-generation-panel\.lw-kind-audio textarea \{ caret-color: var\(--lw-amber-600\) !important; \}/);
     assert.match(bundle, /caretColor:"var\(--lw-prompt-caret\)"/);
     assert.match(theme, /\.canvas-generation-panel\.lw-kind-text textarea \{ caret-color: var\(--lw-node-text\) !important; \}/);
     assert.match(theme, /\.canvas-generation-panel\.lw-kind-text \[contenteditable\],/);

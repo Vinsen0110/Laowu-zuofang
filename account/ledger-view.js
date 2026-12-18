@@ -30,18 +30,23 @@ function catalogRow(channel, model) {
     return names.get(`${channel}|${model}`) || names.get(`*|${model}`) || null;
 }
 
-// "视频 · Seedance 2.5 · 720p（每秒）" → "Seedance 2.5"; "Nano Banana 3 · 固定" → "Nano Banana 3"
+// "视频 · Seedance 2.5 · 720p（每秒）" → "Seedance 2.5"; "音频 · Seed Audio 1.5（每秒）" → "Seed Audio 1.5";
+// "Nano Banana 3 · 固定" → "Nano Banana 3"
 // (users only ever get the fixed-price mode, and the menu row is narrow).
 function cleanLabel(label) {
     return String(label).split(" · ")
-        .filter((part) => part !== "视频" && part !== "文本" && part !== "固定" && !/（每(秒|张)）$/.test(part))
+        // A per-second part is the resolution ("720p（每秒）"), except for audio, whose name carries it.
+        .map((part) => (/（每秒）$/.test(part) && label.startsWith("音频 · ") ? part.replace(/（每秒）$/, "") : part))
+        .filter((part) => part !== "视频" && part !== "音频" && part !== "文本" && part !== "固定" && !/（每(秒|张)）$/.test(part))
+        // "转文字 · Whisper（每次，最长 10 分钟）" → "转文字 · Whisper"
+        .map((part) => part.replace(/（每次[^）]*）$/, ""))
         .join(" · ");
 }
 
 function modelInfo(channel, model) {
     const row = catalogRow(channel, model);
     if (row) {
-        const type = /^视频 · /.test(row.label) ? "video" : /^文本 · /.test(row.label) ? "text" : "image";
+        const type = /^视频 · /.test(row.label) ? "video" : /^音频 · /.test(row.label) ? "audio" : /^文本 · /.test(row.label) ? "text" : "image";
         return { name: cleanLabel(row.label), type };
     }
     const family = FAMILIES.find(([re]) => re.test(model));
@@ -49,7 +54,10 @@ function modelInfo(channel, model) {
 }
 
 // "1k" → "1K", "2k/high" → "2K · High", "720p" stays.
+// Seed Audio's other jobs (2026-12-18) carry their name as the spec.
+const TASK_SPEC = { separate: "分轨", dubbing: "视频翻配" };
 function specText(spec) {
+    if (TASK_SPEC[spec]) return TASK_SPEC[spec];
     const [size = "", level = ""] = String(spec || "").split("/");
     const s = /^\d+k$/i.test(size) ? size.toUpperCase() : size;
     const l = level ? level[0].toUpperCase() + level.slice(1) : "";
@@ -61,11 +69,13 @@ function refundReason(reason) {
     if (/任务失败/.test(reason)) return "任务失败";
     if (/连接失败/.test(reason)) return "连接失败";
     if (/未返回图片/.test(reason)) return "没有出图";
+    const actual = reason.match(/^实际 (\d+) 秒/);
+    if (actual) return `按实际 ${actual[1]} 秒退回多扣`;
     if (/^平台/.test(reason)) return "生成失败";
     return scrubText(reason);
 }
 
-const TYPE_TEXT = { image: "图片生成", video: "视频生成", text: "AI 对话" };
+const TYPE_TEXT = { image: "图片生成", video: "视频生成", audio: "音频生成", text: "AI 对话" };
 
 export function describeLedgerEntry({ kind, note, amount }) {
     const raw = String(note || "");
@@ -100,6 +110,9 @@ export function describeLedgerEntry({ kind, note, amount }) {
     const info = modelInfo(channel, model);
     const type = isText ? "text" : info.type || (count.endsWith("秒") ? "video" : "image");
     const extra = !refund && suffix.match(/^分层多出 (\d+) 张$/);
+    // Audio is charged on an estimate and settled when done: "实际 14 秒，补扣 2 秒" / "实际 10 秒，退回多扣".
+    const settle = suffix.match(/^实际 (\d+) 秒(?:，补扣 (\d+) 秒)?/);
+    if (settle) count = refund ? `预估 ${count}` : `实际 ${settle[1]} 秒`;
     const title = [info.name || TYPE_TEXT[type], type === "text" ? (info.name ? "对话" : "") : specText(spec)]
         .filter(Boolean).join(" · ");
     // The refund reason goes first: the row is narrow and cuts off the end.
@@ -108,6 +121,7 @@ export function describeLedgerEntry({ kind, note, amount }) {
         count,
         refs,
         extra ? `分层多出 ${extra[1]} 张` : "",
+        !refund && settle?.[2] ? `比预估多 ${settle[2]} 秒` : "",
     ].filter(Boolean).join(" · ");
-    return { tag: refund ? "退回" : extra ? "补扣" : "扣费", title, detail };
+    return { tag: refund ? "退回" : extra || settle ? "补扣" : "扣费", title, detail };
 }

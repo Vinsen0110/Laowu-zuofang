@@ -22,7 +22,7 @@ test("the task number reaches the node as soon as the provider answers the submi
 });
 
 test("opening the canvas keeps resumable pictures generating instead of marking them interrupted", () => {
-    assert.match(bundle, /return n\.metadata\?\.status==="loading"&&!\(n\.type===Ne\.Video&&n\.metadata\?\.videoPendingTask\?\.id\)&&!lwResumableImageTask\(n\)\?\{\.\.\.n,metadata:\{\.\.\.n\.metadata,status:"error",errorDetails:LW_RELOAD_INTERRUPTED\}\}:n\}\)\}/);
+    assert.match(bundle, /return n\.metadata\?\.status==="loading"&&!\(n\.type===Ne\.Video&&n\.metadata\?\.videoPendingTask\?\.id\)&&!lwResumableImageTask\(n\)&&!lwResumableAudioTask\(n\)\?\{\.\.\.n,metadata:\{\.\.\.n\.metadata,status:"error",errorDetails:LW_RELOAD_INTERRUPTED\}\}:n\}\)\}/);
     assert.match(bundle, /LW_RELOAD_INTERRUPTED="页面刷新后生成已中断，请重新生成。"/);
 });
 
@@ -44,7 +44,7 @@ test("only a task of this very generation, under 24 hours old, is picked up agai
 
     // opening the project: that picture stays generating, a picture without a usable task still fails
     const n4e = bundle.slice(bundle.indexOf("function n4e("), bundle.indexOf("function ZM("));
-    vm.runInNewContext(`${n4e};this.load=n4e;`, Object.assign(context, { ZM: (n) => n }));
+    vm.runInNewContext(`${n4e};this.load=n4e;`, Object.assign(context, { ZM: (n) => n, lwResumableAudioTask: () => null }));
     const [kept, stale, plain] = context.load([node(task), node({ ...task, forStart: "2026-12-11T03:00:00.000Z" }), node(undefined)]);
     assert.equal(kept.metadata.status, "loading");
     assert.equal(stale.metadata.status, "error");
@@ -53,7 +53,9 @@ test("only a task of this very generation, under 24 hours old, is picked up agai
 });
 
 test("the canvas polls the saved task again, downloads the picture, and settles the 图片生成 node with it", () => {
-    const start = bundle.indexOf("vn.current.forEach(n=>{if(n.type===Ne.Image){");
+    // 2026-12-18: audio nodes are picked up first in the same loop (tests/seed-audio.test.mjs).
+    assert.ok(bundle.includes("vn.current.forEach(n=>{if(n.type===Ne.Audio){"));
+    const start = bundle.indexOf("if(n.type===Ne.Image){const lwImg=lwResumableImageTask(n);");
     assert.ok(start > 0);
     const body = bundle.slice(start, bundle.indexOf("const lwTask=n.metadata?.videoPendingTask;", start));
     assert.match(body, /const lwImg=lwResumableImageTask\(n\);if\(n\.metadata\?\.status!==ua\|\|!lwImg\|\|Sa\.current\.has\(n\.id\)\)return;const lwCtl=Ca\(n\.id,n\.id,n\.id\)/);

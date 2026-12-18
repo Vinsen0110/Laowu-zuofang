@@ -124,7 +124,7 @@ test("the actual menu portals to body, measures itself, tracks resizing, and cle
         xr: { light: { node: { stroke: "#ccc" } } }, fr: () => "light",
         y: { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
         Lo: { createPortal: (child, target) => ({ child, target }) },
-        eB: "menu-item", g7: "input-icon", Is: "image-icon", cl: "video-icon",
+        eB: "menu-item", g7: "input-icon", Is: "image-icon", cl: "video-icon", su: "audio-icon",
     };
     const render = vm.runInNewContext(`${layoutSource};${componentSource};zke`, scope);
     const actions = [];
@@ -154,7 +154,8 @@ test("the actual menu portals to body, measures itself, tracks resizing, and cle
     portal.child.props.children[1].props.onClick();
     portal.child.props.children[2].props.onClick();
     portal.child.props.children[3].props.onClick();
-    assert.deepEqual(actions, ["image-input", "text-generation", "image-generation"]);
+    // 2026-12-18: grouped by kind (picture, text, video, audio).
+    assert.deepEqual(actions, ["image-input", "image-generation", "text-generation"]);
     cleanup();
     assert.equal(disconnected, true);
     for (const [name, listener] of listeners) {
@@ -174,7 +175,7 @@ test("the actual create menu keeps compact world dimensions and transforms propo
         xr: { light: { node: { stroke: "#ccc" } } }, fr: () => "light",
         y: { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
         Lo: { createPortal: (child, target) => ({ child, target }) },
-        eB: "menu-item", g7: "input-icon", Is: "image-icon", cl: "video-icon",
+        eB: "menu-item", g7: "input-icon", Is: "image-icon", cl: "video-icon", su: "audio-icon",
     };
     const render = vm.runInNewContext(`${layoutSource};${componentSource};zke`, scope);
     for (const k of [0.1, 0.5, 1, 2, 5]) {

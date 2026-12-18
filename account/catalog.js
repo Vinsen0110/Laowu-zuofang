@@ -3,7 +3,7 @@
 // same request builders the canvas uses, then read back with describeRequest,
 // so a price saved for a row always matches what the relay sees.
 
-import { APIMART_ORIGIN, APIMART_VIDEO_MODELS, apiMartImagePrice, apiMartImageRequestSpec, apiMartVideoImageFee, apiMartVideoOptions, apiMartVideoPrice, apiMartVideoRequestSpec, apiMartVideoResolutionLabel } from "../apimart-api.js";
+import { APIMART_AUDIO_MODELS, APIMART_ORIGIN, APIMART_VIDEO_MODELS, apiMartAudioDubbingSpec, apiMartAudioModelLabel, apiMartAudioPrice, apiMartAudioRequestSpec, apiMartAudioSeparateSpec, apiMartImagePrice, apiMartImageRequestSpec, apiMartVideoImageFee, apiMartVideoOptions, apiMartVideoPrice, apiMartVideoRequestSpec, apiMartVideoResolutionLabel } from "../apimart-api.js";
 import { GRSAI_ORIGIN, grsaiImagePrice, grsaiImageRequestSpec } from "../grsai-api.js";
 import { RUNNINGHUB_ORIGIN, runningHubImagePrice, runningHubImageRequestSpec } from "../runninghub-api.js";
 import { describeRequest, isAdminOnlyModel } from "./relay.js";
@@ -91,6 +91,20 @@ function apimartRows() {
                 cost: Math.round(fee.price * USD_TO_CNY * 10000) / 10000, costText: `$${fee.price}`, wide: true, perImage: true });
         }
     }
+    // Audio is sold per second of what was really made (charged on an estimate, settled at the end).
+    for (const model of APIMART_AUDIO_MODELS) {
+        rows.push({ ...fromBuilder("apimart", `${APIMART_ORIGIN}/v1`, (config, text) => apiMartAudioRequestSpec(config, text), apiMartAudioPrice, "USD",
+            `音频 · ${apiMartAudioModelLabel(model)}（每秒）`, { provider: "apimart", model: `apimart::${model}` }), wide: true, perSecond: true });
+        // 分轨 bills every track it makes, 翻配 the dubbed length. Mart's docs give no price of their own
+        // for these yet; the cost column shows the generation price until the admin knows better.
+        rows.push({ ...fromBuilder("apimart", `${APIMART_ORIGIN}/v1`, (config) => apiMartAudioSeparateSpec(config, "", "data:audio/wav;base64,"), apiMartAudioPrice, "USD",
+            `音频 · ${apiMartAudioModelLabel(model)} · 分轨（每秒，按每条音轨相加）`, { provider: "apimart", model: `apimart::${model}` }), wide: true, perSecond: true });
+        rows.push({ ...fromBuilder("apimart", `${APIMART_ORIGIN}/v1`, (config) => apiMartAudioDubbingSpec(config, "https://example.com/v.mp4"), apiMartAudioPrice, "USD",
+            `音频 · ${apiMartAudioModelLabel(model)} · 视频翻配（每秒）`, { provider: "apimart", model: `apimart::${model}` }), wide: true, perSecond: true });
+    }
+    // 提取原文并翻译: Whisper speech to text, one price per request (Mart: $0.006 a minute; the canvas
+    // sends at most 10 minutes, so a request costs at most $0.06).
+    rows.push({ ...row("apimart", "转文字 · Whisper（每次，最长 10 分钟）", `${APIMART_ORIGIN}/v1/audio/transcriptions`, {}, 0.06, "USD"), wide: true });
     return rows;
 }
 

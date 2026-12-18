@@ -140,8 +140,11 @@ export function computeTextUsageMilli(channel, model, usage) {
 // Channels only the admin may use (none for now: 土豆 is open to users, called from their browser).
 export const ADMIN_ONLY_CHANNELS = new Set();
 
-// Polling, uploads and result queries are free; only generation is charged.
-const FREE_PATH = /\/upload|\/query$|\/result$|\/tasks(?:\/|$)/;
+// Polling, uploads and result queries are free; only generation is charged. So is 我的音色
+// (Mart's /audios/voices: registering a recording and asking after one voice).
+const FREE_PATH = /\/upload|\/query$|\/result$|\/tasks(?:\/|$)|\/audios\/voices(?:\/[^/]+)?$/;
+// The voice list holds everyone's voices (one Mart account for the whole site): never read it.
+const PRIVATE_PATH = /\/audios\/voices\/?$/;
 
 export function channelForUrl(raw) {
     let target;
@@ -164,6 +167,22 @@ export async function findPrice(db, channel, model, spec) {
          WHERE channel = $1 AND model = $2 AND enabled AND spec IN ($3, $4, '')
          ORDER BY (spec = $3) DESC, (spec = $4) DESC LIMIT 1`,
         [channel, model, spec, resolution],
+    );
+    return rows[0] ? Number(rows[0].price_milli) : null;
+}
+
+// Failures that happen before the request leaves: no connection, no TLS handshake, no address.
+export function droppedBeforeSending(error) {
+    const cause = error?.cause || {};
+    const text = `${cause.message || ""} ${error?.message || ""}`;
+    return /before secure TLS connection was established/i.test(text)
+        || ["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "UND_ERR_CONNECT_TIMEOUT", "ETIMEDOUT"].includes(cause.code);
+}
+
+export async function findExactPrice(db, channel, model, spec) {
+    const rows = await db.query(
+        "SELECT price_milli FROM lw_prices WHERE channel = $1 AND model = $2 AND enabled AND spec = $3 LIMIT 1",
+        [channel, model, spec],
     );
     return rows[0] ? Number(rows[0].price_milli) : null;
 }
@@ -437,7 +456,7 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
     if (!["GET", "HEAD", "POST"].includes(method)) throw new AccountError(405, "bad_method", "不支持的请求方式");
 
     // Reads are only for task polling and results; account/balance endpoints stay private.
-    if (method !== "POST" && !FREE_PATH.test(target.pathname)) {
+    if ((method !== "POST" && !FREE_PATH.test(target.pathname)) || (method !== "POST" && PRIVATE_PATH.test(target.pathname))) {
         throw new AccountError(403, "forbidden_path", "这个接口不能通过余额调用");
     }
     if (user.role !== "admin" && ADMIN_ONLY_CHANNELS.has(channel)) throw new AccountError(403, "admin_only_channel", "这个渠道暂未开放");
@@ -462,8 +481,17 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
             } catch {
                 throw new AccountError(400, "bad_json", "请求格式不正确");
             }
+            // The canvas's length estimate for 分轨 / 翻配 is for our charge only, not the platform.
+            if (payload && typeof payload === "object" && "lw_estimate_seconds" in payload) {
+                const { lw_estimate_seconds: _estimate, ...rest } = payload;
+                body = restoreImageUrls(new TextEncoder().encode(JSON.stringify(rest)));
+            }
         }
-        const { model, spec, count, unit: per, extraImages = 0 } = describeRequest(target, payload);
+        // Transcription comes as a form: only Whisper is sold, whatever model the form names.
+        if (/\/audio\/transcriptions$/.test(target.pathname) && !/name="model"\r?\n\r?\nwhisper-1\r?\n/.test(new TextDecoder().decode(raw))) {
+            throw new AccountError(400, "bad_model", "转文字只支持 whisper-1");
+        }
+        const { model, spec, count, unit: per, extraImages = 0, bySeconds = false } = describeRequest(target, payload);
         // 香蕉 2.1 was taken off every channel on 2026-12-10; a page opened before then may still ask for it.
         if (isRetiredModel(model)) {
             throw new AccountError(410, "model_retired", "Nano Banana 2.1 已下线，请刷新页面后换用 Nano Banana 3 或 Nano Banana Pro");
@@ -498,7 +526,8 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
             };
         } else {
             // The owner's own generations are not charged.
-            const unit = isAdmin ? 0 : model ? await findPrice(db, channel, model, spec) : null;
+            // 分轨 / 翻配 need a price of their own: falling back to the speech price would sell them unpriced.
+            const unit = isAdmin ? 0 : !model ? null : bySeconds && spec ? await findExactPrice(db, channel, model, spec) : await findPrice(db, channel, model, spec);
             if (unit == null) {
                 const label = [CHANNEL_LABELS[channel] || channel, model || "?", spec].filter(Boolean).join(" / ");
                 throw new AccountError(402, "not_priced", `这个模型还没开放余额生成（${label}），请联系管理员定价`);
@@ -518,7 +547,7 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
                 const extraImageMilli = mayReturnExtraImages(channel, model, target)
                     ? (spec.includes("/") ? await findPrice(db, channel, model, spec.split("/")[0]) : unit) ?? unit
                     : 0;
-                charge = { amount, note, ref, ...(extraImageMilli ? { paidImages: count, extraImageMilli } : {}) };
+                charge = { amount, note, ref, ...(extraImageMilli ? { paidImages: count, extraImageMilli } : {}), ...(bySeconds ? { paidSeconds: count, secondMilli: unit } : {}) };
                 if (/:generateContent$/.test(target.pathname)) inputHashes = inlineInputHashes(payload);
             }
         }
@@ -537,15 +566,28 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
     let upstream;
     try {
         const dispatcher = /:generateContent$/.test(target.pathname) ? await longWaitDispatcher() : null;
-        upstream = await fetchImpl(target, {
-            method,
-            headers: forwardHeaders(request, config.apiKey),
-            body,
-            redirect: "manual",
-            signal: request.signal,
-            ...(dispatcher ? { dispatcher } : {}),
-        });
+        // A line that drops while connecting never delivered the request, so trying again cannot
+        // run (or charge) anything twice. Seen often through a local proxy (2026-12-18).
+        for (let attempt = 1; ; attempt += 1) {
+            try {
+                upstream = await fetchImpl(target, {
+                    method,
+                    headers: forwardHeaders(request, config.apiKey),
+                    body,
+                    redirect: "manual",
+                    signal: request.signal,
+                    ...(dispatcher ? { dispatcher } : {}),
+                });
+                break;
+            } catch (error) {
+                // Up to 5 tries over about 10 s: a home line through a proxy can drop several in a row.
+                if (attempt >= 5 || request.signal?.aborted || !droppedBeforeSending(error)) throw error;
+                await new Promise((resolve) => setTimeout(resolve, (globalThis.__lwRelayRetryMs ?? 1000) * attempt));
+            }
+        }
     } catch (error) {
+        // Written to the server log only (the user sees the plain message): which call, and why.
+        console.error(`Relay upstream failed (${channel} ${method} ${target.pathname}, ${body ? body.byteLength ?? 0 : 0} bytes):`, error?.message, error?.cause?.code || "", error?.cause?.message || "");
         await refund("连接失败");
         throw new AccountError(502, "upstream_failed", "连接平台失败，费用已退回");
     }
@@ -615,7 +657,7 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
             if (failedNow) {
                 await refund("平台返回失败");
             } else if (taskId) {
-                await recordTask(db, { channel, taskId, userId: user.id, ref: charge.ref, amount: charge.amount, note: charge.note, paidImages: charge.paidImages, extraImageMilli: charge.extraImageMilli });
+                await recordTask(db, { channel, taskId, userId: user.id, ref: charge.ref, amount: charge.amount, note: charge.note, paidImages: charge.paidImages, extraImageMilli: charge.extraImageMilli, paidSeconds: charge.paidSeconds, secondMilli: charge.secondMilli });
             }
             return;
         }

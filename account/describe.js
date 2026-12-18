@@ -9,6 +9,32 @@ const VIDEO_MODEL = /^(seedance-|minimax-h3|magi-|muse-video|happywan|kling-)/i;
 // Longest video each family can make; "let the model decide" (-1) is billed at that length.
 const LONGEST_VIDEO = (model) => (/^(happywan|kling-)/i.test(model) ? 45 : 30);
 export const isVideoModel = (model) => VIDEO_MODEL.test(String(model || ""));
+// Seed Audio is billed per second of what it actually made, which is only known at the end. The
+// charge up front is an estimate (bySeconds: the relay settles it against the result's duration_ms).
+const AUDIO_MODEL = /^seed-audio-/i;
+export const isAudioModel = (model) => AUDIO_MODEL.test(String(model || ""));
+// One task makes at most this much (Mart's cap: 6 minutes).
+const LONGEST_AUDIO = 360;
+// A split or dubbing whose length was not stated is charged 30 s up front; never less than 5.
+const DEFAULT_TASK_SECONDS = 30;
+const MIN_TASK_SECONDS = 5;
+const AUDIO_MARKS = /\[\s*(\d+(?:\.\d+)?)\s*s?\s*:\s*(\d+(?:\.\d+)?)\s*s?\s*\]/gi;
+const WIDE_CHAR = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff]/g;
+
+// Seconds a prompt will likely take: the last time mark ([0s:10s]) if any, else the words read
+// aloud (about 4 Chinese characters or 2.5 English words a second), with room to spare.
+export function audioSeconds(prompt) {
+    const text = String(prompt || "");
+    let end = 0;
+    for (const m of text.matchAll(AUDIO_MARKS)) end = Math.max(end, Number(m[2]) || 0);
+    const plain = text.replace(/\[[^\]]*\]/g, " ").replace(/@音频\d+/g, " ");
+    const wide = (plain.match(WIDE_CHAR) || []).length;
+    const words = (plain.replace(WIDE_CHAR, " ").match(/[A-Za-z0-9]+(?:'[A-Za-z]+)?/g) || []).length;
+    const spoken = wide / 4 + words / 2.5;
+    const seconds = Math.ceil(Math.max(end ? end + 2 : 0, spoken * 1.25 + 2));
+    return Math.min(LONGEST_AUDIO, Math.max(3, seconds));
+}
+
 // MiniMax H3 bills each input image beyond these (first/last frames included), priced as spec "image".
 const FREE_VIDEO_IMAGES = { "minimax-h3": 5, "minimax-h3-max": 2, "minimax-h3-lite": 5 };
 
@@ -40,6 +66,9 @@ function pixelResolution(size) {
 export function describeRequest(target, payload) {
     const p = payload && typeof payload === "object" ? payload : {};
     const path = target.pathname;
+    // Speech to text (Whisper) is sold per request: the canvas sends at most 10 minutes of speech.
+    // The body is a form, so the model is not read from it here (the relay checks it is whisper-1).
+    if (/\/audio\/transcriptions$/.test(path)) return { model: "whisper-1", spec: "", count: 1 };
     // Where the address names the model, that is the one the platform runs: a different
     // "model" slipped into the body must not set the price.
     const model = String(
@@ -69,6 +98,18 @@ export function describeRequest(target, payload) {
     const quality = typeof p.quality === "string" ? p.quality.trim().toLowerCase()
         : typeof p.thinking_level === "string" ? p.thinking_level.trim().toLowerCase() : "";
     const spec = [resolution, quality].filter(Boolean).join("/");
+    if (isAudioModel(model)) {
+        // 分轨 / 翻配 are priced apart (spec "separate" / "dubbing"); their length is the input's, which
+        // the canvas states in lw_estimate_seconds (the relay drops it before sending). Settled at the end.
+        const task = String(p.task_type || "").trim().toLowerCase();
+        if (task === "separate" || task === "dubbing") {
+            const hint = Math.ceil(Number(p.lw_estimate_seconds));
+            const longest = task === "separate" ? LONGEST_AUDIO * 6 : LONGEST_AUDIO;
+            const count = Number.isFinite(hint) && hint > 0 ? Math.min(longest, Math.max(MIN_TASK_SECONDS, hint)) : DEFAULT_TASK_SECONDS;
+            return { model, spec: task, count, unit: "秒", bySeconds: true };
+        }
+        return { model, spec: "", count: audioSeconds(p.prompt), unit: "秒", bySeconds: true };
+    }
     if (isVideoModel(model)) {
         const free = FREE_VIDEO_IMAGES[model.toLowerCase()];
         const extraImages = free == null ? 0 : Math.max(0, inputImages(p) - free);

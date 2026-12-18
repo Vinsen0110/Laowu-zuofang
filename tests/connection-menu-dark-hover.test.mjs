@@ -55,6 +55,7 @@ function runtime() {
         g7: "ImageIcon",
         Is: "GenerateIcon",
         cl: "VideoIcon",
+        su: "AudioIcon",
     });
     vm.runInContext(extracted("eB"), context);
     vm.runInContext(extracted("zke"), context);
@@ -93,16 +94,17 @@ test("the real connection menu keeps all create callbacks and canvas propagation
     });
     assert.equal(menu.props["data-connection-create-menu"], true);
     const buttons = descendants(menu).filter(node => node.type === "button");
-    assert.equal(buttons.length, 4);
+    assert.equal(buttons.length, 5);
     assert.ok(!buttons.some(button => button.props["aria-label"] === "\u5173\u95ED"));
     buttons.forEach(button => button.props.onClick());
-    assert.deepEqual(created, ["image-input", "text-generation", "image-generation", "video-generation"]);
+    // 2026-12-18: grouped by kind, and 音频生成 (Seed Audio) at the end.
+    assert.deepEqual(created, ["image-input", "image-generation", "text-generation", "video-generation", "audio-generation"]);
     assert.equal(closed, 0);
     menu.props.onPointerDown({ stopPropagation: () => { stopped += 1; } });
     menu.props.onMouseDown({ stopPropagation: () => { stopped += 1; } });
     assert.equal(stopped, 2);
     assert.deepEqual(
         buttons.map(button => button.props.children[0].props.style.color),
-        ["var(--lw-node-image-input)", "var(--lw-node-text)", "var(--lw-node-image-gen)", "var(--lw-icon-video-gen)"],
+        ["var(--lw-icon-image)", "var(--lw-icon-image-gen)", "var(--lw-node-text)", "var(--lw-icon-video-gen)", "var(--lw-icon-audio)"],
     );
 });

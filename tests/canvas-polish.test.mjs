@@ -100,7 +100,9 @@ test("node toolbar tips are short: 反推提示词 / 自定义裁剪 / 切图", 
 
 test("the DRAW price shows the ฿ unit once, without the bolt icon", () => {
     assert.doesNotMatch(bundle, /children:\[y\.jsx\(vM,\{\}\),n\.toLocaleString\(\)\]/);
-    assert.equal(bundle.split('children:[(globalThis.__lwUnit||"\\u0E3F")+n.toLocaleString()]').length - 1, 2);
+    assert.equal(bundle.split('children:[(globalThis.__lwUnit||"\\u0E3F")+n.toLocaleString()]').length - 1, 1);
+    // 2026-12-18: the prominent button puts 约 before an estimate (audio is charged on its estimated length).
+    assert.equal(bundle.split('children:[(lwApprox?"\\u7EA6 ":"")+(globalThis.__lwUnit||"\\u0E3F")+n.toLocaleString()]').length - 1, 1);
 });
 
 test("the generation toolbar never reserves room for a horizontal scrollbar", () => {
