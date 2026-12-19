@@ -9,8 +9,9 @@ import { cleanClientLog } from "../account/client-log.js";
 const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta.url), "utf8");
 const server = await readFile(new URL("../local-preview-server.mjs", import.meta.url), "utf8");
 
-test("opening a project creates the video folders too", () => {
-    assert.match(bundle, /for\(const lwDir of\["\\u751F\\u6210\\u89C6\\u9891","\\u4E0A\\u4F20\\u89C6\\u9891","\\u751F\\u6210\\u97F3\\u9891","\\u4E0A\\u4F20\\u97F3\\u9891"\]\)await Q\.getDirectoryHandle\(lwDir,\{create:!0\}\)\.catch\(\(\)=>\{\}\)/);
+test("video and audio folders are made when the first file is saved into them (see project-folders.test.mjs)", () => {
+    assert.match(bundle, /i=await e\.root\.getDirectoryHandle\(a,\{create:!0\}\)/);
+    assert.doesNotMatch(bundle, /getDirectoryHandle\(lwDir,\{create:!0\}\)/);
 });
 
 test("a finished video the browser cannot download is fetched through our server", () => {
