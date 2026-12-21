@@ -92,11 +92,11 @@ export function grsaiGptQuality(config) {
 }
 
 export function grsaiImagePrice(config) {
-    // Display convention retained from the app: 10,000 credits = one price unit.
-    // GPT image 2.6: Flare 2,000 / Sunburst 2,400 credits per call, any resolution or quality.
+    // 10,000 credits = ¥1 (¥10 base top-up = 100,000 credits).
+    // Nano Banana Pro: 1,800 credits; GPT image 2.6: Flare 2,600 / Sunburst 2,800 credits per call.
     const model = grsaiModel(config);
-    if (model === "gpt-image-2.6") return grsaiGpt26Variant(config) === "sunburst" ? 0.24 : 0.2;
-    return model === "nano-banana-2.1" ? 0.12 : model === "gpt-image-2-vip" ? 0.2 : 0.18;
+    if (model === "gpt-image-2.6") return grsaiGpt26Variant(config) === "sunburst" ? 0.28 : 0.26;
+    return model === "nano-banana-2.1" ? 0.12 : model === "gpt-image-2-vip" ? 0.26 : 0.18;
 }
 
 export function grsaiImageRequestSpec(config, prompt, imageUrls = []) {

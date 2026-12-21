@@ -20,7 +20,7 @@ test("no served or server file knows the removed channel", async () => {
 
 test("four channels remain, numbered 1-4", async () => {
     const { CHANNELS, CHANNEL_LABELS } = await import("../account/channels.js");
-    assert.deepEqual(CHANNELS.map((c) => c.id), ["tudou", "apimart", "runninghub", "grsai"]);
+    assert.deepEqual(CHANNELS.map((c) => c.id), ["tudou", "apimart", "grsai", "runninghub"]);
     assert.deepEqual(Object.values(CHANNEL_LABELS), ["渠道 1", "渠道 2", "渠道 3", "渠道 4"]);
 });
 

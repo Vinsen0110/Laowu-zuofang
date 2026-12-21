@@ -15,14 +15,14 @@ export const CHANNELS = [
     // (sent as New-Api-User); without them only the key's quota is known.
     { id: "tudou", name: "土豆", unit: "¥", topupUrl: "https://api.ai-tudou.net/wallet", models: ["nano-banana-3", "nano-banana-pro", "gpt-image-2.6", "gemini-3.8-flash"], extraKey: "系统访问令牌（查账户余额用，可选）", extraKeyHint: "在土豆控制台：右上头像 → 个人设置 → 安全 → Access Token 生成。不是 sk- 开头的 API Key；重新生成后旧令牌失效，要回来重填。", accountIdLabel: "土豆用户 ID（数字，和令牌一起用）" },
     { id: "apimart", name: "APIMart", unit: "$", topupUrl: "https://apimart.ai/zh/billing", models: [...APIMART_IMAGE_MODELS, ...APIMART_TEXT_MODELS, ...APIMART_VIDEO_MODELS, ...APIMART_AUDIO_MODELS] },
+    { id: "grsai", name: "Grsai", unit: "¥", topupUrl: "https://grsai.com/zh/dashboard/billing", models: [...GRSAI_IMAGE_MODELS], extraKey: "账户 Token（查账户总余额用，可选）" },
     { id: "runninghub", name: "RunningHub", unit: "$", topupUrl: "https://www.runninghub.ai/vip-rights/4", models: [...RUNNINGHUB_IMAGE_MODELS] },
-    { id: "grsai", name: "Grsai", unit: "$", topupUrl: "https://grsai.com/zh/dashboard/billing", models: [...GRSAI_IMAGE_MODELS], extraKey: "账户 Token（查账户总余额用，可选）" },
 ];
 
 const CHANNEL_IDS = new Set(CHANNELS.map((c) => c.id));
 
 // What users see in the canvas for each site (see display-order.js).
-export const CHANNEL_LABELS = { tudou: "渠道 1", apimart: "渠道 2", runninghub: "渠道 3", grsai: "渠道 4" };
+export const CHANNEL_LABELS = { tudou: "渠道 1", apimart: "渠道 2", grsai: "渠道 3", runninghub: "渠道 4" };
 
 export const CHANNEL_SCHEMA = `
 CREATE TABLE IF NOT EXISTS lw_channels (

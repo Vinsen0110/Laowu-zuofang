@@ -469,10 +469,29 @@ button.lw-gate-face:hover{transform:scale(1.04)}
     render();
   }
 
+  const FX_STORAGE_KEY = "vinsen-canvas-price-fx-rate";
+  const DEFAULT_FX_RATE = 6.7;
+  function siteFxRate() {
+    try {
+      const n = Number.parseFloat(localStorage.getItem(FX_STORAGE_KEY));
+      if (Number.isFinite(n) && n > 0) return n;
+    } catch (_) {}
+    return DEFAULT_FX_RATE;
+  }
+
   function siteBalanceText(b) {
     if (b.balance === undefined || b.balance === null) return "--";
     if (b.balance < 0) return "无限";
-    return `${b.unit || "$"}${Number(b.balance).toFixed(2)}`;
+    const n = Number(b.balance);
+    const cny = b.unit === "$" ? n * siteFxRate() : n;
+    return `¥${cny.toFixed(2)}`;
+  }
+
+  function siteBalanceHint(b) {
+    const raw = b.unit === "$" && b.balance !== undefined && b.balance !== null && b.balance >= 0
+      ? `原余额 $${Number(b.balance).toFixed(2)}（按汇率 ${siteFxRate()} 折算）`
+      : "";
+    return [raw, b.message || b.detail || ""].filter(Boolean).join(" · ");
   }
 
   // A channel switched off on the admin page drops out of the balance list too.
@@ -482,7 +501,7 @@ button.lw-gate-face:hover{transform:scale(1.04)}
 
   function siteBalancesInline() {
     if (!siteBalances) return `<span class="lw-acct-sites-loading">站点余额…</span>`;
-    return shownBalances().map((b) => `<span class="lw-acct-site ${b.status === "low" ? "is-low" : ""}" title="${esc(b.message || b.detail || "")}">${esc(SITE_SHORT[b.id] || b.name)} <b>${esc(siteBalanceText(b))}</b></span>`).join("");
+    return shownBalances().map((b) => `<span class="lw-acct-site ${b.status === "low" ? "is-low" : ""}" title="${esc(siteBalanceHint(b))}">${esc(SITE_SHORT[b.id] || b.name)} <b>${esc(siteBalanceText(b))}</b></span>`).join("");
   }
 
   // Admin canvas: one site per row under the avatar, right-aligned; each row opens that site's top-up page.
@@ -491,7 +510,7 @@ button.lw-gate-face:hover{transform:scale(1.04)}
     return `<div class="lw-acct-sitestack" aria-label="站点余额">${shownBalances().map((b) => {
       const label = `<span class="lw-acct-siterow-name">${esc(SITE_SHORT[b.id] || b.name)}</span><b data-roll="site:${esc(b.id)}">${esc(siteBalanceText(b))}</b>`;
       const cls = `lw-acct-siterow ${b.status === "low" ? "is-low" : ""} ${b.status === "error" ? "is-error" : ""}`;
-      const title = esc(b.message || b.detail || "");
+      const title = esc(siteBalanceHint(b));
       return b.topupUrl
         ? `<a class="${cls}" href="${esc(b.topupUrl)}" target="_blank" rel="noopener noreferrer" title="${title || "去充值"}">${label}</a>`
         : `<span class="${cls}" title="${title}">${label}</span>`;
@@ -1437,6 +1456,9 @@ button.lw-gate-face:hover{transform:scale(1.04)}
     });
     new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
     window.addEventListener("resize", schedule);
+    const onFxChange = () => { if (user?.role === "admin" && siteBalances) render(); };
+    window.addEventListener("laowu-fx-rate", onFxChange);
+    window.addEventListener("storage", (e) => { if (!e.key || e.key === FX_STORAGE_KEY) onFxChange(); });
     render();
     refresh();
   }

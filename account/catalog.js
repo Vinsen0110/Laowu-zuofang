@@ -152,7 +152,7 @@ export function priceCatalog() {
     if (cached) return cached;
     const seen = new Set();
     // Admin-only models (GPT official: Mart 2.6) are free for the admin and closed to users, so they are not priced.
-    cached = [...tudouRows(), ...apimartRows(), ...runningHubRows(), ...grsaiRows(), ...textRows()].filter((r) => {
+    cached = [...tudouRows(), ...apimartRows(), ...grsaiRows(), ...runningHubRows(), ...textRows()].filter((r) => {
         if (isAdminOnlyModel(r.channel, r.model)) return false;
         const key = `${r.channel}|${r.model}|${r.spec}`;
         if (seen.has(key)) return false;
