@@ -28,6 +28,7 @@ const DISPLAY_NAME_MAP = new Map([
   ["kling-v4.5-preview", "Kling 4.5 Preview"],
   ["happywan-prime", "HappyWan Prime"],
   ["happywan", "HappyWan"],
+  ["seed-audio-1.5", "Seed Audio 1.5"],
 ]);
 const DISPLAY_ICON_MAP = new Map([
   ["gemini-3.7-flash", "./icons/gemini.svg"],
@@ -37,6 +38,8 @@ const DISPLAY_ICON_MAP = new Map([
   ["gpt-6.2-sol", "./icons/openai.svg"],
   ["deepseek", "./icons/deepseek.svg"],
   ["seedance", "./icons/bytedance.svg"],
+  ["seed-audio", "./icons/bytedance.svg"],
+  ["seed audio", "./icons/bytedance.svg"],
   ["minimax", "./icons/minimax.svg"],
   ["magi", "./icons/sand.svg"],
   ["muse", "./icons/meta.svg"],

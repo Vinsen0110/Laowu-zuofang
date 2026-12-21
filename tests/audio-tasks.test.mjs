@@ -259,3 +259,60 @@ test("老屋 Agent knows 分轨 / 翻配 / 我的音色 and checks what each nee
     assert.match(agent, /await refreshVoices\(\);\n\s+user\.context = /);
     assert.match(agent, /AI 生成的声音存不了/);
 });
+
+test("lwPlaceAudioExtras avoids overlapping existing nodes below and to the right of the audio node", async () => {
+    const vm = await import("node:vm");
+    const start = bundle.indexOf("function lwFreeAudioSpot(");
+    const end = bundle.indexOf("function lke(", start);
+    const existing = [
+        { id: "a0", type: "audio", position: { x: 100, y: 100 }, width: 320, height: 140 },
+        // Occupies the default track slot directly below a0
+        { id: "block-below", type: "audio", position: { x: 100, y: 280 }, width: 320, height: 140 },
+        // Occupies the default video slot directly to the right of a0
+        { id: "block-right", type: "video", position: { x: 516, y: 100 }, width: 360, height: 220 },
+    ];
+    let addedNodes = [];
+    let addedLinks = [];
+    let seq = 0;
+    const ctx = {
+        Ne: { Audio: "audio", Video: "video", Text: "text" },
+        da: "success",
+        cn: () => `id-${++seq}`,
+        IA: (type) => (type === "audio" ? { width: 320, height: 140 } : type === "video" ? { width: 360, height: 220 } : { width: 300, height: 180 }),
+        zc: (type, center, meta) => {
+            const s = ctx.IA(type);
+            return { id: `n-${++seq}`, type, position: { x: center.x - s.width / 2, y: center.y - s.height / 2 }, width: s.width, height: s.height, metadata: meta };
+        },
+        og: (k) => ({ content: k.url || "" }),
+        rg: (v) => ({ content: v.url || "" }),
+        globalThis: {
+            __lwCanvasApi: {
+                nodes: () => existing,
+                addNodes: (nodes, links) => { addedNodes = nodes; addedLinks = links; },
+            },
+        },
+    };
+    const lwPlaceAudioExtras = vm.runInNewContext(`${bundle.slice(start, end)};lwPlaceAudioExtras`, ctx);
+    lwPlaceAudioExtras("a0", {
+        lwExtras: {
+            task: "dubbing",
+            tracks: [{ url: "t2.mp3", lwLabel: "背景音乐" }],
+            video: { url: "dub.mp4" },
+            subtitles: ["1\n00:00:00,000 --> 00:00:02,000\nHello"],
+        },
+    });
+    assert.equal(addedNodes.length, 3);
+    assert.equal(addedLinks.length, 3);
+    const all = [...existing, ...addedNodes];
+    for (let i = 0; i < all.length; i += 1) {
+        for (let j = i + 1; j < all.length; j += 1) {
+            const a = all[i], b = all[j];
+            const separated =
+                a.position.x + a.width + 24 <= b.position.x ||
+                b.position.x + b.width + 24 <= a.position.x ||
+                a.position.y + a.height + 24 <= b.position.y ||
+                b.position.y + b.height + 24 <= a.position.y;
+            assert.ok(separated, `nodes ${a.id} and ${b.id} overlap`);
+        }
+    }
+});

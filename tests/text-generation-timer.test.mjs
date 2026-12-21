@@ -11,7 +11,7 @@ test("text nodes show the generation timer once they have a start time", () => {
 test("first runs and retries record when text generation started and how long it took", () => {
     assert.match(bundle, /textStartedAt=new Date\(\)\.toISOString\(\);_\(sr=>sr\.map\(wn=>Vo\.includes\(wn\.id\)\?\{\.\.\.wn,metadata:\{\.\.\.wn\.metadata,generationStartedAt:textStartedAt/);
     assert.equal((bundle.match(/status:da,\.\.\.Y0\(textStartedAt\)/g) || []).length, 2);
-    assert.match(bundle, /O\.type===Ne\.Image\|\|O\.type===Ne\.Text\|\|O\.type===Ne\.Video\?\{generationStartedAt:retryStartedAt/);
+    assert.match(bundle, /O\.type===Ne\.Image\|\|O\.type===Ne\.Text\|\|O\.type===Ne\.Video\|\|O\.type===Ne\.Audio\?\{generationStartedAt:retryStartedAt/);
     assert.match(bundle, /content:zr\|\|yr,prompt:gt,status:da,\.\.\.Y0\(retryStartedAt\)/);
 });
 

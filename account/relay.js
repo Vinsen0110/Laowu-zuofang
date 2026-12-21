@@ -516,6 +516,16 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
             throw new AccountError(400, "video_refs_off", "暂不支持参考视频和参考音频，请只连接图片");
         }
         const isAdmin = user.role === "admin";
+        const sourceTaskId = typeof payload?.extend_from_task_id === "string" ? payload.extend_from_task_id.trim() : "";
+        if (!isAdmin && sourceTaskId) {
+            const owned = await db.query(
+                `SELECT 1 FROM lw_tasks WHERE channel = $1 AND task_id = $2 AND user_id = $3 LIMIT 1`,
+                [channel, sourceTaskId, user.id],
+            );
+            if (!owned[0]) {
+                throw new AccountError(403, "not_your_task", "只能续拍或修改自己生成的视频");
+            }
+        }
         if (!isAdmin && isAdminOnlyModel(channel, model)) {
             throw new AccountError(403, "admin_only", "官方模式仅管理员可用，请切换到固定模式");
         }
