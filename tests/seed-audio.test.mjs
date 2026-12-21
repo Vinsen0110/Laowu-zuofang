@@ -14,7 +14,7 @@ import { relay } from "../account/relay.js";
 import { adjustBalance, ledger, login, register, userFromSession } from "../account/service.js";
 import { recordTask, resultSeconds, settleTask } from "../account/tasks.js";
 import {
-    apiMartAudioPrice, apiMartAudioPrompt, apiMartAudioRequestSpec, isApiMartAudioModel, queryApiMartAudio, runApiMartAudioGeneration,
+    apiMartAudioPrice, apiMartAudioPrompt, apiMartAudioRequestSpec, apiMartAudioTask, apiMartAudioTaskPrice, isApiMartAudioModel, queryApiMartAudio, runApiMartAudioGeneration,
 } from "../apimart-api.js";
 
 const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta.url), "utf8");
@@ -173,7 +173,7 @@ test("canvas: an audio node submits through Seed Audio, keeps the task id, and i
     assert.equal((bundle.match(/onSubmitted:lwTask=>lwMarkAudioTask\((Mn|O\.id),lwTask\)/g) || []).length, 2);
     assert.match(bundle, /globalThis\.__lwMarkAudioTask=\(lwId,lwTask\)=>/);
     assert.match(bundle, /function lwResumableAudioTask\(e\)\{const t=e\?\.metadata\?\.audioPendingTask;if\(e\?\.type!==Ne\.Audio\|\|!t\?\.id\)return null;/);
-    assert.match(bundle, /lwSaved=await martAudioSave\(await waitApiMartAudio\(lwSe,lwAud\.id,\{signal:lwCtl\.signal\}\),lwSe,\{signal:lwCtl\.signal\}\)/);
+    assert.match(bundle, /lwSaved=await martAudioFinish\(await waitApiMartAudio\(lwSe,lwAud\.id,\{signal:lwCtl\.signal\}\),lwSe,\{signal:lwCtl\.signal\},apiMartAudioTask\(lwBase\)\)/);
     // The result link only lasts 3 days, so it is downloaded into the project at once.
     assert.match(bundle, /async function martAudioSave\(e,t,n\)\{let r=null;try\{const o=await fetch\(e\.url/);
     // New 音频生成 nodes start on Seed Audio, length auto, MP3.
@@ -185,7 +185,7 @@ test("canvas: the toolbar says how it is charged, and the price on the button is
     assert.ok(bundle.includes("`按实际生成的秒数扣费：点生成时先按台词估算 ${lwSecs} 秒，做完后多退少补`"));
     assert.match(bundle, /y\.jsx\(gX,\{isRunning:n,canSubmit:r,credits:lwCredits,billingHint:lwHint,approx:!0,onGenerate:l,onStop:d,prominent:!0,kind:"audio"\}\)/);
     assert.match(bundle, /lwKind==="audio"\?"lw-gen-audio"/);
-    assert.match(bundle, /function martAudioCredits\(e,t,n,lwMs=0\)\{try\{if\(globalThis\.__lwIsAdmin===true\)return Number\(\(apiMartAudioPrice\(e\)\*lwAudioSeconds\(e,t,n,lwMs\)\)\.toFixed\(4\)\)/);
+    assert.match(bundle, /function martAudioCredits\(e,t,n,lwMs=0\)\{try\{if\(globalThis\.__lwIsAdmin===true\)\{const lwTask=apiMartAudioTask\(e\),lwRate=lwTask==="generate"\?apiMartAudioPrice\(e\):apiMartAudioTaskPrice\(lwTask\);return Number\(\(lwRate\*lwAudioSeconds\(e,t,n,lwMs\)\)\.toFixed\(4\)\)\}/);
 });
 
 test("canvas: the 教程 button explains the time marks and can put an example in the box", () => {
@@ -223,4 +223,54 @@ test("the voice button only says 已配置 / 未配置; the full description is 
     const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta.url), "utf8");
     assert.match(bundle, /lwSummary=lwTouched\?"已配置":"未配置"/);
     assert.match(bundle, /"aria-label":"声音","aria-expanded":r,title:lwVoiceTitle,/);
+});
+
+test("canvas: the audio toolbar has a two-level vendor → model selector (ByteDance → Seed Audio 1.5)", async () => {
+    const displayNames = await readFile(new URL("../display-model-names.js", import.meta.url), "utf8");
+    const theme = await readFile(new URL("../theme.css", import.meta.url), "utf8");
+    // MartAudioBar puts the shared two-level picker (uke, capability="audio") before the job dropdown.
+    assert.ok(bundle.includes('children:[y.jsx(uke,{config:t,value:t.model,onChange:k=>a(e.id,{model:k}),onMissingConfig:i,onOpenChange:f,capability:"audio"}),y.jsx(n$,{value:lwJob,items:MART_AUDIO_TASK_ITEMS,'));
+    // uke marks audio menus, widens the vendor column to 138px for ByteDance, and falls back to an audio empty label.
+    assert.ok(bundle.includes('"data-audio-menu":lwCap==="audio"?"true":void 0'));
+    assert.ok(bundle.includes('style:lwCap==="video"||lwCap==="audio"?{gridTemplateColumns:"138px 1fr"}:void 0'));
+    assert.ok(bundle.includes('lwCap==="audio"?"\\u6682\\u65e0\\u53ef\\u9009\\u97f3\\u9891\\u6a21\\u578b"'));
+    // Seed Audio 1.5 groups under ByteDance with its icon and shows "Seed Audio 1.5" in the second level.
+    assert.match(bundle, /r\.includes\("seed-audio"\)\|\|r\.includes\("doubao"\)\?"ByteDance"/);
+    assert.match(bundle, /e==="ByteDance"\?y\.jsx\("img",\{src:"\.\/icons\/bytedance\.svg"/);
+    assert.match(bundle, /isApiMartAudioModel\(pr\(t\)\)\?apiMartAudioModelLabel\(pr\(t\)\)/);
+    assert.ok(theme.includes('.canvas-model-menu[data-audio-menu="true"]'));
+    assert.match(displayNames, /\["seed-audio-1\.5",\s*"Seed Audio 1\.5"\]/);
+    assert.match(displayNames, /\["seed-audio",\s*"\.\/icons\/bytedance\.svg"\]/);
+});
+
+test("canvas: admin audio button cost matches generate / separate / dubbing, and refresh resume checks forStart and places extras", async () => {
+    const vm = await import("node:vm");
+    const creditsStart = bundle.indexOf("function martAudioCredits(");
+    const creditsEnd = bundle.indexOf("function lwAudioClock(", creditsStart);
+    const ctx = {
+        globalThis: { __lwIsAdmin: true },
+        apiMartAudioTask,
+        apiMartAudioPrice,
+        apiMartAudioTaskPrice,
+        lwAudioSeconds,
+        lwAudioSellPrice,
+    };
+    const martAudioCredits = vm.runInNewContext(`${bundle.slice(creditsStart, creditsEnd)};martAudioCredits`, ctx);
+    // 10 s input: generate ([0s:10s] -> 12 s × $0.0025), separate (30 s × $0.000834), dubbing (10 s × $0.01).
+    assert.equal(martAudioCredits({ model: "apimart::seed-audio-1.5", audioTask: "generate" }, "[0s:10s]你好", 0, 0), 0.03);
+    assert.equal(martAudioCredits({ model: "apimart::seed-audio-1.5", audioTask: "separate" }, "", 0, 10000), 0.025);
+    assert.equal(martAudioCredits({ model: "apimart::seed-audio-1.5", audioTask: "dubbing" }, "", 0, 10000), 0.1);
+    // Refresh resume: stale forStart is ignored; matching or legacy (no forStart) resumes; extras are placed.
+    const resStart = bundle.indexOf("function lwResumableAudioTask(");
+    const resEnd = bundle.indexOf("function lwMarkImageTask(", resStart);
+    const lwResumableAudioTask = vm.runInNewContext(`${bundle.slice(resStart, resEnd)};lwResumableAudioTask`, {
+        Ne: { Audio: "audio" },
+        LW_IMAGE_TASK_RESUME_MS: 24 * 60 * 60 * 1000,
+    });
+    const now = new Date().toISOString();
+    assert.equal(lwResumableAudioTask({ type: "audio", metadata: { generationStartedAt: "t2", audioPendingTask: { id: "a1", forStart: "t1", submittedAt: now } } }), null);
+    assert.equal(lwResumableAudioTask({ type: "audio", metadata: { generationStartedAt: "t2", audioPendingTask: { id: "a2", forStart: "t2", submittedAt: now } } })?.id, "a2");
+    assert.equal(lwResumableAudioTask({ type: "audio", metadata: { generationStartedAt: "t2", audioPendingTask: { id: "a3", submittedAt: now } } })?.id, "a3");
+    assert.match(bundle, /setTimeout\(\(\)=>lwPlaceAudioExtras\(n\.id,lwSaved\),0\)/);
+    assert.match(bundle, /audioPendingTask:\{id:String\(lwTask\.id\),forStart:x\.metadata\?\.generationStartedAt/);
 });

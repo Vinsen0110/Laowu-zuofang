@@ -153,14 +153,14 @@ test("canvas bundle exposes the live canvas billing calculator", async () => {
   assert.match(bundle, /__vinsenCanvasConfigGetter/);
 });
 
-test("v2.8 notes and version tags (project folders made when used, Agent how-tos)", () => {
+test("v2.9 notes and version tags (audio toolbar model selector, extras collision/resume, project cache cleanup)", () => {
   const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-  assert.equal(block.version, "v2.8");
-  assert.equal(block.for, "index-B2KJ37fm.js?v=20261219-v28-01");
+  assert.equal(block.version, "v2.9");
+  assert.equal(block.for, "index-B2KJ37fm.js?v=20261221-v29-02");
   assert.ok(html.includes(`./assets/${block.for}"`), "the notes name the bundle the page loads");
   assert.equal(block.items.length, 2);
-  assert.match(block.items[0], /^调整：新建工程不再一下子建好一堆空文件夹/);
-  assert.match(block.items[1], /^新增：老屋 Agent 能按你的需求一步步教怎么做/);
+  assert.match(block.items[0], /^优化：「音频生成」工具栏左侧加上模型选择框/);
+  assert.match(block.items[1], /^修复：音频「分轨」「翻配」生成的新节点自动避开旁边已有节点不再重叠/);
   assert.doesNotMatch(block.items.join(""), /土豆|tudou|apimart|mart|runninghub|grsai/i);
   assert.match(html, /canvas-price-table\.js\?v=20261218-v27-01/);
   assert.match(html, /canvas-layout\.js\?v=20261217-v23-01/);

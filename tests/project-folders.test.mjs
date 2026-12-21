@@ -30,3 +30,9 @@ test("only empty media folders of our own are tidied away", async () => {
     });
     assert.deepEqual(removed.sort(), ["上传图", "上传视频", "附件"].sort());
 });
+
+test("opening a project clears old undo history and triggers browser image/media cache cleanup", () => {
+    assert.match(bundle, /vn\.current=nt,Jr\.current=tt\.connections\|\|\[\],oo\.current=new Set,m\.current=\{past:\[\],future:\[\]\},h\.current=\{nodes:nt,connections:tt\.connections\|\|\[\],backgroundMode:"blank",showImageInfo:tt\.showImageInfo\|\|!1\},ye\(new Set\),ve\(null\),ln\(null\),mc\(\{canUndo:!1,canRedo:!1\}\),I\(a,\{nodes:nt,/);
+    assert.match(bundle, /lt\(!0\),F\(\),e\.success\(Mt\?/);
+    assert.match(bundle, /\},\[e,a,Ep,zs,Z\.height,Z\.width,I,Me,F\]\),Ah=c\.useCallback/);
+});

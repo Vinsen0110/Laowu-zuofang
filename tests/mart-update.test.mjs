@@ -167,3 +167,34 @@ test("HappyWan: 自动 length, watermark, and the last frame on every result", (
     assert.deepEqual([d.count, d.settleByCost], [45, true]);
     assert.deepEqual([apiMartVideoOptions("happywan").autoSeconds, apiMartVideoOptions("happywan").watermark, apiMartVideoOptions("muse-video-ext").autoSeconds], [true, true, false]);
 });
+
+test("relay: extend_from_task_id only lets a user reuse their own video task (admins unrestricted)", async () => {
+    await savePrice(db, { channel: "apimart", model: "muse-video-ext", spec: "720p", price: "0.2" });
+    await register(db, { email: "other@test.com", password: "password123" });
+    const { token: otherToken } = await login(db, { email: "other@test.com", password: "password123" });
+    const other = await userFromSession(db, otherToken);
+    await adjustBalance(db, other.id, 10000, { kind: "admin", note: "test" });
+    // buyer generates a Muse video and gets task_id "muse-own"
+    const first = spec({ model: "muse-video-ext", videoSeconds: 4 }, "海边日落");
+    await (await relay(db, buyer, req(VIDEO, first), { fetchImpl: async () => Response.json({ code: 200, data: [{ task_id: "muse-own" }] }) })).text();
+    // buyer extending their own task succeeds
+    const ext = spec({ model: "muse-video-ext", videoRefMode: "extend", videoSeconds: 4 }, "继续往前走", [], { sourceTaskId: "muse-own" });
+    const ownRes = await relay(db, buyer, req(VIDEO, ext), { fetchImpl: async () => Response.json({ code: 200, data: [{ task_id: "muse-own-2" }] }) });
+    assert.equal(ownRes.status, 200);
+    // another normal user trying to extend buyer's task (or an unknown task) is rejected before charging or calling upstream
+    let upstreamCalls = 0;
+    const otherBefore = (await userFromSession(db, otherToken)).balanceMilli;
+    await assert.rejects(
+        relay(db, other, req(VIDEO, ext), { fetchImpl: async () => { upstreamCalls += 1; return Response.json({}); } }),
+        /只能续拍或修改自己生成的视频/,
+    );
+    await assert.rejects(
+        relay(db, other, req(VIDEO, spec({ model: "muse-video-ext", videoRefMode: "extend", videoSeconds: 4 }, "x", [], { sourceTaskId: "unknown-id" })), { fetchImpl: async () => { upstreamCalls += 1; return Response.json({}); } }),
+        /只能续拍或修改自己生成的视频/,
+    );
+    assert.equal(upstreamCalls, 0);
+    assert.equal((await userFromSession(db, otherToken)).balanceMilli, otherBefore);
+    // admin can still extend without being blocked
+    const adminRes = await relay(db, { ...other, role: "admin" }, req(VIDEO, ext), { fetchImpl: async () => Response.json({ code: 200, data: [{ task_id: "muse-adm" }] }) });
+    assert.equal(adminRes.status, 200);
+});
