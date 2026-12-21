@@ -651,8 +651,8 @@ label.check-field input:focus-visible+.sw{outline:2px solid var(--brand);outline
   const adj = { amount: "", note: "" };
   let noteDraft = null; // the user note being typed in the drawer; null shows the saved one
 
-  const COLS = ["tudou", "apimart", "runninghub", "grsai"];
-  const CHANNEL_NAME = { tudou: "渠道 1", apimart: "渠道 2", runninghub: "渠道 3", grsai: "渠道 4" };
+  const COLS = ["tudou", "apimart", "grsai", "runninghub"];
+  const CHANNEL_NAME = { tudou: "渠道 1", apimart: "渠道 2", grsai: "渠道 3", runninghub: "渠道 4" };
   const chName = (id) => channels.find((c) => c.id === id)?.name || id;
   const chEnabled = (id) => channels.find((c) => c.id === id)?.enabled !== false;
   const nick = (u) => u.customName || u.username.split("@")[0];
@@ -663,7 +663,8 @@ label.check-field input:focus-visible+.sw{outline:2px solid var(--brand);outline
   const userById = (id) => allUsers.find((u) => u.id === id) || users.find((u) => u.id === id);
   const priceKey = (r) => `${r.channel}|${r.model}|${r.spec}`;
   const savedPrice = (r) => prices.find((p) => priceKey(p) === priceKey(r));
-  const fmtBal = (b, unit) => b == null ? "--" : b < 0 ? "无限" : unit + Number(b).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fxRate = () => { try { const n = Number.parseFloat(localStorage.getItem("vinsen-canvas-price-fx-rate")); if (Number.isFinite(n) && n > 0) return n; } catch (_) {} return fx; };
+  const fmtBal = (b, unit) => b == null ? "--" : b < 0 ? "无限" : "¥" + (Number(b) * (unit === "$" ? fxRate() : 1)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   const svg = (d, size = 15) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON = {
@@ -858,7 +859,7 @@ label.check-field input:focus-visible+.sw{outline:2px solid var(--brand);outline
   }
 
   // ---------- overview ----------
-  function fuelMeter(balance, threshold, enabled, state) {
+  function fuelMeter(balance, threshold, enabled, state, unit = "") {
     const segs = 20;
     const full = Math.max(Number(threshold) * 4, 1);
     const ratio = !enabled || balance == null ? 0 : balance < 0 ? 1 : Math.max(0, Math.min(1, balance / full));
@@ -868,7 +869,7 @@ label.check-field input:focus-visible+.sw{outline:2px solid var(--brand);outline
     for (let i = 0; i < segs; i++) {
       html += `<i class="${i < filled ? "is-on" : ""}${i === markIdx ? " is-mark" : ""}"></i>`;
     }
-    return `<div class="fuel-wrap"><div class="fuel" aria-hidden="true">${html}</div><div class="fuel-meta"><span>${state === "no_key" ? "未填密钥" : threshold ? `预警 ${threshold}` : "无预警线"}</span><span>${balance != null && balance < 0 ? "无限" : `${Math.round(ratio * 100)}%`}</span></div></div>`;
+    return `<div class="fuel-wrap"><div class="fuel" aria-hidden="true">${html}</div><div class="fuel-meta"><span>${state === "no_key" ? "未填密钥" : threshold ? `预警 ${unit}${threshold}` : "无预警线"}</span><span>${balance != null && balance < 0 ? "无限" : `${Math.round(ratio * 100)}%`}</span></div></div>`;
   }
 
   function channelRunwayRow(c) {
@@ -882,13 +883,16 @@ label.check-field input:focus-visible+.sw{outline:2px solid var(--brand);outline
     const off = c.enabled === false;
     const note = state === "no_key" ? "还没有填写 API Key"
       : state === "error" ? (b?.message || "查询失败")
-      : [b?.detail, threshold ? `提醒线 ${c.unit}${threshold}` : ""].filter(Boolean).join(" · ") || "运行中";
+      : [c.unit === "$" && balance != null && balance >= 0 ? `$${Number(balance).toFixed(2)}` : "", b?.detail, threshold ? `提醒线 ${c.unit}${threshold}` : ""].filter(Boolean).join(" · ") || "运行中";
+    const noteTitle = state !== "no_key" && state !== "error" && c.unit === "$" && balance != null && balance >= 0
+      ? [`原余额 $${Number(balance).toFixed(2)}（按汇率 ${fxRate()} 折算）`, b?.detail, threshold ? `提醒线 ${c.unit}${threshold}` : ""].filter(Boolean).join(" · ")
+      : note;
     return `<article class="ch-row" data-state="${state}" data-off="${off ? 1 : 0}">
       <div class="ch-id">
         ${chLogo(c.id)}
-        <div class="ch-title"><b>${esc(c.name)} <span class="faint" style="font-weight:450;font-size:11.5px">${esc(c.channelLabel || "")}</span></b><small title="${esc(note)}">${esc(note)}</small></div>
+        <div class="ch-title"><b>${esc(c.name)} <span class="faint" style="font-weight:450;font-size:11.5px">${esc(c.channelLabel || "")}</span></b><small title="${esc(noteTitle)}">${esc(note)}</small></div>
       </div>
-      ${fuelMeter(balance, threshold, !off && state !== "no_key", state)}
+      ${fuelMeter(balance, threshold, !off && state !== "no_key", state, c.unit)}
       <div class="ch-bal">
         <div class="val"${loading && balance == null ? "" : ` data-roll="ch:${esc(c.id)}"`}>${loading && balance == null ? '<span class="skel"></span>' : esc(fmtBal(balance, c.unit))}</div>
         <div class="st">${off ? `<span class="tag">已关闭</span>` : label ? `<span class="tag ${tag}">${label}</span>` : ""}</div>
@@ -1853,6 +1857,10 @@ label.check-field input:focus-visible+.sw{outline:2px solid var(--brand);outline
       render();
       window.scrollTo(0, 0);
     }
+  });
+
+  window.addEventListener("storage", (e) => {
+    if (!e.key || e.key === "vinsen-canvas-price-fx-rate") render();
   });
 
   load().catch((err) => { app.innerHTML = `<div class="gate panel"><p style="color:var(--bad)">${esc(err.message)}</p><p><a href="/">返回老屋作坊</a></p></div>`; });

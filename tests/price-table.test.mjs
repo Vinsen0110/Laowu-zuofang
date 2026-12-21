@@ -61,7 +61,7 @@ test("users see the channels that are switched on, numbered, with selling prices
 
 test("admins see provider names, the 官方 lines and upstream costs in US dollars where billed so", () => {
   const rows = priceRows({ admin: true });
-  assert.deepEqual([...new Set(rows.map((row) => row.site))], ["Tudou", "Mart", "RH", "Grsai"]);
+  assert.deepEqual([...new Set(rows.map((row) => row.site))], ["Tudou", "Mart", "Grsai", "RH"]);
   assert.ok(rows.some((row) => row.site === "Mart" && row.model === "Nano Banana 3" && row.variant === "官方"));
   assert.ok(rows.some((row) => row.site === "Mart" && row.model === "GPT Image 2.6" && row.variant === "官方"));
   assert.equal(rows.find((row) => row.site === "Mart").currency, "USD");
@@ -153,16 +153,15 @@ test("canvas bundle exposes the live canvas billing calculator", async () => {
   assert.match(bundle, /__vinsenCanvasConfigGetter/);
 });
 
-test("v3.0 notes and version tags (8K reference image downscale, smooth caret alignment)", () => {
+test("v3.1 notes and version tags (Grsai moved to channel 3)", () => {
   const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-  assert.equal(block.version, "v3.0");
-  assert.equal(block.for, "index-B2KJ37fm.js?v=20261221-v30-01");
+  assert.equal(block.version, "v3.1");
+  assert.equal(block.for, "index-B2KJ37fm.js?v=20261221-v31-01");
   assert.ok(html.includes(`./assets/${block.for}"`), "the notes name the bundle the page loads");
-  assert.equal(block.items.length, 2);
-  assert.match(block.items[0], /^修复：8K 等超高像素图片现在可直接作为参考图生图/);
-  assert.match(block.items[1], /^修复：反推提示词等带滚动条的输入框在打字时/);
+  assert.equal(block.items.length, 1);
+  assert.match(block.items[0], /^调整：生图站点线路顺序优化/);
   assert.doesNotMatch(block.items.join(""), /土豆|tudou|apimart|mart|runninghub|grsai/i);
-  assert.match(html, /canvas-price-table\.js\?v=20261218-v27-01/);
+  assert.match(html, /canvas-price-table\.js\?v=20261221-v31-01/);
   assert.match(html, /canvas-layout\.js\?v=20261217-v23-01/);
 });
 

@@ -195,6 +195,7 @@
     const rate = Number.parseFloat(value);
     if (!Number.isFinite(rate) || rate <= 0) return false;
     try { localStorage.setItem(FX_STORAGE_KEY, String(rate)); } catch (_) {}
+    window.dispatchEvent(new Event("laowu-fx-rate"));
     return true;
   }
 
@@ -239,8 +240,8 @@
     const isAdmin = isAdminView();
     const names = isAdmin
       ? { runninghub: "RH", apimart: "Mart", tudou: "Tudou", grsai: "Grsai" }
-      : { tudou: "渠道 1", apimart: "渠道 2", runninghub: "渠道 3", grsai: "渠道 4" };
-    const order = ["tudou", "apimart", "runninghub", "grsai"];
+      : { tudou: "渠道 1", apimart: "渠道 2", grsai: "渠道 3", runninghub: "渠道 4" };
+    const order = ["tudou", "apimart", "grsai", "runninghub"];
     channels.slice().sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider)).forEach((channel) => {
       const provider = channel.provider;
       // Channels switched off in the admin page are left out; they come back when switched on.

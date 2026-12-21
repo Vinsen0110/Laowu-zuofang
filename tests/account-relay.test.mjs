@@ -235,7 +235,8 @@ test("balance refresh can target a single site", async () => {
     } });
     assert.deepEqual(result.items.map((i) => i.id), ["apimart"]);
     assert.ok(seen.every((u) => u.includes("apimart")));
-    assert.equal((await listChannels(db)).find((c) => c.id === "runninghub").channelLabel, "渠道 3");
+    assert.equal((await listChannels(db)).find((c) => c.id === "grsai").channelLabel, "渠道 3");
+    assert.equal((await listChannels(db)).find((c) => c.id === "runninghub").channelLabel, "渠道 4");
 });
 
 test("supplier hosts stay out of request targets and errors; result links are the supplier's own", async () => {
