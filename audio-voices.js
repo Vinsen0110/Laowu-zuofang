@@ -4,7 +4,7 @@
 // shares one account (20 registrations a day), so a voice is registered when it is first used and
 // registered again from the kept recording once its reference is too old.
 
-import { readyApiMartVoice } from "./apimart-api.js?v=20261218-v27-01";
+import { readyApiMartVoice } from "./apimart-api.js?v=20261221-v30-01";
 
 export const VOICE_DIR = "我的音色";
 const LIST_FILE = "voices.json";

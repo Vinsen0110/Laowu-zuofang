@@ -37,11 +37,12 @@
 
   const raf = window.requestAnimationFrame.bind(window);
   const FIELD_TYPES = new Set(["text", "search", "url", "email", "tel", ""]);
-  const MIRROR_PROPS = ["direction", "boxSizing", "width", "height", "overflowX", "overflowY", "borderTopWidth", "borderRightWidth",
-    "borderBottomWidth", "borderLeftWidth", "borderStyle", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "fontStyle",
-    "fontVariant", "fontWeight", "fontStretch", "fontSize", "fontSizeAdjust", "lineHeight", "fontFamily", "fontFeatureSettings",
-    "fontVariationSettings", "textAlign", "textTransform", "textIndent", "textDecoration", "letterSpacing", "wordSpacing", "tabSize",
-    "whiteSpace", "wordBreak", "overflowWrap", "lineBreak"];
+  const MIRROR_PROPS = ["direction", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "fontStyle",
+    "fontVariant", "fontVariantLigatures", "fontVariantNumeric", "fontVariantEastAsian", "fontWeight", "fontStretch",
+    "fontSize", "fontSizeAdjust", "fontKerning", "fontOpticalSizing", "lineHeight", "fontFamily", "fontFeatureSettings",
+    "fontVariationSettings", "textRendering", "textAlign", "textTransform", "textIndent", "textDecoration", "letterSpacing",
+    "wordSpacing", "tabSize", "whiteSpace", "wordBreak", "overflowWrap", "lineBreak", "textSpacingTrim", "textAutospace",
+    "webkitFontSmoothing"];
   const NO_COLOR = /^(auto|transparent|rgba\(0, 0, 0, 0\))$/;
 
   const caret = document.createElement("div");
@@ -70,6 +71,31 @@
     return !c || NO_COLOR.test(c) || c === cs.color ? "" : c;
   }
 
+  function prevCodePointIndex(str, idx) {
+    if (idx >= 2) {
+      const lo = str.charCodeAt(idx - 1);
+      const hi = str.charCodeAt(idx - 2);
+      if (lo >= 0xdc00 && lo <= 0xdfff && hi >= 0xd800 && hi <= 0xdbff) return idx - 2;
+    }
+    return Math.max(0, idx - 1);
+  }
+
+  function nextCodePointIndex(str, idx) {
+    if (idx + 1 < str.length) {
+      const hi = str.charCodeAt(idx);
+      const lo = str.charCodeAt(idx + 1);
+      if (hi >= 0xd800 && hi <= 0xdbff && lo >= 0xdc00 && lo <= 0xdfff) return idx + 2;
+    }
+    return Math.min(str.length, idx + 1);
+  }
+
+  function setMirrorText(text) {
+    if (mirror._text !== text || !mirror.firstChild) {
+      mirror.textContent = text;
+      mirror._text = text;
+    }
+  }
+
   function fieldCaret(el) {
     const cs = getComputedStyle(el);
     const isInput = el.nodeName === "INPUT";
@@ -78,34 +104,96 @@
       mirror.setAttribute("aria-hidden", "true");
       document.body.appendChild(mirror);
     }
-    const s = mirror.style;
-    for (const p of MIRROR_PROPS) s[p] = cs[p];
-    s.position = "absolute";
-    s.visibility = "hidden";
-    s.top = "0";
-    s.left = "-99999px";
-    s.whiteSpace = isInput ? "pre" : "pre-wrap";
-    if (!isInput) s.overflowWrap = cs.overflowWrap === "normal" ? "break-word" : cs.overflowWrap;
-    s.overflowY = !isInput && el.scrollHeight > el.clientHeight ? "scroll" : "hidden";
-    s.overflowX = "hidden";
-    if (isInput) s.height = "auto";
-    const pos = el.selectionEnd ?? el.value.length;
-    mirror.textContent = el.value.slice(0, pos);
-    const mark = document.createElement("span");
-    // One character (not the rest of the text), so its height is one line, not every line after the caret.
-    const next = el.value.charAt(pos);
-    mark.textContent = next && next !== "\n" ? next : ".";
-    mirror.appendChild(mark);
     const bt = parseFloat(cs.borderTopWidth) || 0;
     const bl = parseFloat(cs.borderLeftWidth) || 0;
-    const lineH = mark.offsetHeight || parseFloat(cs.fontSize) * 1.3;
-    let top = mark.offsetTop + bt - el.scrollTop;
+    const br = parseFloat(cs.borderRightWidth) || 0;
+    const pl = parseFloat(cs.paddingLeft) || 0;
+    const pr = parseFloat(cs.paddingRight) || 0;
+    const rawW = parseFloat(cs.width);
+    const cssInner = Number.isFinite(rawW)
+      ? (cs.boxSizing === "border-box" ? rawW - bl - br : rawW + pl + pr)
+      : el.clientWidth;
+    const frac = Number.isFinite(cssInner) ? cssInner - Math.round(cssInner) : 0;
+    const innerW = Math.max(1, (el.clientWidth || cssInner || 1) + (el.clientWidth && Math.abs(frac) < 0.5 ? frac : 0));
+
+    const s = mirror.style;
+    for (const p of MIRROR_PROPS) {
+      if (p in cs) s[p] = cs[p];
+    }
+    s.position = "fixed";
+    s.visibility = "hidden";
+    s.pointerEvents = "none";
+    s.top = "0";
+    s.left = "0";
+    s.margin = "0";
+    s.boxSizing = "border-box";
+    s.borderStyle = "none";
+    s.borderWidth = "0";
+    s.width = `${innerW}px`;
+    s.height = "auto";
+    s.overflow = isInput ? "visible" : "hidden";
+    s.whiteSpace = isInput ? "pre" : "pre-wrap";
+    if (!isInput) s.overflowWrap = cs.overflowWrap === "normal" ? "break-word" : cs.overflowWrap;
+
+    const val = el.value || "";
+    const pos = Math.max(0, Math.min(val.length, el.selectionEnd ?? val.length));
+    const rtl = cs.direction === "rtl";
+    const defaultLineH = parseFloat(cs.lineHeight) || (parseFloat(cs.fontSize) || 14) * 1.35;
+    const range = document.createRange();
+    let dx = pl;
+    let dy = parseFloat(cs.paddingTop) || 0;
+    let lineH = defaultLineH;
+    let measured = false;
+
+    if (pos < val.length && val[pos] !== "\n") {
+      setMirrorText(val);
+      const mRect = mirror.getBoundingClientRect();
+      range.setStart(mirror.firstChild, pos);
+      range.setEnd(mirror.firstChild, nextCodePointIndex(val, pos));
+      const rects = range.getClientRects();
+      if (rects.length && rects[0].height > 0) {
+        const r = rects[0];
+        dx = (rtl ? r.right : r.left) - mRect.left;
+        dy = r.top - mRect.top;
+        lineH = r.height;
+        measured = true;
+      }
+    }
+    if (!measured && pos > 0 && val[pos - 1] !== "\n") {
+      setMirrorText(val);
+      const mRect = mirror.getBoundingClientRect();
+      range.setStart(mirror.firstChild, prevCodePointIndex(val, pos));
+      range.setEnd(mirror.firstChild, pos);
+      const rects = range.getClientRects();
+      if (rects.length && rects[rects.length - 1].height > 0) {
+        const r = rects[rects.length - 1];
+        dx = (rtl ? r.left : r.right) - mRect.left;
+        dy = r.top - mRect.top;
+        lineH = r.height;
+        measured = true;
+      }
+    }
+    if (!measured) {
+      setMirrorText(val.slice(0, pos) + "\u200b" + val.slice(pos));
+      const mRect = mirror.getBoundingClientRect();
+      range.setStart(mirror.firstChild, pos);
+      range.setEnd(mirror.firstChild, pos + 1);
+      const rects = range.getClientRects();
+      if (rects.length) {
+        const r = rects[0];
+        dx = (rtl ? r.right : r.left) - mRect.left;
+        dy = r.top - mRect.top;
+        lineH = r.height || defaultLineH;
+      }
+    }
+
+    let top = dy + bt - el.scrollTop;
     if (isInput) {
       const pt = parseFloat(cs.paddingTop) || 0;
       const pb = parseFloat(cs.paddingBottom) || 0;
       top = bt + pt + Math.max(0, (el.clientHeight - pt - pb - lineH) / 2);
     }
-    const left = mark.offsetLeft + bl - el.scrollLeft;
+    const left = dx + bl - el.scrollLeft;
     const rect = el.getBoundingClientRect();
     const scale = el.offsetWidth ? rect.width / el.offsetWidth : 1;
     return { x: rect.left + left * scale, y: rect.top + top * scale, h: lineH * scale, scale, rect };
@@ -155,7 +243,7 @@
         return hideCaret();
       }
       const r = host.getBoundingClientRect();
-      const sig = `${edits}|${host.value.length}|${host.selectionEnd}|${host.scrollTop}|${host.scrollLeft}|${r.left}|${r.top}|${r.width}|${r.height}`;
+      const sig = `${edits}|${host.value.length}|${host.selectionEnd}|${host.scrollTop}|${host.scrollLeft}|${host.clientWidth}|${host.clientHeight}|${r.left}|${r.top}|${r.width}|${r.height}`;
       if (sig === lastSig && last) return;
       lastSig = sig;
       pos = fieldCaret(host);
@@ -259,6 +347,13 @@
     nativeCaret(false);
     edits += 1;
   }, true);
+
+  const onFonts = () => {
+    lastSig = "";
+    if (host && !caretLoop) caretLoop = raf(caretTick);
+  };
+  document.fonts?.ready?.then(onFonts, () => {});
+  document.fonts?.addEventListener?.("loadingdone", onFonts);
 
   // ---------------- 设置开关（外观） ----------------
   window.lwSmoothCaret = {

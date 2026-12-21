@@ -126,7 +126,7 @@ test("image-to-image reads references inline (no 土豆 upload) only for native 
     const branch = bundle.slice(start, bundle.indexOf("if(a.apiFormat===\"gemini\")", start));
     assert.match(branch, /nativeOptions=tudouNano3NativeOptions\(h\);if\(nativeOptions\)\{const g=await tudouInlineReferences\(n,/);
     assert.match(branch, /return await submitTudouNano3Native\(h,l,g,i,o\?\.signal,o\?\.onProgress,nativeOptions\)\}const g=await Promise\.all\(n\.map\(v=>tudouReferenceSource\(/);
-    assert.match(bundle, /import\{tudouReferenceSource,tudouInlineReferences\}from"\.\.\/tudou-reference-upload\.js\?v=20261210-nano3native-01"/);
+    assert.match(bundle, /import\{tudouReferenceSource,tudouInlineReferences\}from"\.\.\/tudou-reference-upload\.js\?v=20261221-v30-01"/);
 });
 
 test("土豆香蕉 3 shows background and layers; thinking and 固定/官方 stay Mart's", () => {

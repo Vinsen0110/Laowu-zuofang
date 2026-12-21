@@ -16,6 +16,7 @@ import {
     APIMART_GPT26_SUNBURST_BACKEND_MODEL,
     APIMART_GPT26_FIXED_BACKEND_MODEL,
     APIMART_ORIGIN,
+    APIMART_REFERENCE_MAX_EDGE,
     APIMART_SITE_NAME,
     APIMART_TEXT_MODELS,
     APIMART_UPLOAD_MAX_BYTES,
@@ -26,6 +27,7 @@ import {
     fetchApiMartTokenBalance,
     fetchApiMartUserBalance,
     prepareApiMartReferenceBlob,
+    readReferenceImageDimensions,
     runApiMartImageGeneration,
     uploadApiMartReferenceBlob,
     validateApiMartNano21ReferenceBytes,
@@ -355,6 +357,96 @@ test("APIMart upload keeps small originals and compresses only an oversized requ
     assert.equal(calls[0].init.method, "POST");
     assert.equal(calls[0].init.headers.Authorization, "Bearer apimart-key");
     assert.deepEqual(Array.from(calls[0].init.body.keys()), ["file"]);
+});
+
+test("APIMart downscales 8K reference images to <= 4096px before upload and steps down to 2048px on invalid-content retry", async () => {
+    const pngBlob = (width, height) => {
+        const bytes = new Uint8Array(32);
+        bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+        bytes.set([0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52], 8);
+        const view = new DataView(bytes.buffer);
+        view.setUint32(16, width, false);
+        view.setUint32(20, height, false);
+        return new Blob([bytes], { type: "image/png" });
+    };
+    const jpegBlob = (width, height) => {
+        const bytes = new Uint8Array([
+            0xff, 0xd8,
+            0xff, 0xe0, 0x00, 0x04, 0x00, 0x00,
+            0xff, 0xc0, 0x00, 0x0b, 0x08,
+            (height >> 8) & 0xff, height & 0xff,
+            (width >> 8) & 0xff, width & 0xff,
+            0x03, 0x01, 0x11, 0x00,
+            0xff, 0xd9,
+        ]);
+        return new Blob([bytes], { type: "image/jpeg" });
+    };
+    const webpVp8xBlob = (width, height) => {
+        const bytes = new Uint8Array(32);
+        bytes.set([0x52, 0x49, 0x46, 0x46, 0x18, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50], 0);
+        bytes.set([0x56, 0x50, 0x38, 0x58], 12);
+        const w = width - 1;
+        const h = height - 1;
+        bytes[24] = w & 0xff;
+        bytes[25] = (w >> 8) & 0xff;
+        bytes[26] = (w >> 16) & 0xff;
+        bytes[27] = h & 0xff;
+        bytes[28] = (h >> 8) & 0xff;
+        bytes[29] = (h >> 16) & 0xff;
+        return new Blob([bytes], { type: "image/webp" });
+    };
+
+    assert.equal(APIMART_REFERENCE_MAX_EDGE, 4096);
+    assert.deepEqual(await readReferenceImageDimensions(pngBlob(8192, 8192)), { width: 8192, height: 8192 });
+    assert.deepEqual(await readReferenceImageDimensions(jpegBlob(22528, 2816)), { width: 22528, height: 2816 });
+    assert.deepEqual(await readReferenceImageDimensions(webpVp8xBlob(8192, 4608)), { width: 8192, height: 4608 });
+
+    // A 4K image within 20 MB stays untouched.
+    const fourK = pngBlob(4096, 4096);
+    assert.equal(await prepareApiMartReferenceBlob(fourK), fourK);
+
+    // An 8K image under 20 MB is still downscaled to 4096px before the first upload.
+    const eightK = pngBlob(8192, 8192);
+    const seen8k = [];
+    const shrunk8k = new Blob([Uint8Array.from([7, 8])], { type: "image/webp" });
+    const prepared8k = await prepareApiMartReferenceBlob(eightK, {
+        decodeImage: async () => ({ image: {}, width: 8192, height: 8192, dispose() {} }),
+        encodeImage: async (_image, width, height) => {
+            seen8k.push([width, height]);
+            return shrunk8k;
+        },
+    });
+    assert.equal(prepared8k, shrunk8k);
+    assert.deepEqual(seen8k, [[4096, 4096]]);
+
+    // An 8:1 8K JPEG (22528x2816 > WebP 16383px limit) scales straight down to 4096x512.
+    const seenWide = [];
+    await prepareApiMartReferenceBlob(jpegBlob(22528, 2816), {
+        decodeImage: async () => ({ image: {}, width: 22528, height: 2816, dispose() {} }),
+        encodeImage: async (_image, width, height) => {
+            seenWide.push([width, height]);
+            return shrunk8k;
+        },
+    });
+    assert.deepEqual(seenWide, [[4096, 512]]);
+
+    // If a 4096x4096 image is still refused with "invalid image content", retry steps it down to 2048x2048.
+    const retryDims = [];
+    let attempt = 0;
+    const retriedUrl = await uploadApiMartReferenceBlob({ baseUrl: APIMART_ORIGIN, apiKey: "apimart-key" }, fourK, {
+        decodeImage: async () => ({ image: {}, width: 4096, height: 4096, dispose() {} }),
+        encodeImage: async (_image, width, height) => {
+            retryDims.push([width, height]);
+            return shrunk8k;
+        },
+        fetchImpl: async () => {
+            attempt += 1;
+            if (attempt === 1) return jsonResponse({ error: { message: "invalid image content" } }, 400);
+            return jsonResponse({ data: { url: "https://cdn.example/retry-2k.webp" } });
+        },
+    });
+    assert.equal(retriedUrl, "https://cdn.example/retry-2k.webp");
+    assert.deepEqual(retryDims, [[2048, 2048]]);
 });
 
 test("APIMart token and user balances use their documented endpoints", async () => {
