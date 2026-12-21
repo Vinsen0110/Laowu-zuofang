@@ -3,9 +3,11 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
+    TUDOU_REFERENCE_MAX_EDGE,
     TUDOU_UPLOAD_MAX_BYTES,
     fitTudouReference,
     isTudouUploadUrl,
+    readReferenceImageDimensions,
     tudouReferenceSource,
 } from "../tudou-reference-upload.js";
 
@@ -96,6 +98,49 @@ test("the canvas sends 土豆 references through tudouReferenceSource, not Cloud
     assert.match(bundle, /withTudouReferenceAspectRatio\(a,n\),nativeOptions=tudouNano3NativeOptions\(h\);if\(nativeOptions\)\{[^]*?nativeOptions\)\}const g=await Promise\.all\(n\.map\(v=>tudouReferenceSource\(v,\{signal:o\?\.signal/);
     assert.match(bundle, /lwReferencesReady\(o\);return await submitTudouGptImages\(h,l,g,i,o\?\.signal,o\?\.onProgress\)/);
     assert.doesNotMatch(bundle, /cloudinary|tudou-reference-images|inlineTudouGeminiReferences/i);
+});
+
+test("8K references (> 4096px) are downscaled to <= 4096px even when file size is below 15 MB", async () => {
+    const pngWithSize = (width, height) => {
+        const bytes = new Uint8Array(32);
+        bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+        bytes.set([0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52], 8);
+        const view = new DataView(bytes.buffer);
+        view.setUint32(16, width, false);
+        view.setUint32(20, height, false);
+        return new Blob([bytes], { type: "image/png" });
+    };
+
+    assert.equal(TUDOU_REFERENCE_MAX_EDGE, 4096);
+    assert.deepEqual(await readReferenceImageDimensions(pngWithSize(8192, 8192)), { width: 8192, height: 8192 });
+
+    const fourK = pngWithSize(4096, 4096);
+    const keep4k = fakeCodec(() => 10);
+    assert.equal(await fitTudouReference(fourK, TUDOU_UPLOAD_MAX_BYTES, keep4k), fourK);
+    assert.deepEqual(keep4k.calls, []);
+
+    const eightK = pngWithSize(8192, 8192);
+    const calls8k = [];
+    const copy8k = await fitTudouReference(eightK, TUDOU_UPLOAD_MAX_BYTES, {
+        decodeImage: async () => ({ image: "img", width: 8192, height: 8192, dispose() {} }),
+        encodeImage: async (_image, width, height, quality) => {
+            calls8k.push([width, height, quality]);
+            return new Blob([new Uint8Array(512)], { type: "image/webp" });
+        },
+    });
+    assert.notEqual(copy8k, eightK);
+    assert.deepEqual(calls8k, [[4096, 4096, 0.95]]);
+
+    const ultraWide = { size: 22 * MB, type: "image/png" };
+    const callsWide = [];
+    await fitTudouReference(ultraWide, TUDOU_UPLOAD_MAX_BYTES, {
+        decodeImage: async () => ({ image: "img", width: 22528, height: 2816, dispose() {} }),
+        encodeImage: async (_image, width, height, quality) => {
+            callsWide.push([width, height, quality]);
+            return new Blob([new Uint8Array(512)], { type: "image/webp" });
+        },
+    });
+    assert.deepEqual(callsWide, [[4096, 512, 0.95]]);
 });
 
 test("土豆 text-model references also use 土豆 upload links instead of Cloudinary", async () => {

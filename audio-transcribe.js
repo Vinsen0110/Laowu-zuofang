@@ -4,7 +4,7 @@
 // the person can correct before 生成. Done this way the translation can be read and fixed, which
 // Mart's own 翻配 does not allow.
 
-import { transcribeApiMart } from "./apimart-api.js?v=20261218-v27-01";
+import { transcribeApiMart } from "./apimart-api.js?v=20261221-v30-01";
 
 // Whisper takes files up to 25 MB; a 16 kHz mono WAV fills that in about 13 minutes.
 export const TRANSCRIBE_MAX_SECONDS = 10 * 60;

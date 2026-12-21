@@ -79,6 +79,16 @@ test("prompt carets take the panel colour: picture pink, video blue, text green,
     assert.match(theme, /\.canvas-generation-panel\.lw-kind-video textarea \{ caret-color: var\(--lw-video-accent\) !important; \}/);
 });
 
+test("smooth caret matches textarea clientWidth and measures full text via Range without trailing-dot mirror shift", () => {
+    assert.match(caret, /const innerW = Math\.max\(1, \(el\.clientWidth \|\| cssInner \|\| 1\)/);
+    assert.match(caret, /s\.overflow = isInput \? "visible" : "hidden";/);
+    assert.match(caret, /const range = document\.createRange\(\);/);
+    assert.match(caret, /range\.getClientRects\(\)/);
+    assert.match(caret, /\$\{host\.clientWidth\}\|\$\{host\.clientHeight\}/);
+    assert.match(caret, /document\.fonts\?\.ready\?\.then\(onFonts/);
+    assert.doesNotMatch(caret, /mark\.textContent = next && next !== "\\n" \? next : "\."/);
+});
+
 test("no custom mouse cursors: the user's own system pointer is used (user decided)", async () => {
     assert.doesNotMatch(html + bundle, /canvas-cursors|lwCustomCursor|老屋鼠标指针|data-lw-cur/);
     await assert.rejects(readFile(new URL("../canvas-cursors.js", import.meta.url)));

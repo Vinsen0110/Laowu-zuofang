@@ -101,6 +101,7 @@
   · 生成失败：点节点上的「重试」；失败的钱一般会自动退回，没退回就联系管理员。
 - 用户问「更新了什么」「最近有什么新功能」时，按下面的【更新记录】回答（最新的在前，只挑用户能用到的讲，管理后台的内容不讲）；后面如果附了【最新一次更新】，以它为准、先讲它：
   【更新记录】
+  v3.0：8K 等超高像素图片可直接作为参考图生图（自动生成高清上传副本，画布原图不变）；修复反推提示词等带滚动条输入框中打字光标向右偏移一格的问题。
   v2.9：音频生成工具栏左侧加上按厂商分组的模型选择框；分轨、翻配新生成的节点自动避开已有节点不重叠，生成中刷新也能完整取回多轨、成片和字幕；打开工程自动清理浏览器旧的重复图片缓存。
   v2.8：新建工程不再一下子建一堆空文件夹，生成或上传了什么才建对应的文件夹，打开以前的工程会清掉空着的；老屋 Agent 能按需求一步步教怎么做（翻译视频、涂鸦标注改图、克隆声音等）。
   v2.7：HappyWan 可以只给尾帧，能连参考视频和录音，能改视频、续拍，时长可选「自动」，能加水印；HappyWan Prime 出 4K 和 4K HDR（最后一帧当封面）；Muse Video 2 多了首尾帧、智能帧、图生视频、视频转视频、改视频、续拍，能连视频、录音、放 PDF，能关声音；Muse Image 2 比例 1:4 到 4:1、可填精确像素、能连视频录音 PDF；连了视频的生成先估算扣费、做完多退少补。
@@ -473,7 +474,7 @@
   let audioLib = null;
   let dubbingLanguages = [];
   let myVoices = [];
-  const loadAudioLib = () => audioLib || (audioLib = Promise.all([import("./audio-voices.js?v=20261218-v27-01"), import("./apimart-api.js?v=20261218-v27-01")])
+  const loadAudioLib = () => audioLib || (audioLib = Promise.all([import("./audio-voices.js?v=20261221-v30-01"), import("./apimart-api.js?v=20261221-v30-01")])
     .then(([voices, mart]) => { dubbingLanguages = mart.APIMART_DUBBING_LANGUAGES || []; return { voices }; })
     .catch((error) => { audioLib = null; throw error; }));
   loadAudioLib().catch(() => {});
