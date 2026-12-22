@@ -12,3 +12,17 @@ test("create_node: audio-only fields a model fills in anyway do not fail a pictu
     const before = src.slice(0, src.indexOf('} else if (kind === "audio") {'));
     assert.doesNotMatch(before.slice(before.indexOf("const paramsFor")), /a\.(task|language|my_voice)\b/);
 });
+
+test("web search (12-22): GPT and Gemini search, DeepSeek does not; the Agent is told which; the relay bills each search", async () => {
+    assert.match(src, /tools: \[\{ functionDeclarations: tools \}, \{ google_search: \{\} \}\]/);
+    assert.match(src, /\{ type: "web_search" \}\] \}/);
+    assert.match(src, /const canSearch = \(model\) => model\.api === "responses" \|\| model\.api === "gemini";/);
+    assert.match(src, /step\("联网搜索", q\)/);
+    const { countWebSearches, searchMilli } = await import("../account/relay.js");
+    assert.equal(countWebSearches({ output: [{ type: "web_search_call", action: { type: "search" } }, { type: "web_search_call", action: { type: "open_page" } }, { type: "message" }] }), 1);
+    assert.equal(countWebSearches({ candidates: [{ groundingMetadata: { webSearchQueries: ["a", "b"] } }] }), 1);
+    assert.equal(countWebSearches({ candidates: [{ content: { parts: [{ text: "hi" }] } }] }), 0);
+    assert.equal(searchMilli("gpt-6.2-sol", 2), 300);
+    assert.equal(searchMilli("gemini-3.8-flash", 1), 300);
+    assert.equal(searchMilli("deepseek-v4.1-flash", 1), 0);
+});

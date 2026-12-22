@@ -22,7 +22,7 @@ test("the Agent has the canvas and video how-tos and reads the live update notes
         assert.ok(agent.includes(mode), `how-to misses ${mode}`);
     }
     assert.match(agent, /getElementById\("lw-update-notes"\)/);
-    assert.match(agent, /makeSession\(active, convo, agentSystem\(\), TOOL_DEFS\)/);
+    assert.match(agent, /makeSession\(active, convo, agentSystem\(\) \+ modelNote\(active\), TOOL_DEFS\)/);
 });
 
 test("the Agent's how-tos never name the upstream platform", async () => {
