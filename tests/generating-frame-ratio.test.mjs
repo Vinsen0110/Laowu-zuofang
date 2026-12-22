@@ -58,5 +58,14 @@ test("retry reshapes an image node the same way", () => {
     assert.deepEqual(plain(context.lwRatioResize({ position: { x: 0, y: 0 }, width: 400, height: 400 }, "auto")), {});
     const resized = plain(context.lwRatioResize({ position: { x: 0, y: 0 }, width: 400, height: 400 }, "16:9"));
     assert.ok(Math.abs(resized.width / resized.height - 16 / 9) < 0.01);
-    assert.match(bundle, /\{\.\.\.en,\.\.\.\(O\.type===Ne\.Image\?lwRatioResize\(en,Se\.size\):\{\}\),metadata:/);
+    assert.match(bundle, /\{\.\.\.en,\.\.\.\(O\.type===Ne\.Image\|\|O\.type===Ne\.Video\?lwRatioResize\(en,Se\.size\):\{\}\),metadata:/);
+});
+
+test("video frames (12-22): generating into a video node takes the chosen ratio, and the player fits the node to the real video", () => {
+    assert.match(bundle, /lwVF=wn\?lwRatioFrame\(Se\.size,Ee\.width,Ee\.height\):sr/);
+    assert.match(bundle, /onLoadedMetadata:k=>\{d\(k\.currentTarget\.duration\|\|0\),m\(k\.currentTarget\.muted\),globalThis\.__lwFitVideoNode\?\.\(e\.id,k\.currentTarget\.videoWidth,k\.currentTarget\.videoHeight\)\}/);
+    assert.match(bundle, /globalThis\.__lwFitVideoNode=\(lwId,lwW,lwH\)=>/);
+    const f = plain(context.lwRatioFrame("1080:1920", 400, 225));
+    assert.ok(Math.abs(f.width / f.height - 9 / 16) < 0.01);
+    assert.ok(Math.abs(f.width * f.height - 400 * 225) < 400, "about the same area");
 });

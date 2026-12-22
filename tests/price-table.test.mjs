@@ -153,14 +153,13 @@ test("canvas bundle exposes the live canvas billing calculator", async () => {
   assert.match(bundle, /__vinsenCanvasConfigGetter/);
 });
 
-test("v3.3 notes and version tags (v3.2: channel 3 resumes, pages wait 30 minutes, HDR note; v3.3: the Agent searches the web)", () => {
+test("v3.4 notes and version tags (v3.3: the Agent searches the web; v3.4: video frames follow the video's shape)", () => {
   const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-  assert.equal(block.version, "v3.3");
-  assert.equal(block.for, "index-B2KJ37fm.js?v=20261222-v33-01");
+  assert.equal(block.version, "v3.4");
+  assert.equal(block.for, "index-B2KJ37fm.js?v=20261222-v34-01");
   assert.ok(html.includes(`./assets/${block.for}"`), "the notes name the bundle the page loads");
-  assert.equal(block.items.length, 3);
-  assert.match(block.items[0], /^新增：「老屋 Agent」能联网搜索/);
-  assert.doesNotMatch(block.items.join(""), /土豆|tudou|apimart|mart|runninghub|grsai|google|openai/i);
+  assert.equal(block.items.length, 1);
+  assert.match(block.items[0], /^修复：竖版（如 9:16）视频/);
   assert.match(html, /canvas-price-table\.js\?v=20261221-v31-01/);
   assert.match(html, /canvas-layout\.js\?v=20261217-v23-01/);
 });

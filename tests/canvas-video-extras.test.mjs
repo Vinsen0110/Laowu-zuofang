@@ -82,7 +82,8 @@ test("a finished video is shown even if reading its size or saving it hangs", as
     readSize("blob:x").then((r) => { size = r; });
     t.mock.timers.tick(10_000);
     await new Promise(setImmediate);
-    assert.deepEqual(size, { width: 1280, height: 720, durationMs: undefined });
+    // 12-22: no 16:9 guess any more (a vertical video then showed in a wide frame); the player fits the frame later.
+    assert.deepEqual(size, { width: undefined, height: undefined, durationMs: undefined });
     const readLength = new Function("document", `${fn("k$e", "const L$e=")}; return k$e;`)(silent);
     let length;
     readLength("blob:x").then((r) => { length = r; });
