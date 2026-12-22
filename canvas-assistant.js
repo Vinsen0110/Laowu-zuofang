@@ -34,7 +34,7 @@
 - 用中文回答，简洁、直接，先给结论。
 - 节点用「图1」「视频2」「文字3」这样的名字称呼，和用户界面上的标签一致；工具参数里也用这种名字。
 - 用户要「生成」「做图」「做视频」时，直接调用工具把节点建好、连好、填好，不要只给文字方案。
-- 模型只能从【可用模型】里选，照抄清单里的完整名字（含括号里的渠道，如「Nano Banana Pro（渠道 1）」）；用户说了渠道就选那个渠道的；用户没指定模型时用清单第一个。清单里没有用户要的模型时，直接告诉他没有，并列出能用的。比例、张数等用户没说就不填。
+- 模型只能从【可用模型】里选，照抄清单里的完整名字（含括号里的渠道，如「Nano Banana Pro（渠道 1）」）；用户说了渠道就选那个渠道的；用户没指定模型时用清单第一个。清单里没有用户要的模型时，直接告诉他没有，并列出能用的。用户问「有哪些模型」时只按【可用模型】回答，不要列网站上没有的外部模型。比例、张数等用户没说就不填。
 - generate：发起生成。用户要求「生成」「出图」「做出来」时，节点建好、参数填好后调用它。默认会先弹出确认卡片，由用户点「确认生成」才真正开始并扣费；你只需说明已经准备好，请他确认。
 - 一次可以建多个节点、分别发起生成；不要重复生成同一个节点，除非用户要求。
 - 音频（配音）：kind 填 audio，prompt 只写要说的台词；想控制第几秒说哪句，就在每句前写 [开始秒s:结束秒s]，如「[0s:2.5s]（细雨声）[2.5s:5.3s]欢迎来到老屋作坊」，没说话的时段也可以写一段声音描述；音色和语气写进 voice（如「年轻女声，温柔可爱，背景有细雨声」），语速慢一点就把 speed 设成负数（-50 到 100，0 为正常）。连上「音频输入」节点可以模仿那段录音的声音。
@@ -484,7 +484,14 @@
 
   // ---------- canvas tools (through globalThis.__lwCanvasApi, added in the bundle)
   // The canvas lists the voice model by its id (seed-audio-1.5); people know it as Seed Audio 1.5.
-  const tidyLabel = (m) => ({ ...m, label: String(m.label).replace(/seed-audio-(\d[\d.]*)/i, "Seed Audio $1") });
+  // The canvas labels a model by its id ("nano-banana-pro（渠道 1）"); the menus show "Nano Banana Pro":
+  // use the menus' name (display-model-names.js) and keep the channel in brackets.
+  const tidyLabel = (m) => {
+    let label = String(m.label).replace(/seed-audio-(\d[\d.]*)/i, "Seed Audio $1");
+    const pretty = globalThis.__lwModelDisplayName?.(m.id);
+    if (pretty) label = label.replace(/^[^（(]*/, pretty);
+    return { ...m, label };
+  };
   // 分轨 / 翻配 / 我的音色 (2026-12-18): the dubbing languages and the project's saved voices.
   const AUDIO_TASKS = ["generate", "separate", "dubbing"];
   const AUDIO_TASK_NAME = { generate: "配音", separate: "分轨", dubbing: "翻配" };
@@ -702,7 +709,9 @@
   // What the model is told about the canvas each turn: every node with its name, and the links.
   function canvasSummary() {
     const nodes = canvasNodes();
-    if (!nodes.length) return `【画布】现在是空的。\n【我的音色】${myVoices.length ? myVoices.map((x) => x.name).join("、") : "还没存"}`;
+    const models = (kind) => (canvasApi()?.models(kind) || []).map((m) => m.label).join("、");
+    // 12-22: an empty canvas sent no model list, so "有哪些生图模型" got a guess with models the site does not have.
+    if (!nodes.length) return `【画布】现在是空的。\n【可用模型】图片：${models("image")}\n视频：${models("video")}\n音频：${models("audio")}\n【我的音色】${myVoices.length ? myVoices.map((x) => x.name).join("、") : "还没存"}`;
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const lines = nodes.slice(0, 60).map((n) => {
       const md = n.metadata || {};
@@ -712,7 +721,6 @@
       return `- ${nodeLabel(n)}：${n.title || role}（${role}，${state}）${bits.length ? "，" + bits.join("，") : ""}`;
     });
     const links = (canvasApi()?.connections() || []).map((c) => byId.has(c.fromNodeId) && byId.has(c.toNodeId) ? `${nodeLabel(byId.get(c.fromNodeId))} → ${nodeLabel(byId.get(c.toNodeId))}` : "").filter(Boolean);
-    const models = (kind) => (canvasApi()?.models(kind) || []).map((m) => m.label).join("、");
     return `【画布上的节点】\n${lines.join("\n")}${links.length ? `\n【连线】${links.join("，")}` : ""}\n【可用模型】图片：${models("image")}\n视频：${models("video")}\n音频：${models("audio")}\n【我的音色】${myVoices.length ? myVoices.map((x) => x.name).join("、") : "还没存"}`;
   }
 

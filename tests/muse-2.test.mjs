@@ -116,7 +116,7 @@ test("canvas: the video toolbar lists only the reference modes a model has", () 
 
 test("Muse version tags (v2.1; the bundle, pricing and channel 2 module moved on in v2.2, the price table in v2.3 and v2.4, all of them in v2.5)", () => {
     assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261222-v34-01/g) || []).length, 2);
-    assert.match(html, /display-model-names\.js\?v=20261221-audio-01/);
+    assert.match(html, /display-model-names\.js\?v=20261222-v34-02/);
     assert.match(html, /canvas-price-table\.js\?v=20261221-v31-01/);
     // One copy of each module: the bundle and the pricing module ask for the same tags.
     assert.match(bundle, /from"\.\.\/account-pricing\.js\?v=20261221-v32-01"/);
