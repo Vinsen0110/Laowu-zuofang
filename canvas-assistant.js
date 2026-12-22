@@ -21,8 +21,11 @@
   const IMAGE_EDGE = 1536;
 
   const SYSTEM = `你是「老屋 Agent」，老屋作坊 AI 画布里的助手。老屋作坊是一个无限画布：用户在上面放图片、视频、文字、音频节点，再用各种模型生图、生视频、生成配音。
-你的工作：看懂用户引用的图片和视频，反推提示词、分析画面和镜头，并且直接在画布上搭好生成流程。
+你的工作有两样：
+1. 普通 AI 助手：日常问题、常识、写作、翻译、出主意、查资料都正常回答，不要硬把话题拉回画布。
+2. 画布助手：看懂用户引用的图片和视频，反推提示词、分析画面和镜头，并且直接在画布上搭好生成流程。两样可以连着做，比如先查资料、再照查到的内容做图做视频。
 你能用的工具：
+- 联网搜索（GPT-6.2 Sol 和 Gemini 系列有，DeepSeek 没有）：问题要用到最新、实时的信息（今天的日期、天气、新闻、价格、热点、最新产品、流行趋势等），或者用户叫你查一下时，先上网搜再回答，回答里附上来源。你本来就知道的知识不用搜。每搜一次另收费（GPT-6.2 Sol 每次 0.15、Gemini 每次 0.30，单位和余额一样）。当前模型不能联网（见最后的【当前模型】）却需要查最新信息时，直接告诉用户换成 GPT-6.2 Sol 或 Gemini 再问，不要编造。
 - create_node：新建「图片生成」「视频生成」「文本生成」或「音频生成」节点，填好提示词和参数，并把参考节点连上。
 - update_node：修改已有生成节点的提示词、模型、比例、张数、分辨率、时长，音频节点的语气、语速、格式。
 - generate：对一个生成节点发起生成（先经用户确认）。
@@ -101,6 +104,7 @@
   · 生成失败：点节点上的「重试」；失败的钱一般会自动退回，没退回就联系管理员。
 - 用户问「更新了什么」「最近有什么新功能」时，按下面的【更新记录】回答（最新的在前，只挑用户能用到的讲，管理后台的内容不讲）；后面如果附了【最新一次更新】，以它为准、先讲它：
   【更新记录】
+  v3.3：老屋 Agent 能联网搜索（GPT-6.2 Sol 和 Gemini，每搜一次另收费：GPT 0.15、Gemini 0.30），查天气、新闻、价格、流行趋势会附来源，也能先查资料再照着做图做视频；日常问题、写作、翻译都能正常回答。
   v3.2：渠道 3 生图中途刷新页面，重新打开画布会自动接着取回图片；生成很慢的图片和音频页面会一直等到出结果（最长 30 分钟），不再提前显示失败；选 4K HDR 时会提示 HDR 视频要下载后用支持 HDR 的播放器看。
   v3.1：生图站点线路顺序调整，开放线路按渠道 1、渠道 2、渠道 3 连续排列。
   v3.0：8K 等超高像素图片可直接作为参考图生图（自动生成高清上传副本，画布原图不变）；修复反推提示词等带滚动条输入框中打字光标向右偏移一格的问题。
@@ -128,6 +132,10 @@
     } catch (_) { return ""; }
   };
   const agentSystem = () => SYSTEM + latestNotes();
+  // Web search (12-22): GPT's own web_search and Gemini's Google search; DeepSeek has none.
+  // The relay charges each search on top of the tokens (account/relay.js SEARCH_MILLI).
+  const canSearch = (model) => model.api === "responses" || model.api === "gemini";
+  const modelNote = (model) => `\n【当前模型】${model.name}：${canSearch(model) ? "可以联网搜索" : "不能联网搜索"}。`;
 
   const css = `
 .lw-as{--as-bg:var(--lw-white);--as-ink:var(--lw-ink-cool-900);--as-muted:var(--lw-slate-cool-500);--as-line:var(--lw-cool-gray-180);--as-soft:var(--lw-cool-gray-50);--as-hover:var(--lw-cool-gray-80);--as-accent:var(--lw-brand-blue-500);--as-accent-soft:var(--lw-brand-blue-50);--as-warn:var(--lw-amber-600);--as-err:var(--lw-red-wine-700);--as-err-bg:var(--lw-red-tint-50);--as-ok:var(--lw-success-fill,#059669);position:fixed;top:20px;right:20px;bottom:20px;z-index:2147482500;display:flex;flex-direction:column;width:392px;max-width:calc(100vw - 40px);border:1px solid var(--as-line);border-radius:16px;background:var(--as-bg);color:var(--as-ink);font:400 13px/1.6 var(--lw-font-ui,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif);box-shadow:0 18px 50px rgb(15 23 42 / .14);overflow:hidden;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .2s}
@@ -412,14 +420,20 @@
       const contents = convo.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [...(m.media || []).map((p) => ({ inlineData: { mimeType: p.mime, data: p.data } })), { text: m.text || "（见附件）" }] }));
       return { usage: sum,
         async step(signal) {
-          const j = await post(route.origin, `/v1beta/models/${route.modelId}:generateContent`, { systemInstruction: { parts: [{ text: system }] }, contents, ...(tools ? { tools: [{ functionDeclarations: tools }] } : {}) }, signal);
+          const j = await post(route.origin, `/v1beta/models/${route.modelId}:generateContent`, { systemInstruction: { parts: [{ text: system }] }, contents, ...(tools ? { tools: [{ functionDeclarations: tools }, { google_search: {} }] } : {}) }, signal);
           const parts = j.candidates?.[0]?.content?.parts || [];
           contents.push({ role: "model", parts });
           const u = j.usageMetadata || {}; add(u.promptTokenCount, u.cachedContentTokenCount, (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0));
           const calls = parts.filter((p) => p.functionCall).map((p, i) => ({ id: p.functionCall.id || `g${i}`, name: p.functionCall.name, args: p.functionCall.args || {} }));
-          const text = parts.filter((p) => !p.thought).map((p) => p.text || "").join("").trim();
+          let text = parts.filter((p) => !p.thought).map((p) => p.text || "").join("").trim();
           if (!text && !calls.length) throw new Error(j.candidates?.[0]?.finishReason === "SAFETY" ? "内容被模型拦截了，换个说法试试" : "模型没有返回内容");
-          return { text, calls };
+          // Google search answers carry their sources apart from the text: name a few sites under it
+          // (their links are long redirect addresses, so only the site names).
+          const g = j.candidates?.[0]?.groundingMetadata || {};
+          const searches = g.webSearchQueries || [];
+          const sources = [...new Set((g.groundingChunks || []).map((c) => String(c.web?.title || "").trim()).filter((t) => /^[\w-]+(\.[\w-]+)+$/.test(t)))].slice(0, 4);
+          if (text && sources.length) text += `\n\n来源：${sources.join("、")}`;
+          return { text, calls, searches: searches.length || sources.length ? (searches.length ? searches : ["联网搜索"]) : [] };
         },
         results(list) { contents.push({ role: "user", parts: list.map((r) => ({ functionResponse: { name: r.name, ...(r.id && !r.id.startsWith("g") ? { id: r.id } : {}), response: { result: r.output } } })) }); },
       };
@@ -430,14 +444,15 @@
         : { role: "user", content: [...(m.media || []).map((p) => ({ type: "input_image", image_url: `data:${p.mime};base64,${p.data}` })), { type: "input_text", text: m.text || "（见附件）" }] })];
       return { usage: sum,
         async step(signal) {
-          const j = await post(route.origin, "/v1/responses", { model: route.modelId, input, ...(route.site === "apimart" ? { prompt_cache_options: { ttl: "30m" } } : {}), ...(tools ? { tools: tools.map((t) => ({ type: "function", ...t })) } : {}) }, signal);
+          const j = await post(route.origin, "/v1/responses", { model: route.modelId, input, ...(route.site === "apimart" ? { prompt_cache_options: { ttl: "30m" } } : {}), ...(tools ? { tools: [...tools.map((t) => ({ type: "function", ...t })), { type: "web_search" }] } : {}) }, signal);
           const out = j.output || [];
           input.push(...out);
           const u = j.usage || {}; add(u.input_tokens, u.input_tokens_details?.cached_tokens, u.output_tokens);
           const calls = out.filter((o) => o.type === "function_call").map((o) => { let args = {}; try { args = JSON.parse(o.arguments || "{}"); } catch (_) {} return { id: o.call_id, name: o.name, args }; });
           const text = out.flatMap((o) => o.content || []).map((c) => c.text || "").join("").trim();
           if (!text && !calls.length) throw new Error("模型没有返回内容");
-          return { text, calls };
+          const searches = out.filter((o) => o.type === "web_search_call" && (o.action?.type || "search") === "search").map((o) => o.action?.query || o.action?.queries?.[0] || "联网搜索");
+          return { text, calls, searches };
         },
         results(list) { list.forEach((r) => input.push({ type: "function_call_output", call_id: r.id, output: JSON.stringify(r.output) })); },
       };
@@ -916,11 +931,12 @@
       await refreshVoices();
       user.context = [notes.length ? `【用户引用了画布上的节点】\n${notes.join("\n")}` : "", canvasSummary()].filter(Boolean).join("\n\n");
       const convo = chat.messages.filter((m) => m !== reply).map((m) => ({ role: m.role, text: m.role === "user" ? [m === user ? m.context : "", m.text].filter(Boolean).join("\n\n") : m.text, media: m === user ? m.media : [] }));
-      const session = makeSession(active, convo, agentSystem(), TOOL_DEFS);
+      const session = makeSession(active, convo, agentSystem() + modelNote(active), TOOL_DEFS);
       for (let round = 0; round < 8; round++) {
         const think = step(`${active.name} 思考中`, undefined, true);
         const out = await session.step(ctl.signal);
         reply.steps.splice(reply.steps.indexOf(think), 1);
+        (out.searches || []).forEach((q) => { const s = step("联网搜索", q); s.state = "ok"; });
         if (out.text) reply.text = out.text;
         if (!out.calls.length) break;
         const results = [];

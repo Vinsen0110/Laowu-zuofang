@@ -123,6 +123,27 @@ export function estimateInputTokens(payload) {
     return Math.ceil(chars / 4);
 }
 
+// Web search in 老屋 Agent (12-22): the platform bills each search on top of the tokens, so it is
+// charged per search at about 2x cost. Real tests 12-22: GPT's web_search about $0.01 a search
+// (opening a found page is free); Gemini's Google search about $0.022 per answer that searched.
+export const SEARCH_MILLI = { "gpt-6.2-sol": 150, gemini: 300 };
+export function countWebSearches(data) {
+    if (!data || typeof data !== "object") return 0;
+    const output = data.response?.output || data.output;
+    if (Array.isArray(output)) {
+        return output.filter((o) => o?.type === "web_search_call" && (o.action?.type || "search") === "search").length;
+    }
+    if (Array.isArray(data.candidates)) {
+        return data.candidates.some((c) => c?.groundingMetadata?.webSearchQueries?.length || c?.groundingMetadata?.groundingChunks?.length) ? 1 : 0;
+    }
+    return 0;
+}
+export function searchMilli(model, searches) {
+    if (!(searches > 0)) return 0;
+    const each = model === "gpt-6.2-sol" ? SEARCH_MILLI["gpt-6.2-sol"] : /^gemini-/.test(model) ? SEARCH_MILLI.gemini : 0;
+    return each * searches;
+}
+
 export function computeTextUsageMilli(channel, model, usage) {
     const rate = TEXT_RATES_CNY_PER_M[channel]?.[model];
     if (!rate) return MIN_TEXT_CHARGE_MILLI;
@@ -640,17 +661,17 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
     if (user.role === "admin") return passThrough(upstream);
 
     if (usageBill && upstream.status < 300) {
-        const settleUsage = async (usage, sawOutput) => {
+        const settleUsage = async (usage, sawOutput, searches = 0) => {
             if (!usage && !(sawOutput > 0)) return 0;
             const effective = usage || {
                 inputTokens: Math.ceil(usageBill.reqBytes / 4),
                 cachedTokens: 0,
                 outputTokens: Math.ceil(sawOutput / 2.5),
             };
-            const milli = computeTextUsageMilli(usageBill.channel, usageBill.model, effective);
+            const milli = computeTextUsageMilli(usageBill.channel, usageBill.model, effective) + searchMilli(usageBill.model, searches);
             const taken = await chargeUpToBalance(db, user.id, milli, {
                 kind: "usage",
-                note: `${usageBill.channel} ${usageBill.model} 文本`,
+                note: `${usageBill.channel} ${usageBill.model} 文本${searches > 0 ? `（联网搜索 ${searches} 次）` : ""}`,
                 ref: usageBill.ref,
             }).catch((error) => {
                 console.error("Relay text charge failed:", usageBill.ref, error);
@@ -670,7 +691,7 @@ export async function relay(db, user, request, { fetchImpl = fetch } = {}) {
                 const hasParts = data.candidates.some((c) => Array.isArray(c?.content?.parts) && c.content.parts.some((p) => p?.text || p?.functionCall));
                 if (!hasParts && !(u?.outputTokens > 0)) return;
             }
-            await settleUsage(u, 1);
+            await settleUsage(u, 1, countWebSearches(data));
         }, () => 0, { rewrite: false });
     }
 
