@@ -571,7 +571,9 @@
     const tick = () => new Promise((r) => setTimeout(r, 60));
     if (call.name === "create_node") {
       const kind = ["image", "video", "text", "audio"].includes(a.kind) ? a.kind : "image";
-      if (kind !== "audio" && (a.task || a.language || a.my_voice)) throw new Error("分轨、翻配、我的音色只能用在音频节点（kind=audio）");
+      // Some models fill every field (task "generate", my_voice "不用"...) even for a picture: audio-only
+      // fields are read only for kind=audio (paramsFor), so other kinds just ignore them. 12-22 an image
+      // request failed six times on this check.
       const meta = paramsFor(kind, a);
       const refNodes = (a.references || []).map((l) => [l, findNode(l)]);
       const missing = refNodes.filter(([, n]) => !n).map(([l]) => l);
