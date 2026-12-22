@@ -12,7 +12,9 @@ export const GRSAI_TEXT_MODELS = [];
 export const GRSAI_GPT26_QUALITIES = ["auto", "low", "medium", "high"];
 
 const POLL_INTERVAL_MS = 1500;
-const TASK_TIMEOUT_MS = 5 * 60 * 1000;
+// The page waits as long as the server does (account/task-sweeper.js giveUpMs, 30 minutes): a task
+// that succeeds late is charged, so giving up earlier showed "failed" for a picture already paid for.
+const TASK_TIMEOUT_MS = 30 * 60 * 1000;
 
 const VIP_RATIO_SIZES = {
     "1:1": { "1k": "1024x1024", "2k": "2048x2048", "4k": "2880x2880" },
@@ -177,8 +179,6 @@ export async function runGrsaiImageGeneration(config, prompt, imageUrls = [], op
     if (!apiKey) throw new Error("请先填写 Grsai API Key");
     if (!String(prompt || "").trim()) throw new Error("请输入提示词");
     const fetchImpl = options.fetchImpl || fetch;
-    const sleep = options.sleep || wait;
-    const now = options.now || Date.now;
     const submitted = await fetchJson(`${siteOrigin(config)}${grsaiImageRequestSpec(config, prompt, imageUrls).endpoint}`, {
         method: "POST",
         headers: jsonHeaders(apiKey),
@@ -187,7 +187,24 @@ export async function runGrsaiImageGeneration(config, prompt, imageUrls = [], op
     }, fetchImpl);
     const first = parseGrsaiTask(submitted);
     if (!first.taskId) throw new Error("Grsai 接口没有返回任务 ID");
-    options.onProgress?.({ progress: 12, stage: "generating", taskId: first.taskId });
+    // lwImageTask: the canvas keeps the task id on the node, so after a page refresh it asks for this
+    // task again (resumeGrsaiImageTask) instead of losing a picture that was already paid for.
+    options.onProgress?.({ progress: 12, stage: "generating", taskId: first.taskId, lwImageTask: { id: first.taskId } });
+    return pollGrsaiImageTask(config, first.taskId, options);
+}
+
+// Only checks an existing task (after a page refresh); never submits again.
+export async function resumeGrsaiImageTask(config, taskId, options = {}) {
+    if (!String(config?.apiKey || "").trim()) throw new Error("请先填写 Grsai API Key");
+    if (!String(taskId || "").trim()) throw new Error("Grsai 任务 ID 为空");
+    return pollGrsaiImageTask(config, String(taskId).trim(), options);
+}
+
+async function pollGrsaiImageTask(config, taskId, options = {}) {
+    const apiKey = String(config?.apiKey || "").trim();
+    const fetchImpl = options.fetchImpl || fetch;
+    const sleep = options.sleep || wait;
+    const now = options.now || Date.now;
     const startedAt = now();
     let consecutiveErrors = 0;
     for (;;) {
@@ -196,7 +213,7 @@ export async function runGrsaiImageGeneration(config, prompt, imageUrls = [], op
         let result;
         try {
             result = parseGrsaiTask(await fetchJson(
-                `${siteOrigin(config)}/v1/api/result?id=${encodeURIComponent(first.taskId)}`,
+                `${siteOrigin(config)}/v1/api/result?id=${encodeURIComponent(taskId)}`,
                 { method: "GET", headers: jsonHeaders(apiKey), signal: options.signal },
                 fetchImpl,
             ));
@@ -210,11 +227,11 @@ export async function runGrsaiImageGeneration(config, prompt, imageUrls = [], op
             continue;
         }
         if (result.status === "completed") {
-            options.onProgress?.({ progress: 100, stage: "completed", taskId: first.taskId });
+            options.onProgress?.({ progress: 100, stage: "completed", taskId: taskId });
             return result.urls;
         }
         if (result.status === "failed") throw new Error(result.error);
-        if (Number.isFinite(result.progress)) options.onProgress?.({ progress: Math.max(12, Math.min(99, result.progress)), stage: "generating", taskId: first.taskId });
+        if (Number.isFinite(result.progress)) options.onProgress?.({ progress: Math.max(12, Math.min(99, result.progress)), stage: "generating", taskId: taskId });
         await sleep(POLL_INTERVAL_MS, options.signal);
     }
 }

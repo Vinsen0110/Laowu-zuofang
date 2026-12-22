@@ -46,7 +46,9 @@ export const APIMART_UPLOAD_TARGET_BYTES = 18 * 1024 * 1024;
 export const APIMART_REFERENCE_MAX_EDGE = 4096;
 
 const POLL_INTERVAL_MS = 1500;
-const TASK_TIMEOUT_MS = 10 * 60 * 1000;
+// The page waits as long as the server does (account/task-sweeper.js giveUpMs, 30 minutes): a task
+// that succeeds late is charged, so giving up earlier showed "failed" for a picture already paid for.
+const TASK_TIMEOUT_MS = 30 * 60 * 1000;
 // One status check that gets no answer in this long is dropped and asked again. 12-16 a check hung
 // with no answer, the page never asked again, and the picture was lost on the next refresh.
 const QUERY_TIMEOUT_MS = 20 * 1000;
@@ -1286,7 +1288,8 @@ export async function queryApiMartVideo(config, taskId, options = {}) {
 // Audio (Seed Audio 1.5): submit, then ask /tasks/{id} until the result is there. The task id goes
 // to onSubmitted at once, so after a page refresh the canvas can ask for the same task again
 // (waitApiMartAudio). Answers { url, durationMs }: durationMs is what the platform billed.
-const AUDIO_TIMEOUT_MS = 15 * 60 * 1000;
+// Same 30 minutes as pictures (TASK_TIMEOUT_MS).
+const AUDIO_TIMEOUT_MS = 30 * 60 * 1000;
 const AUDIO_POLL_MS = 2000;
 
 export async function submitApiMartAudio(config, text, audioUrls = [], options = {}) {
