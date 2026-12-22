@@ -191,7 +191,7 @@ test("relay: 我的音色 registration and lookups are free; the account's voice
 
 test("canvas wiring: the job picker, 我的音色, and what comes back is placed next to the node", () => {
     assert.match(bundle, /MART_AUDIO_TASK_ITEMS=\[\{value:"generate",label:"配音"\},\{value:"separate",label:"分轨"\},\{value:"dubbing",label:"翻配"\}\]/);
-    assert.match(bundle, /import\{listVoices as lwListVoices,addVoice as lwAddVoice,removeVoice as lwRemoveVoice,voiceReference as lwVoiceReference\}from"\.\.\/audio-voices\.js\?v=20261221-v30-01"/);
+    assert.match(bundle, /import\{listVoices as lwListVoices,addVoice as lwAddVoice,removeVoice as lwRemoveVoice,voiceReference as lwVoiceReference\}from"\.\.\/audio-voices\.js\?v=20261221-v32-01"/);
     // Q0, the settings a generation runs with, reads them from the node (the panel reads them too).
     assert.match(bundle, /audioTask:t\?\.metadata\?\.audioTask\|\|"generate",audioLanguage:t\?\.metadata\?\.audioLanguage\|\|"zh",audioSubtitles:t\?\.metadata\?\.audioSubtitles\|\|"off",audioMyVoice:t\?\.metadata\?\.audioMyVoice\|\|""/);
     assert.match(bundle, /y\.jsx\(MartMyVoices,\{open:r,refs:lwVRefs,value:e\.audioMyVoice\|\|"",onChange:k=>t\("audioMyVoice",k\)\}\)/);

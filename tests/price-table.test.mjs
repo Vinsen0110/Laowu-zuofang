@@ -153,13 +153,15 @@ test("canvas bundle exposes the live canvas billing calculator", async () => {
   assert.match(bundle, /__vinsenCanvasConfigGetter/);
 });
 
-test("v3.1 notes and version tags (Grsai moved to channel 3)", () => {
+test("v3.2 notes and version tags (v3.1 moved Grsai to channel 3; v3.2: channel 3 resumes after a refresh, pages wait 30 minutes)", () => {
   const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-  assert.equal(block.version, "v3.1");
-  assert.equal(block.for, "index-B2KJ37fm.js?v=20261221-v31-01");
+  assert.equal(block.version, "v3.2");
+  assert.equal(block.for, "index-B2KJ37fm.js?v=20261221-v32-01");
   assert.ok(html.includes(`./assets/${block.for}"`), "the notes name the bundle the page loads");
-  assert.equal(block.items.length, 1);
-  assert.match(block.items[0], /^调整：生图站点线路顺序优化/);
+  assert.equal(block.items.length, 3);
+  assert.match(block.items[2], /^提示：视频选「4K HDR」/);
+  assert.match(block.items[0], /^修复：「渠道 3」生图中途刷新页面/);
+  assert.match(block.items[1], /最长 30 分钟/);
   assert.doesNotMatch(block.items.join(""), /土豆|tudou|apimart|mart|runninghub|grsai/i);
   assert.match(html, /canvas-price-table\.js\?v=20261221-v31-01/);
   assert.match(html, /canvas-layout\.js\?v=20261217-v23-01/);
