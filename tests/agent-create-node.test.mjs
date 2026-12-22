@@ -26,3 +26,12 @@ test("web search (12-22): GPT and Gemini search, DeepSeek does not; the Agent is
     assert.equal(searchMilli("gemini-3.8-flash", 1), 300);
     assert.equal(searchMilli("deepseek-v4.1-flash", 1), 0);
 });
+
+test("the Agent names models like the menus do (12-22: it listed nano-banana-pro（Mart）)", async () => {
+    const names = await readFile(new URL("../display-model-names.js", import.meta.url), "utf8");
+    assert.match(names, /globalThis\.__lwModelDisplayName = \(id\) => DISPLAY_NAME_MAP\.get\(String\(id \|\| ""\)\.split\("::"\)\.pop\(\)\) \|\| "";/);
+    const tidy = new Function("globalThis", `${src.slice(src.indexOf("const tidyLabel"), src.indexOf("// 分轨 / 翻配"))}; return tidyLabel;`)({ __lwModelDisplayName: (id) => ({ "nano-banana-pro": "Nano Banana Pro" })[id.split("::").pop()] || "" });
+    assert.equal(tidy({ id: "tudou::nano-banana-pro", label: "nano-banana-pro（渠道 1）" }).label, "Nano Banana Pro（渠道 1）");
+    assert.equal(tidy({ id: "apimart::seed-audio-1.5", label: "seed-audio-1.5（渠道 2）" }).label, "Seed Audio 1.5（渠道 2）");
+    assert.equal(tidy({ id: "x::unknown-model", label: "unknown-model（渠道 2）" }).label, "unknown-model（渠道 2）");
+});

@@ -30,6 +30,8 @@ const DISPLAY_NAME_MAP = new Map([
   ["happywan", "HappyWan"],
   ["seed-audio-1.5", "Seed Audio 1.5"],
 ]);
+// 老屋 Agent (canvas-assistant.js) names models the same way as the menus (12-22: it said "nano-banana-pro").
+globalThis.__lwModelDisplayName = (id) => DISPLAY_NAME_MAP.get(String(id || "").split("::").pop()) || "";
 const DISPLAY_ICON_MAP = new Map([
   ["gemini-3.7-flash", "./icons/gemini.svg"],
   ["gemini-3.8-flash", "./icons/gemini.svg"],
