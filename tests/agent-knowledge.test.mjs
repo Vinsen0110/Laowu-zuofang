@@ -72,9 +72,18 @@ test("shot-by-shot copy of a reference video: capture_frame tool, the three step
     assert.match(src, /await api\.captureFrame\(video\.id, sec,/);
     assert.match(src, /【按参考视频拆分镜、照着搭】/);
     assert.match(src, /这一步只出表、不建节点，等用户回复再动手/, "step 2 waits for the user before building");
-    assert.match(src, /round < 20;/, "enough rounds for a frame and a node per shot");
+    assert.match(src, /const MAX_ROUNDS = 20;/, "enough rounds for a frame and a node per shot");
+    assert.match(src, /if \(round === MAX_ROUNDS - 1\) reply\.text =/, "the 'too many steps' note follows the limit");
     assert.match(src, /照着参考视频做一条 \/ 拆分镜/);
     const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta.url), "utf8");
     assert.match(bundle, /captureFrame:async\(id,sec,pos\)=>\{/);
     assert.match(bundle, /async function lwGrabVideoFrameAt\(e,sec\)\{/);
+});
+
+test("a 429 from the model service is waited out and retried, then said in Chinese (12-23: 'undergoing an upgrade' mid-build)", async () => {
+    const src = await readFile(new URL("../canvas-assistant.js", import.meta.url), "utf8");
+    assert.match(src, /const BUSY_WAITS = \[4000, 8000, 15000\];/);
+    assert.match(src, /if \(r\.status === 429 && attempt < BUSY_WAITS\.length\)/);
+    assert.match(src, /if \(r\.status === 429\) throw new Error\("模型这会儿太忙，请稍等一会儿再试"\);/);
+    assert.match(src, /上面打勾的 \$\{done\} 步已经做好了/, "work already done is not reported as lost");
 });
