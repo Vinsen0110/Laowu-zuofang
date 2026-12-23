@@ -407,7 +407,10 @@ td small{margin-left:6px;color:var(--muted)}
 .voucher::before,.voucher::after{content:"";position:absolute;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--notch,#f6f7fa);border:1px solid rgba(15,23,42,.11);z-index:2}
 .voucher::before{left:-8px;clip-path:inset(0 0 0 50%)}
 .voucher::after{right:-8px;clip-path:inset(0 50% 0 0)}
-.v-top{padding:15px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px dashed rgba(15,23,42,.16)}
+.v-top{padding:15px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px dashed rgba(15,23,42,.16)}
+/* 12-23：窄窗口时「填写面额和数量后自动计算」比票面宽，被切掉；右边这块放不下就换到下一行、靠右，标签里的字可以折行 */
+.v-sum{margin-left:auto;min-width:0;max-width:100%;text-align:right}
+.v-sum .tag{height:auto;min-height:22px;padding:3px 8px;white-space:normal;text-align:right;line-height:1.35}
 .v-kicker{font-size:9.5px;font-weight:650;letter-spacing:.06em;color:var(--faint);text-transform:uppercase;white-space:nowrap}
 .v-bot{padding:10px 20px;background:#fff;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--muted)}
 .v-list{padding:12px;display:flex;flex-direction:column;gap:9px;--notch:#f6f7fa}
@@ -1359,7 +1362,7 @@ label.check-field input:focus-visible+.sw{outline:2px solid var(--brand);outline
               <div class="voucher dotgrid">
                 <div class="v-top">
                   <div><div class="v-kicker">LAOWU COMPUTE PASS</div><div id="c-preview-amt" style="margin-top:4px">${previewAmt ? splitMoney(previewAmt, "¥", "is-lg") : '<span class="smoney is-lg muted">¥ --</span>'}</div></div>
-                  <div style="text-align:right"><span class="tag brand plain num" id="c-sub">${codeSub()}</span><div style="margin-top:5px;font-size:12px;color:var(--muted)">合计 <b class="num" style="color:var(--ink)" id="c-total">${codeTotal()}</b></div></div>
+                  <div class="v-sum"><span class="tag brand plain num" id="c-sub">${codeSub()}</span><div style="margin-top:5px;font-size:12px;color:var(--muted)">合计 <b class="num" style="color:var(--ink)" id="c-total">${codeTotal()}</b></div></div>
                 </div>
                 <div class="v-bot"><span class="mono">LW-••••-••••-••••</span>${barcodeSvg}</div>
               </div>

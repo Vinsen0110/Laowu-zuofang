@@ -205,3 +205,11 @@ test("winter effects (12-23): only Dec–Feb, fireworks on New Year and Spring F
     assert.match(snow, /const newYear = md >= "12-30" \|\| md <= "01-03";/);
     assert.match(snow, /if \(layer\.kind !== "dark"\) return;/, "fireworks only on the dark start-page side, never on the canvas");
 });
+
+test("winter effects (12-23): snow caps and charms on the canvas panels, off with the canvas-snow switch", async () => {
+    const snow = await readFile(new URL("../winter-snow.js", import.meta.url), "utf8");
+    assert.match(snow, /\{ sel: "\.lw-l2-proj", charms: \[\[0\.82, "ball-red", 14\]\] \}/);
+    assert.match(snow, /decorateChrome\(!!view\);/, "caps follow the canvas snow switch");
+    assert.match(snow, /\.lw-fx-cap svg\{display:block;width:100%!important;height:100%!important/, "the panels' 16px icon rule must not shrink the cap");
+    assert.match(snow, /if \(spring && kind\.startsWith\("ball"\)\) kind = kind === "ball-red" \? "lantern" : "knot";/);
+});

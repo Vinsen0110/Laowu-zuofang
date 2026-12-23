@@ -32,7 +32,14 @@
 @keyframes lw-fx-drop{from{translate:0 -100%;opacity:0}to{translate:0 0;opacity:1}}
 .lw-fx-lanterns .lw-fx-hang{position:absolute;top:0;animation:lw-fx-drop .9s cubic-bezier(.34,1.56,.64,1) both}
 @media (prefers-reduced-motion:reduce){.lw-fx-lantern,.lw-fx-lantern .glow,.lw-fx-lanterns .lw-fx-hang{animation:none}}
-@media (max-width:860px){.lw-fx-lanterns{display:none}}`;
+@media (max-width:860px){.lw-fx-lanterns{display:none}}
+.lw-fx-cap{position:absolute;left:-3px;right:-3px;top:-13px;height:22px;pointer-events:none;z-index:3;transform-origin:50% 100%;animation:lw-fx-grow 80s cubic-bezier(.2,.7,.3,1) both;filter:drop-shadow(0 1.5px 1.5px rgb(90 110 150 / .32)) drop-shadow(0 0 3px rgb(160 180 215 / .35))}
+.lw-fx-cap svg{display:block;width:100%!important;height:100%!important;max-width:none!important;overflow:visible}
+.dark .lw-fx-cap{filter:drop-shadow(0 1px 2px rgb(0 0 0 / .5)) brightness(.92)}
+@keyframes lw-fx-grow{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
+.lw-fx-charm{position:absolute;top:100%;width:26px;margin-left:-13px;pointer-events:none;z-index:3;transform-origin:50% 0;animation:lw-fx-swing 3.2s cubic-bezier(.45,0,.55,1) infinite alternate}
+.lw-fx-charm svg{display:block;width:100%!important;height:auto!important;max-width:none!important;overflow:visible;filter:drop-shadow(0 3px 4px rgb(15 23 42 / .18))}
+@media (prefers-reduced-motion:reduce){.lw-fx-cap,.lw-fx-charm{animation:none}}`;
   const KEY = "lw-canvas-snow";
   let canvasOn = true;
   try { canvasOn = localStorage.getItem(KEY) !== "off"; } catch {}
@@ -517,10 +524,92 @@
     side.insertBefore(box, side.firstChild);
   }
 
+  // ---------- 画布上的小窗口：顶上堆一层雪（顺着圆角往下包，挂几滴冰凌，打开后慢慢堆厚），
+  // 顶部几个窗口底下垂小挂件（彩球、铃铛；春节换小灯笼、中国结）。都不挡点击、不改窗口大小。
+  const CHROME = [
+    { sel: ".lw-l2-proj", charms: [[0.82, "ball-red", 14]] },
+    { sel: ".lw-l2-sitebar", charms: [[0.28, "bell", 10]] },
+    { sel: ".lw-l2-right", charms: [[0.3, "ball-gold", 18], [0.78, "ball-blue", 8]] },
+    { sel: ".lw-acct-chip", charms: [] },
+    { sel: ".lw-l2-zoom", charms: [] },
+    { sel: ".canvas-fps-meter", charms: [] },
+  ];
+  function capSvg(w, seed) {
+    // 顶边是一串高低不一的小雪包，两头顺着圆角往下垂；中间随机挂两三滴冰凌。
+    let rnd = seed;
+    const rand = () => ((rnd = (rnd * 9301 + 49297) % 233280) / 233280);
+    const W = w + 6, base = 14;
+    let d = `M0 ${base + 4} C 1 ${base - 2}, 5 ${base - 5}, 10 ${base - 5}`;
+    for (let x = 10; x < W - 14;) {
+      const step = 16 + rand() * 22, top = base - 7 - rand() * 6;
+      const nx = Math.min(W - 10, x + step);
+      d += ` Q ${(x + nx) / 2} ${top - 2}, ${nx} ${base - 4 - rand() * 1.5}`;
+      x = nx;
+    }
+    d += ` C ${W - 5} ${base - 5}, ${W - 1} ${base - 2}, ${W} ${base + 4}`;
+    // 下沿：贴着窗口顶边，偶尔鼓出一滴
+    const drips = [];
+    const n = 2 + Math.floor(rand() * 2);
+    for (let i = 0; i < n; i += 1) drips.push(18 + rand() * (W - 36));
+    drips.sort((a, b) => b - a);
+    let bottom = ` L ${W} ${base + 4} Q ${W - 3} ${base + 6}, ${W - 8} ${base + 6}`;
+    for (const x of drips) {
+      const len = 3 + rand() * 4;
+      bottom += ` L ${x + 4} ${base + 6} Q ${x + 2.2} ${base + 6 + len}, ${x} ${base + 6 + len} Q ${x - 2.2} ${base + 6 + len}, ${x - 4} ${base + 6}`;
+    }
+    bottom += ` L 8 ${base + 6} Q 3 ${base + 6}, 0 ${base + 4} Z`;
+    return `<svg viewBox="0 0 ${W} 30" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="lwc${seed}" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#fff"/><stop offset="1" stop-color="#d9e4f4"/></linearGradient></defs><path d="${d}${bottom}" fill="url(#lwc${seed})"/><path d="${d}" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".9"/></svg>`;
+  }
+  let charmN = 0;
+  function charmSvg(kind, len) {
+    const id = `lwch${(charmN += 1)}`;
+    const thread = `<line x1="10" y1="0" x2="10" y2="${len}" stroke="#94a3b8" stroke-width=".9"/>`;
+    const y = len;
+    if (spring && kind.startsWith("ball")) kind = kind === "ball-red" ? "lantern" : "knot";
+    if (spring && kind === "bell") kind = "lantern";
+    const ball = (a, b) => `<rect x="7.5" y="${y}" width="5" height="3" rx="1" fill="#c9a24a"/><circle cx="10" cy="${y + 10}" r="7.5" fill="url(#${id})"/><ellipse cx="7.4" cy="${y + 7}" rx="2.2" ry="1.4" fill="#fff" opacity=".7"/><defs><radialGradient id="${id}" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient></defs>`;
+    const shapes = {
+      "ball-red": ball("#ff8a8a", "#c81e3a"),
+      "ball-gold": ball("#ffe7a3", "#c9902a"),
+      "ball-blue": ball("#a9cbff", "#2d6bf5"),
+      bell: `<path d="M10 ${y} c-5 0 -6.5 4 -6.5 8.5 v3.5 l-2 2.2 h17 l-2 -2.2 v-3.5 c0 -4.5 -1.5 -8.5 -6.5 -8.5z" fill="url(#${id})"/><circle cx="10" cy="${y + 15.6}" r="2" fill="#b07d1e"/><path d="M6 ${y + 6} q1 -3 4 -3.4" stroke="#fff" stroke-width="1.1" fill="none" opacity=".7" stroke-linecap="round"/><defs><linearGradient id="${id}" x1="0" x2="1"><stop offset="0" stop-color="#c9902a"/><stop offset=".45" stop-color="#ffe7a3"/><stop offset="1" stop-color="#b07d1e"/></linearGradient></defs>`,
+      lantern: `<rect x="7" y="${y}" width="6" height="2.4" rx=".8" fill="#e8b84a"/><ellipse cx="10" cy="${y + 9}" rx="7.5" ry="7" fill="#e3262b"/><ellipse cx="10" cy="${y + 9}" rx="3.6" ry="7" fill="none" stroke="#7a0d14" stroke-opacity=".35" stroke-width=".8"/><ellipse cx="8" cy="${y + 6.5}" rx="2" ry="1.6" fill="#ffb4a0" opacity=".55"/><rect x="7" y="${y + 15.6}" width="6" height="2.4" rx=".8" fill="#e8b84a"/><path d="M8.6 ${y + 18} l-.6 6 M10 ${y + 18} v6.6 M11.4 ${y + 18} l.6 6" stroke="#e3262b" stroke-width="1" stroke-linecap="round"/>`,
+      knot: `<g transform="translate(10 ${y + 8}) rotate(45)"><rect x="-5" y="-5" width="10" height="10" rx="1.5" fill="none" stroke="#e3262b" stroke-width="2.4"/><rect x="-2" y="-2" width="4" height="4" fill="#e3262b"/></g><path d="M10 ${y + 15} v3 M8.5 ${y + 18} l-.8 7 M10 ${y + 18} v7.6 M11.5 ${y + 18} l.8 7" stroke="#e3262b" stroke-width="1.1" stroke-linecap="round"/><circle cx="10" cy="${y + 17.4}" r="1.6" fill="#e8b84a"/>`,
+    };
+    return `<svg viewBox="0 0 20 ${len + 26}" aria-hidden="true">${thread}${shapes[kind] || shapes["ball-red"]}</svg>`;
+  }
+  let capSeed = 7;
+  function decorateChrome(on) {
+    if (!on) { document.querySelectorAll(".lw-fx-cap,.lw-fx-charm").forEach((n) => n.remove()); return; }
+    for (const item of CHROME) {
+      const el = document.querySelector(item.sel);
+      if (!el || el.querySelector(":scope > .lw-fx-cap")) continue;
+      const w = el.offsetWidth;
+      if (!w) continue;
+      if (getComputedStyle(el).position === "static") el.style.position = "relative";
+      const cap = document.createElement("div");
+      cap.className = "lw-fx-cap";
+      cap.setAttribute("aria-hidden", "true");
+      cap.innerHTML = capSvg(w, (capSeed += 13));
+      el.appendChild(cap);
+      item.charms.forEach(([at, kind, len], i) => {
+        const charm = document.createElement("div");
+        charm.className = "lw-fx-charm";
+        charm.setAttribute("aria-hidden", "true");
+        charm.style.left = `${at * 100}%`;
+        charm.style.animationDelay = `${-i * 1.3 - at * 2}s`;
+        charm.style.animationDuration = `${2.8 + at * 1.2}s`;
+        charm.innerHTML = charmSvg(kind, len);
+        el.appendChild(charm);
+      });
+    }
+  }
+
   function sync() {
     const gate = document.querySelector(".lw-gate");
     // 画布视口：点阵背景是第一个子元素，节点层是第二个；雪插在两者之间。
     const view = !gate && canvasOn && document.querySelector(".laowu-canvas-viewport");
+    decorateChrome(!!view);
     if (layers.some((layer) => !layer.host.isConnected || (layer.kind === "canvas" ? layer.host !== view : !gate))) stop();
     if (layers.length) return;
     if (gate) {
