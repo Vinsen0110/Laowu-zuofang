@@ -357,6 +357,8 @@ td small{margin-left:6px;color:var(--muted)}
 .pm-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line-2);background:#fafbfd}
 .pm-title{display:flex;align-items:center;gap:12px}
 .pm-ic{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:#14171f;color:#fff;box-shadow:0 2px 6px rgba(15,23,42,.14)}
+.pm-ic.is-logo{background:#fff;border:1px solid var(--line-2);box-shadow:0 1px 3px rgba(15,23,42,.08)}
+.pm-ic.is-logo img{width:22px;height:22px;object-fit:contain}
 .pm-title b{display:block;font-size:14.5px;font-weight:650}
 .pm-title small{display:block;color:var(--muted);font-size:12px;margin-top:1px}
 .pm-body{padding:12px;display:flex;flex-direction:column;gap:10px}
@@ -1188,6 +1190,11 @@ label.check-field input:focus-visible+.sw{outline:2px solid var(--brand);outline
 
   // ---------- Style 3 Card-Grouped Price Center ----------
   const family = (label) => label.startsWith("Nano Banana") ? "nano" : label.startsWith("GPT Image") ? "gpt" : label.startsWith("视频") ? "video" : "text";
+  // 价格卡片标题前用模型官方 logo（和用户价格表 canvas-price-table.js 同一套），认不出的还用原来的线条图标。
+  const MODEL_LOGOS = [[/nano banana|gemini|veo/i, "gemini"], [/gpt|sora|whisper|转文字/i, "openai"], [/muse/i, "meta"], [/seedance|seed audio|doubao|豆包/i, "bytedance"],
+    [/kling|可灵/i, "kling"], [/minimax|hailuo|海螺/i, "minimax"], [/happywan|wan|通义|qwen/i, "alibaba"], [/magi/i, "sand"], [/deepseek/i, "deepseek"],
+    [/claude/i, "claude"], [/grok/i, "grok"], [/glm|智谱/i, "glm"]];
+  const modelLogo = (text) => (MODEL_LOGOS.find(([re]) => re.test(text)) || [])[1] || "";
   function cardGroupOf(r) {
     if (r.label.startsWith("Nano Banana 3")) return { id: "nano3", title: "Nano Banana 3", sub: "主力生图 · 支持 1K / 2K / 4K / 8K", fam: "nano", icon: "spark" };
     if (r.label.startsWith("Nano Banana Pro")) return { id: "nanopro", title: "Nano Banana Pro", sub: "旗舰生图 · 1K / 2K / 4K", fam: "nano", icon: "spark" };
@@ -1256,7 +1263,7 @@ label.check-field input:focus-visible+.sw{outline:2px solid var(--brand);outline
       if (!chList.length) return "";
       return `<section class="panel pm-card" data-family="${card.fam}" data-find="${esc((card.title + " " + card.searchText).toLowerCase())}">
         <div class="pm-head">
-          <div class="pm-title"><span class="pm-ic">${ICON[card.icon] || ICON.spark}</span><div><b>${esc(card.title)}</b><small>${esc(card.sub)}</small></div></div>
+          <div class="pm-title">${(() => { const logo = modelLogo(card.title); return logo ? `<span class="pm-ic is-logo"><img src="./icons/${logo}.svg" alt="" draggable="false"></span>` : `<span class="pm-ic">${ICON[card.icon] || ICON.spark}</span>`; })()}<div><b>${esc(card.title)}</b><small>${esc(card.sub)}</small></div></div>
           <span class="tag plain">${chList.length} 条渠道</span>
         </div>
         <div class="pm-body">${chList.map((cid) => {
