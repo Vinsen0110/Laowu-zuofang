@@ -457,12 +457,29 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
   const availableModels = () => MODELS;
   const defaultAgentModel = () => MODELS.find((m) => m.id === "gemini-3.8-flash") || MODELS[0];
   const agentRoute = (model) => ({ site: "apimart", origin: "https://api.apimart.ai", modelId: model.id, api: model.api });
+  // 2026-12-23: the model service turns away the 3rd–4th request within ~20 s with a 429 ("undergoing an
+  // upgrade, wait 2 hours"); a shot-by-shot build makes several in a row. Wait and try again (a turned-away
+  // request is not charged), and say it in Chinese if it still fails.
+  const BUSY_WAITS = [4000, 8000, 15000];
+  const pause = (ms, signal) => new Promise((resolve, reject) => {
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener("abort", () => { clearTimeout(t); reject(new DOMException("aborted", "AbortError")); }, { once: true });
+  });
   async function post(origin, path, body, signal) {
-    const r = await fetch(origin + path, { method: "POST", headers: AUTH, body: JSON.stringify(body), signal });
-    const raw = await r.text();
-    let j = {}; try { j = JSON.parse(raw); } catch (_) {}
-    if (!r.ok) throw new Error(j.error?.message || j.message || `请求失败（${r.status}）`);
-    return j;
+    const text = JSON.stringify(body);
+    for (let attempt = 0; ; attempt++) {
+      const r = await fetch(origin + path, { method: "POST", headers: AUTH, body: text, signal });
+      const raw = await r.text();
+      let j = {}; try { j = JSON.parse(raw); } catch (_) {}
+      if (r.status === 429 && attempt < BUSY_WAITS.length) {
+        const after = Number(r.headers.get("retry-after")) * 1000;
+        await pause(after > 0 && after <= 30000 ? after : BUSY_WAITS[attempt], signal);
+        continue;
+      }
+      if (r.status === 429) throw new Error("模型这会儿太忙，请稍等一会儿再试");
+      if (!r.ok) throw new Error(j.error?.message || j.message || `请求失败（${r.status}）`);
+      return j;
+    }
   }
   // A session keeps the request in the model's own format so tool calls and their results can be
   // sent back exactly as the model produced them (Gemini needs its thought signatures returned).
@@ -1055,7 +1072,8 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
       user.context = [notes.length ? `【用户引用了画布上的节点】\n${notes.join("\n")}` : "", canvasSummary()].filter(Boolean).join("\n\n");
       const convo = chat.messages.filter((m) => m !== reply).map((m) => ({ role: m.role, text: m.role === "user" ? [m === user ? m.context : "", m.text].filter(Boolean).join("\n\n") : m.text, media: m === user ? m.media : [] }));
       const session = makeSession(active, convo, agentSystem() + modelNote(active), TOOL_DEFS);
-      for (let round = 0; round < 20; round++) { // 12-23: 8 → 20, a shot-by-shot copy cuts a frame and builds a node per shot
+      const MAX_ROUNDS = 20;
+      for (let round = 0; round < MAX_ROUNDS; round++) { // 12-23: 8 → 20, a shot-by-shot copy cuts a frame and builds a node per shot
         const think = step(`${active.name} 思考中`, undefined, true);
         const out = await session.step(ctl.signal);
         reply.steps.splice(reply.steps.indexOf(think), 1);
@@ -1070,13 +1088,16 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
           renderMessages();
         }
         session.results(results);
-        if (round === 7) reply.text = (reply.text ? reply.text + "\n\n" : "") + "（步骤太多，先停在这里。）";
+        if (round === MAX_ROUNDS - 1) reply.text = (reply.text ? reply.text + "\n\n" : "") + "（步骤太多，先停在这里。）";
       }
       reply.usage = session.usage;
       if (!reply.text) reply.text = "好了。";
     } catch (e) {
       reply.steps.forEach((s) => { if (s.state === "run") s.state = "err"; });
       reply.error = ctl.signal.aborted ? "已停止" : publicError(e.message);
+      // 12-23: the nodes were all built and only the closing words failed; say the work above is done.
+      const done = reply.steps.filter((s) => s.state === "ok" && /^(新建|修改|连线|截取|准备生成)/.test(s.name || "")).length;
+      if (done && !ctl.signal.aborted) reply.error += `（上面打勾的 ${done} 步已经做好了，画布上可以直接看到）`;
     } finally {
       reply.pending = false;
       delete user.media;
