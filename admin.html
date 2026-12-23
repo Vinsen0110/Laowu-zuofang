@@ -407,7 +407,10 @@ td small{margin-left:6px;color:var(--muted)}
 .voucher::before,.voucher::after{content:"";position:absolute;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--notch,#f6f7fa);border:1px solid rgba(15,23,42,.11);z-index:2}
 .voucher::before{left:-8px;clip-path:inset(0 0 0 50%)}
 .voucher::after{right:-8px;clip-path:inset(0 50% 0 0)}
-.v-top{padding:15px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px dashed rgba(15,23,42,.16)}
+.v-top{padding:15px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px dashed rgba(15,23,42,.16)}
+/* 12-23：窄窗口时「填写面额和数量后自动计算」比票面宽，被切掉；右边这块放不下就换到下一行、靠右，标签里的字可以折行 */
+.v-sum{margin-left:auto;min-width:0;max-width:100%;text-align:right}
+.v-sum .tag{height:auto;min-height:22px;padding:3px 8px;white-space:normal;text-align:right;line-height:1.35}
 .v-kicker{font-size:9.5px;font-weight:650;letter-spacing:.06em;color:var(--faint);text-transform:uppercase;white-space:nowrap}
 .v-bot{padding:10px 20px;background:#fff;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--muted)}
 .v-list{padding:12px;display:flex;flex-direction:column;gap:9px;--notch:#f6f7fa}
@@ -506,7 +509,14 @@ dialog::backdrop{background:rgba(17,24,39,.32);backdrop-filter:blur(3px)}
   .head-tools{width:100%}
   .combo-row{flex-wrap:wrap}
   .drawer{top:8px;right:8px;bottom:8px;width:calc(100vw - 16px);border-radius:18px}
+  /* 2026-12-23 手机看后台：用户表只留「用户」「余额」两列（其余点进详情看）；价格页的分类条在卡片里横滑，不撑宽整页 */
+  .u-table th:nth-child(n+3),.u-table td:nth-child(n+3){display:none}
+  .u-table .mini-bar{display:none}
+  .pt-bar .seg{max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .pt-bar .seg::-webkit-scrollbar{display:none}
+  .pt-bar .seg button{flex:0 0 auto}
 }
+.pt-mk{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 /* 回弹手感（v1.9）：主要按钮按下去微缩、松手弹回；渠道「开放」开关；充值用户下拉从输入框下面弹出来 */
 button.primary,button.dark{transition:background .15s,border-color .15s,color .15s,box-shadow .15s,transform .08s,scale .5s cubic-bezier(.34,1.56,.64,1)}
 button.primary:active:not(:disabled),button.dark:active:not(:disabled){transform:none;scale:.95;transition:background .15s,border-color .15s,color .15s,box-shadow .15s,transform .08s,scale .08s ease-out}
@@ -1083,7 +1093,7 @@ label.check-field input:focus-visible+.sw{outline:2px solid var(--brand);outline
       <div class="chips" style="margin-bottom:14px">${chip("all", "全部", users.length)}${chip("funded", "有余额", funded)}${chip("disabled", "已停用", disabled)}${chip("idle", `${IDLE_DAYS} 天没用`, idle)}
         ${userFilter === "idle" && idle ? `<span class="muted" style="margin-left:6px;font-size:12.5px">最久没用的排在前面，余额为 0 的可以点进去删除</span>` : ""}
         ${userQ ? `<span class="muted" style="margin-left:6px;font-size:12.5px">搜索“${esc(userQ)}”的结果</span>` : ""}</div>
-      <section class="panel table-shell"><div class="table-box"><table>
+      <section class="panel table-shell"><div class="table-box"><table class="u-table">
         <thead><tr><th>用户</th><th class="num">余额</th><th class="num">已消费</th><th>状态</th><th>上次使用</th><th>注册时间</th><th></th></tr></thead>
         <tbody>${shown.map((u) => `<tr class="click ${drawerUser === u.id ? "is-sel" : ""}" data-open-user="${u.id}" tabindex="0">
             <td><div class="user"><img src="${esc(avatarOf(u))}" alt=""><div><div class="nm">${esc(displayName(u))}${u.role === "admin" ? '<span class="tag ink plain">管理员</span>' : ""}${isIdle(u) ? '<span class="tag warn plain">闲置</span>' : ""}</div><div class="em">${esc(subLine(u))}</div></div></div></td>
@@ -1284,7 +1294,7 @@ label.check-field input:focus-visible+.sw{outline:2px solid var(--brand);outline
         <span class="search">${ICON.search}<input id="pt-filter" placeholder="搜索模型或渠道" value="${esc(ptFilter)}" aria-label="搜索模型" autocomplete="off"></span>
         ${disabledCnt ? `<button type="button" class="ghost small pt-toggle-off ${hideDisabledChs ? "is-on" : ""}" id="pt-toggle-off">${ICON.eyeOff}${hideDisabledChs ? `已藏停用渠道 (${disabledCnt})` : `隐藏停用渠道 (${disabledCnt})`}</button>` : ""}
         <span class="grow"></span>
-        <label class="muted" for="pt-markup" style="font-size:12.5px">空白格按成本</label><input id="pt-markup" class="w-mk" type="number" step="0.1" min="1" value="${markup}"><span class="muted" style="font-size:12.5px">倍</span>
+        <span class="pt-mk"><label class="muted" for="pt-markup" style="font-size:12.5px">空白格按成本</label><input id="pt-markup" class="w-mk" type="number" step="0.1" min="1" value="${markup}"><span class="muted" style="font-size:12.5px">倍</span></span>
         <button class="ghost small" type="button" id="pt-fill">${ICON.bolt}一键填好</button>
       </div>
       <div class="pt-cards" id="pt-cards">${cardsHtml}</div>
@@ -1352,7 +1362,7 @@ label.check-field input:focus-visible+.sw{outline:2px solid var(--brand);outline
               <div class="voucher dotgrid">
                 <div class="v-top">
                   <div><div class="v-kicker">LAOWU COMPUTE PASS</div><div id="c-preview-amt" style="margin-top:4px">${previewAmt ? splitMoney(previewAmt, "¥", "is-lg") : '<span class="smoney is-lg muted">¥ --</span>'}</div></div>
-                  <div style="text-align:right"><span class="tag brand plain num" id="c-sub">${codeSub()}</span><div style="margin-top:5px;font-size:12px;color:var(--muted)">合计 <b class="num" style="color:var(--ink)" id="c-total">${codeTotal()}</b></div></div>
+                  <div class="v-sum"><span class="tag brand plain num" id="c-sub">${codeSub()}</span><div style="margin-top:5px;font-size:12px;color:var(--muted)">合计 <b class="num" style="color:var(--ink)" id="c-total">${codeTotal()}</b></div></div>
                 </div>
                 <div class="v-bot"><span class="mono">LW-••••-••••-••••</span>${barcodeSvg}</div>
               </div>
