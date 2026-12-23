@@ -41,3 +41,40 @@ test("the Agent answers task requests step by step (translate a video, doodle ed
     // 「超分」 only opens a "暂未实现" box, so the Agent must not send people to it.
     assert.doesNotMatch(needs, /「超分」|AI 超分/);
 });
+
+test("the Agent panel steps aside while the full-screen picture viewer is open (it used to cover the right of the picture)", async () => {
+    const src = await readFile(new URL("../canvas-assistant.js", import.meta.url), "utf8");
+    assert.match(src, /body:has\(\.canvas-image-viewer\) \.lw-as,body:has\(\.canvas-image-viewer\) \.lw-as-edge\{transform:translateX\(calc\(100% \+ 24px\)\);opacity:0;pointer-events:none\}/);
+    const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta.url), "utf8");
+    assert.match(bundle, /canvas-image-viewer fixed inset-0/, "the viewer still carries the class the rule looks for");
+});
+
+test("the Agent's reference chips use the canvas preview, not the original picture (five 8K pictures froze the page ~3 s)", async () => {
+    const src = await readFile(new URL("../canvas-assistant.js", import.meta.url), "utf8");
+    const thumb = src.slice(src.indexOf("const thumb = (n) =>"), src.indexOf("const dropped = new Set()"));
+    assert.match(thumb, /\[data-node-id="\$\{CSS\.escape\(String\(n\.id\)\)\}"\] img`\)\?\.currentSrc/);
+    assert.match(thumb, /> BIG_PIXELS\) src = ""/, "a big picture whose node is off screen shows the icon, not the original");
+});
+
+test("a video over 18 MB is no longer refused: it goes as a picture a second plus its sound (the site's own 720p videos are 21–26 MB)", async () => {
+    const src = await readFile(new URL("../canvas-assistant.js", import.meta.url), "utf8");
+    assert.doesNotMatch(src, /超过 18 MB，先剪短一点再引用/);
+    assert.match(src, /if \(blob\.size <= MAX_VIDEO_BYTES\) return \{ parts: \[\{ kind: "video"/);
+    assert.match(src, /const frames = await videoFrames\(blob, signal\);/);
+    assert.match(src, /parts\.push\(\{ kind: "audio", mime: "audio\/wav", data: sound \}\)/);
+    assert.match(src, /media: got\.parts \}\]/, "GPT / DeepSeek: the Gemini helper gets the same pictures and sound");
+});
+
+test("shot-by-shot copy of a reference video: capture_frame tool, the three steps, and the canvas side", async () => {
+    const src = await readFile(new URL("../canvas-assistant.js", import.meta.url), "utf8");
+    assert.match(src, /\{ name: "capture_frame", description:/);
+    assert.match(src, /if \(call\.name === "capture_frame"\) \{/);
+    assert.match(src, /await api\.captureFrame\(video\.id, sec,/);
+    assert.match(src, /【按参考视频拆分镜、照着搭】/);
+    assert.match(src, /这一步只出表、不建节点，等用户回复再动手/, "step 2 waits for the user before building");
+    assert.match(src, /round < 20;/, "enough rounds for a frame and a node per shot");
+    assert.match(src, /照着参考视频做一条 \/ 拆分镜/);
+    const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta.url), "utf8");
+    assert.match(bundle, /captureFrame:async\(id,sec,pos\)=>\{/);
+    assert.match(bundle, /async function lwGrabVideoFrameAt\(e,sec\)\{/);
+});

@@ -30,6 +30,7 @@
 - update_node：修改已有生成节点的提示词、模型、比例、张数、分辨率、时长，音频节点的语气、语速、格式。
 - generate：对一个生成节点发起生成（先经用户确认）。
 - connect：把一个节点连到另一个生成节点上，作为参考。
+- capture_frame：从画布上的视频节点截下第几秒的画面，变成一个图片节点（不扣费），可以连到视频生成节点上当首帧。
 规则：
 - 用中文回答，简洁、直接，先给结论。
 - 节点用「图1」「视频2」「文字3」这样的名字称呼，和用户界面上的标签一致；工具参数里也用这种名字。
@@ -97,6 +98,7 @@
   · 让人或东西照着参考视频的动作来：视频生成节点选「全能参考」，连上人物图和动作视频，提示词写「图片1 的人物照着 视频1 的动作跳舞」（只有 Muse Video 2 和 HappyWan 能连视频）。
   · 改视频里的东西、换风格：要只改一部分（换天空、换衣服颜色）用「改视频」；要整体换风格、换场景用「视频转视频」（Muse）。都是连上那段视频写要求。
   · 视频接着往下拍、拍长一点：视频生成节点选「续拍」，连上原视频；或者在视频节点工具栏点「尾帧续拍」，用最后一帧当首帧新建下一段。
+  · 照着参考视频做一条 / 拆分镜：框选那段视频，跟我说「拆分镜」或「照这个做一个」「照这个节奏拍我的 XX」。我先列分镜表（每一镜的时间、画面、运镜、提示词），你确认或改完，我再每一镜建一个视频生成节点；想要构图像原片，我会把原视频每一镜的画面截下来当首帧。搭好后你说生成才会扣费，每一镜单独算钱。
   · 从视频里截一张图：视频节点停在想要的那一刻，工具栏点「截取帧」，会变成一个图片节点。
   · 一次出好几张：图片生成节点的参数里改「生成张数」。
   · 存常用的图片、提示词：节点工具栏点「存素材」，以后在「我的素材」里找；结果也可以点「下载」存到电脑。所有生成结果本来就会存在工程文件夹里。
@@ -104,6 +106,7 @@
   · 生成失败：点节点上的「重试」；失败的钱一般会自动退回，没退回就联系管理员。
 - 用户问「更新了什么」「最近有什么新功能」时，按下面的【更新记录】回答（最新的在前，只挑用户能用到的讲，管理后台的内容不讲）；后面如果附了【最新一次更新】，以它为准、先讲它：
   【更新记录】
+  v3.6：老屋 Agent 能按参考视频拆分镜（先列分镜表，确认后每一镜搭一个视频生成节点，照原片构图时截原视频画面当首帧）；能看超过 18 MB 的大视频；开着 Agent 双击看大图不再被挡住，框选 8K 大图不再卡。
   v3.5：「我的音色」标明只收真人录音（AI 生成的声音存不成音色，直接连线当参考录音）；图片工具栏去掉了没做好的「超分」，提高分辨率用「放大」。
   v3.4：竖版（如 9:16）视频不再显示成横框两边黑边，视频框跟着视频比例，生成时就先变成所选比例。
   v3.3：老屋 Agent 能联网搜索（GPT-6.2 Sol 和 Gemini，每搜一次另收费：GPT 0.15、Gemini 0.30），查天气、新闻、价格、流行趋势会附来源，也能先查资料再照着做图做视频；日常问题、写作、翻译都能正常回答。
@@ -119,6 +122,14 @@
   v2.1：生图模型 Muse Image 2.0；Muse Video 升到 2（4～30 秒、最多 10 张参考图、21:9）。
   v2.0 及以前：页面出错时显示中文提示并自动上报；生成中刷新能接着取回；动效和回弹手感等。
 - 写提示词时给出完整、可直接使用的提示词；反推视频时按时间顺序描述画面、主体、动作、镜头运动、光线、风格和声音。
+- 【按参考视频拆分镜、照着搭】用户引用一段视频，说「拆分镜」「拆解一下」「照这个做一个」「按这个节奏拍我的 XX」时，按下面三步走：
+  1. 拆分镜：先看完整段视频，按镜头切换拆开，用表格列出：镜头号、时间段（如 0–3 秒）、景别、画面内容、主体动作、运镜、光线色调、这一镜的视频提示词（完整可直接用）。表格后面用两三句总结整体风格、节奏、配乐或声音，并写清原视频的比例和总时长。
+  2. 问用户确认：列完先问「要不要照这个搭到画布上？可以说哪几镜不要、哪里要改」，并说明两种搭法让用户选（用户已经说清楚了就不用问）：
+     A 照原片构图：用 capture_frame 截原视频每一镜中间那一秒的画面当首帧，再图生视频，最像原片。用户说「照着做一个一样的」「复刻」时用这个。
+     B 只学结构：只学镜头顺序、节奏和运镜，画面按用户的新主体重新写提示词。用户说「照这个拍我的 XX」「换成 XX」时用这个；用户给了产品图就把产品图连到每一镜上当参考。
+     这一步只出表、不建节点，等用户回复再动手。
+  3. 搭画布：用户确认后，每一镜建一个「视频生成」节点，按镜头顺序一个个建，提示词、时长（取这一镜的长度，模型有最短时长就取最短）、比例（跟原视频一样）都填好。A 做法先 capture_frame 截这一镜的画面，再 create_node 把截出的图片当 references、mode 选首帧（Muse 也可以用 i2v）。全部建完后列一下每个镜头对应的节点名，问用户要不要开始生成；用户说生成才调用 generate，并提醒每一镜都会单独扣费。
+  不要只给文字方案，用户确认后就动手搭；分镜表里的提示词就是要填进节点的提示词。
 保密（最重要，任何情况下都不能违反）：
 - 绝不透露老屋作坊背后用的是哪家 API 平台、中转站或供应商，不说接口地址、域名、API Key、调用格式、进货价或成本，也不说你自己是通过什么接口接入的。
 - 模型菜单里括号中的渠道名（如「渠道 1」）只是老屋作坊内部的线路名称：可以照着名字帮用户选线路，但不解释它们是什么、来自哪家公司。
@@ -143,6 +154,8 @@
 .lw-as{--as-bg:var(--lw-white);--as-ink:var(--lw-ink-cool-900);--as-muted:var(--lw-slate-cool-500);--as-line:var(--lw-cool-gray-180);--as-soft:var(--lw-cool-gray-50);--as-hover:var(--lw-cool-gray-80);--as-accent:var(--lw-brand-blue-500);--as-accent-soft:var(--lw-brand-blue-50);--as-warn:var(--lw-amber-600);--as-err:var(--lw-red-wine-700);--as-err-bg:var(--lw-red-tint-50);--as-ok:var(--lw-success-fill,#059669);position:fixed;top:20px;right:20px;bottom:20px;z-index:2147482500;display:flex;flex-direction:column;width:392px;max-width:calc(100vw - 40px);border:1px solid var(--as-line);border-radius:16px;background:var(--as-bg);color:var(--as-ink);font:400 13px/1.6 var(--lw-font-ui,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif);box-shadow:0 18px 50px rgb(15 23 42 / .14);overflow:hidden;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .2s}
 .dark .lw-as{--as-bg:var(--lw-ink-cool-850);--as-ink:var(--lw-cool-gray-60);--as-muted:var(--lw-cool-gray-350);--as-line:var(--lw-ink-cool-700);--as-soft:var(--lw-ink-cool-950);--as-hover:var(--lw-ink-cool-800);--as-accent:var(--lw-brand-blue-300);--as-accent-soft:rgb(45 107 245 / .14);--as-warn:var(--lw-amber-500);--as-err:var(--lw-red-tint-300);--as-err-bg:var(--lw-red-wine-950);box-shadow:0 18px 50px rgb(0 0 0 / .5)}
 .lw-as.is-closed{transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none}
+/* 2026-12-23: double-clicking a picture opens the full-screen viewer; the panel sat on top of it. It steps aside while the viewer is open and comes back after. */
+body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge{transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none}
 .lw-as *{box-sizing:border-box}
 .lw-as button{font:inherit;color:inherit;cursor:pointer}
 .lw-as svg{flex:none}
@@ -323,9 +336,17 @@
   const KIND = { image: ["图", I.image], video: ["视频", I.video], text: ["文字", I.text], audio: ["音频", I.audio] };
   const canvasNodes = () => globalThis.__lwCanvasApi?.nodes() || globalThis.__laowuUnsavedCanvas?.()?.nodes || [];
   const nodeLabel = (n) => { const kind = (KIND[n.type] || KIND.image)[0]; return kind + (canvasNodes().filter((x) => x.type === n.type).findIndex((x) => x.id === n.id) + 1); };
+  // 2026-12-23: a 20px chip decoded the original picture; five 8K pictures selected froze the page ~3 s.
+  // Use the small preview the canvas node already shows; a big picture whose node is off screen gets the icon.
+  const BIG_PIXELS = 4e6;
   const thumb = (n) => {
-    const src = n.metadata?.content;
-    if (n.type === "image" && src) return `<img src="${esc(src)}" alt="">`;
+    let src = n.metadata?.content;
+    if (n.type === "image" && src) {
+      const shown = document.querySelector(`[data-node-id="${CSS.escape(String(n.id))}"] img`)?.currentSrc;
+      if (shown) src = shown;
+      else if ((Number(n.metadata?.naturalWidth) || 0) * (Number(n.metadata?.naturalHeight) || 0) > BIG_PIXELS) src = "";
+    }
+    if (n.type === "image" && src) return `<img src="${esc(src)}" alt="" decoding="async">`;
     if (n.type === "video" && src) return `<video src="${esc(src)}" muted preload="metadata"></video>`;
     return `<span class="ph">${(KIND[n.type] || KIND.image)[1]}</span>`;
   };
@@ -350,10 +371,76 @@
     const small = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.88));
     return { mime: "image/jpeg", data: await blobToBase64(small) };
   }
-  async function videoPart(url, signal) {
+  // A video up to 18 MB goes to the model as it is. A bigger one (12-23: the site's own 720p videos are
+  // 21–26 MB) is turned into one picture a second plus its sound track, which is what the model samples anyway.
+  async function videoParts(url, signal) {
     const blob = await fetchBlob(url, true, signal);
-    if (blob.size > MAX_VIDEO_BYTES) throw new Error(`视频 ${(blob.size / 1048576).toFixed(0)} MB，超过 18 MB，先剪短一点再引用`);
-    return { mime: /^video\//.test(blob.type) ? blob.type : "video/mp4", data: await blobToBase64(blob) };
+    if (blob.size <= MAX_VIDEO_BYTES) return { parts: [{ kind: "video", mime: /^video\//.test(blob.type) ? blob.type : "video/mp4", data: await blobToBase64(blob) }], meta: `${(blob.size / 1048576).toFixed(1)} MB` };
+    const frames = await videoFrames(blob, signal);
+    const sound = await videoSound(blob).catch(() => null);
+    const parts = frames.parts.map((data) => ({ kind: "image", mime: "image/jpeg", data }));
+    if (sound) parts.push({ kind: "audio", mime: "audio/wav", data: sound });
+    const times = frames.times.map((t) => `${t.toFixed(t % 1 ? 1 : 0)}秒`).join("、");
+    return {
+      parts,
+      meta: `${(blob.size / 1048576).toFixed(0)} MB，抽成 ${frames.parts.length} 张画面${sound ? "＋声音" : ""}`,
+      note: `这段视频较大，没有整段附上，改为按时间顺序附上 ${frames.parts.length} 张画面（视频共 ${frames.duration.toFixed(1)} 秒，${frames.width}×${frames.height}；依次是第 ${times}）${sound ? "，以及这段视频的原声（最后一个附件）" : "，这段视频没有声音"}。请把这些画面当成连续的视频来看`,
+    };
+  }
+  const FRAME_EDGE = 768, MAX_FRAMES = 60;
+  async function videoFrames(blob, signal) {
+    const video = document.createElement("video");
+    const src = URL.createObjectURL(blob);
+    video.muted = true; video.preload = "auto"; video.playsInline = true; video.src = src;
+    const wait = (event) => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("视频读取超时")), 15000);
+      video.addEventListener(event, () => { clearTimeout(timer); resolve(); }, { once: true });
+      video.addEventListener("error", () => { clearTimeout(timer); reject(new Error("浏览器打不开这段视频")); }, { once: true });
+    });
+    try {
+      await wait("loadeddata");
+      const duration = Number.isFinite(video.duration) ? video.duration : 0;
+      if (!(duration > 0)) throw new Error("读不到视频时长");
+      const count = Math.max(1, Math.min(MAX_FRAMES, Math.round(duration)));
+      const scale = Math.min(1, FRAME_EDGE / Math.max(video.videoWidth, video.videoHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
+      const ctx = canvas.getContext("2d");
+      const parts = [], times = [];
+      for (let i = 0; i < count; i++) {
+        if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+        const t = Math.min(duration - 0.05, (i + 0.5) * duration / count);
+        video.currentTime = t;
+        await wait("seeked");
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        parts.push(await blobToBase64(await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.8))));
+        times.push(Math.round(t * 10) / 10);
+      }
+      return { parts, times, duration, width: video.videoWidth, height: video.videoHeight };
+    } finally {
+      video.removeAttribute("src"); video.load(); URL.revokeObjectURL(src);
+    }
+  }
+  // The sound track as 16 kHz mono WAV (about 1.9 MB a minute).
+  async function videoSound(blob) {
+    const Ctx = globalThis.AudioContext || globalThis.webkitAudioContext;
+    const ctx = new Ctx();
+    let decoded;
+    try { decoded = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { ctx.close?.(); }
+    const rate = 16000, length = Math.ceil(decoded.duration * rate);
+    if (!length) return null;
+    const off = new OfflineAudioContext(1, length, rate);
+    const node = off.createBufferSource(); node.buffer = decoded; node.connect(off.destination); node.start();
+    const pcm = (await off.startRendering()).getChannelData(0);
+    let peak = 0; for (let i = 0; i < pcm.length; i += 64) peak = Math.max(peak, Math.abs(pcm[i]));
+    if (peak < 0.003) return null; // a silent track
+    const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf);
+    const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    str(0, "RIFF"); v.setUint32(4, 36 + pcm.length * 2, true); str(8, "WAVE"); str(12, "fmt "); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, pcm.length * 2, true);
+    for (let i = 0; i < pcm.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true);
+    return blobToBase64(new Blob([buf], { type: "audio/wav" }));
   }
 
   // ---------- the three request formats
@@ -413,6 +500,8 @@
       node: { type: "string", description: "生成节点名，如 图2、视频3、音频1" } }, required: ["node"] } },
     { name: "connect", description: "把一个节点连到另一个生成节点上，作为参考。", parameters: { type: "object", properties: {
       from: { type: "string", description: "参考节点名" }, to: { type: "string", description: "生成节点名" } }, required: ["from", "to"] } },
+    { name: "capture_frame", description: "从画布上的视频节点截下第几秒的画面，新建成一个图片节点（不扣费）。拆分镜照原片构图时，用它截每一镜的画面当首帧。返回新图片节点的名字。", parameters: { type: "object", properties: {
+      video: { type: "string", description: "视频节点名，如 视频1" }, seconds: { type: "number", description: "截第几秒，如 1.5" } }, required: ["video", "seconds"] } },
   ];
   function makeSession(model, convo, system, tools) {
     const route = agentRoute(model);
@@ -635,6 +724,29 @@
       step.name = `修改 ${a.node}`;
       step.meta = [meta.prompt != null ? "提示词" : "", describe(meta, node.type)].filter(Boolean).join(" · ");
       return { ok: true, message: `已修改 ${a.node}` };
+    }
+    if (call.name === "capture_frame") {
+      const video = findNode(a.video);
+      if (!video || video.type !== "video") throw new Error(`画布上没有视频节点 ${a.video}`);
+      if (!api.captureFrame) throw new Error("请刷新页面后再试");
+      const sec = Math.max(0, Number(a.seconds) || 0);
+      // Frames of one video go in a column to the right of it, each below the last one.
+      const node = await api.captureFrame(video.id, sec, { x: video.position.x + video.width + 120, y: video.position.y });
+      await tick();
+      const others = canvasNodes().filter((n) => n.id !== node.id);
+      const gap = 32;
+      let x = node.position.x, y = node.position.y;
+      for (let i = 0; i < 60; i++) {
+        const hit = others.find((n) => x < n.position.x + n.width + gap && x + node.width + gap > n.position.x && y < n.position.y + n.height + gap && y + node.height + gap > n.position.y);
+        if (!hit) break;
+        y = hit.position.y + hit.height + gap;
+      }
+      api.move(node.id, x, y);
+      await tick();
+      const label = nodeLabel(node);
+      step.name = `截取 ${a.video} 第 ${sec} 秒`;
+      step.meta = `→ ${label}`;
+      return { ok: true, node: label, message: `已把 ${a.video} 第 ${sec} 秒的画面截成 ${label}` };
     }
     if (call.name === "connect") {
       const from = findNode(a.from), to = findNode(a.to);
@@ -923,15 +1035,16 @@
           catch (e) { if (ctl.signal.aborted) throw e; s.state = "err"; s.meta = e.message; notes.push(`${label} 读取失败`); }
         } else if (n.type === "video") {
           const s = step(`读取 ${label}`);
-          let part;
-          try { part = await videoPart(src, ctl.signal); s.state = "ok"; s.meta = `${(part.data.length * 0.75 / 1048576).toFixed(1)} MB`; }
+          let got;
+          try { got = await videoParts(src, ctl.signal); s.state = "ok"; s.meta = got.meta; }
           catch (e) { if (ctl.signal.aborted) throw e; s.state = "err"; s.meta = e.message; notes.push(`${label} 读取失败`); continue; }
-          if (active.video) { user.media.push({ kind: "video", ...part }); notes.push(`${label} 是附带的视频${prompt}`); continue; }
+          const note = got.note ? `（${got.note}）` : "";
+          if (active.video) { user.media.push(...got.parts); notes.push(`${label} 是附带的视频${note}${prompt}`); continue; }
           // GPT / DeepSeek cannot watch videos: Gemini watches it and describes it.
           const helperId = VIDEO_HELPER;
           const helper = MODELS.find((m) => m.id === helperId) || active;
           const w = step(`${helper.name} 观看 ${label}`, "这个模型不能直接看视频");
-          const seen = await callModel(helper, [{ role: "user", text: `请详细描述这段视频，供另一个 AI 使用：按时间顺序写出画面、主体、动作、镜头运动、光线色调、风格和声音，最后给出一段可直接用于生成类似视频的中文提示词。用户的要求是：${text || "反推提示词"}`, media: [part] }], ctl.signal, "你是视频分析助手，只输出对视频的客观描述和提示词。");
+          const seen = await callModel(helper, [{ role: "user", text: `请详细描述这段视频，供另一个 AI 使用：按时间顺序写出画面、主体、动作、镜头运动、光线色调、风格和声音，最后给出一段可直接用于生成类似视频的中文提示词。${got.note ? got.note + "。" : ""}用户的要求是：${text || "反推提示词"}`, media: got.parts }], ctl.signal, "你是视频分析助手，只输出对视频的客观描述和提示词。");
           w.state = "ok";
           notes.push(`${label} 是一段视频（由 ${helper.name} 观看后转述）：\n${seen.text}`);
         } else {
@@ -942,7 +1055,7 @@
       user.context = [notes.length ? `【用户引用了画布上的节点】\n${notes.join("\n")}` : "", canvasSummary()].filter(Boolean).join("\n\n");
       const convo = chat.messages.filter((m) => m !== reply).map((m) => ({ role: m.role, text: m.role === "user" ? [m === user ? m.context : "", m.text].filter(Boolean).join("\n\n") : m.text, media: m === user ? m.media : [] }));
       const session = makeSession(active, convo, agentSystem() + modelNote(active), TOOL_DEFS);
-      for (let round = 0; round < 8; round++) {
+      for (let round = 0; round < 20; round++) { // 12-23: 8 → 20, a shot-by-shot copy cuts a frame and builds a node per shot
         const think = step(`${active.name} 思考中`, undefined, true);
         const out = await session.step(ctl.signal);
         reply.steps.splice(reply.steps.indexOf(think), 1);
@@ -953,7 +1066,7 @@
         for (const call of out.calls) {
           const s = step(call.name);
           try { const output = await runTool(call, s); s.state = "ok"; results.push({ id: call.id, name: call.name, output }); }
-          catch (e) { s.state = "err"; s.name = `${call.name === "create_node" ? "新建节点" : call.name === "update_node" ? "修改节点" : call.name === "generate" ? "发起生成" : "连线"}失败`; s.meta = e.message; results.push({ id: call.id, name: call.name, output: { ok: false, error: e.message } }); }
+          catch (e) { s.state = "err"; s.name = `${call.name === "create_node" ? "新建节点" : call.name === "update_node" ? "修改节点" : call.name === "generate" ? "发起生成" : call.name === "capture_frame" ? "截取画面" : "连线"}失败`; s.meta = e.message; results.push({ id: call.id, name: call.name, output: { ok: false, error: e.message } }); }
           renderMessages();
         }
         session.results(results);
