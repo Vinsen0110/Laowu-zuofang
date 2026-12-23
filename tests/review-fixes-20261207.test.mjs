@@ -195,3 +195,13 @@ test("the settings page has no shortcut entry (it opened the old shortcut popup 
     // The canvas still has its own shortcut button and the "?" key.
     assert.match(await read("canvas-layout.js"), /data-l2="keys"/);
 });
+
+test("winter effects (12-23): only Dec–Feb, fireworks on New Year and Spring Festival, date preview only on localhost", async () => {
+    const snow = await readFile(new URL("../winter-snow.js", import.meta.url), "utf8");
+    assert.match(snow, /if \(month !== 11 && month > 1\) return;/, "gone after February");
+    assert.match(snow, /const local = \/\^\(localhost\|127\\\.0\\\.0\\\.1\)\$\/\.test\(location\.hostname\);/);
+    assert.match(snow, /const forced = local && /, "?lwfx= works only locally");
+    assert.match(snow, /const SPRING = \{ 2027: \["01-26", "02-20"\]/);
+    assert.match(snow, /const newYear = md >= "12-30" \|\| md <= "01-03";/);
+    assert.match(snow, /if \(layer\.kind !== "dark"\) return;/, "fireworks only on the dark start-page side, never on the canvas");
+});
