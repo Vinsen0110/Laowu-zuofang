@@ -46,7 +46,7 @@ test("pressing on a connection line and dragging no longer paints the whole canv
     const start = bundle.indexOf("function MTe(");
     const body = bundle.slice(start, bundle.indexOf("function TTe(", start));
     assert.match(body, /"data-connection-id":e\.id[\s\S]*onPointerDown:j=>\{j\.button===0&&j\.preventDefault\(\)\},onMouseDown:j=>\{j\.button===0&&j\.preventDefault\(\)\},onClick:j=>\{if\(j\.stopPropagation\(\),j\.altKey\)\{l\?\.\(\);return\}i\(\)\}/);
-    assert.match(html, /index-B2KJ37fm\.js\?v=20261222-v35-01/);
+    assert.match(html, /index-B2KJ37fm\.js\?v=20261223-v36-01/);
 });
 
 test("right-click copy works on selected text (Agent replies, messages)", async () => {

@@ -153,14 +153,15 @@ test("canvas bundle exposes the live canvas billing calculator", async () => {
   assert.match(bundle, /__vinsenCanvasConfigGetter/);
 });
 
-test("v3.5 notes and version tags (v3.5: 我的音色 says real voices only; 超分 removed)", () => {
+test("v3.6 notes and version tags (v3.6: the Agent breaks a reference video into shots; big videos; viewer and 8K fixes)", () => {
   const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-  assert.equal(block.version, "v3.5");
-  assert.equal(block.for, "index-B2KJ37fm.js?v=20261222-v35-01");
+  assert.equal(block.version, "v3.6");
+  assert.equal(block.for, "index-B2KJ37fm.js?v=20261223-v36-01");
   assert.ok(html.includes(`./assets/${block.for}"`), "the notes name the bundle the page loads");
-  assert.equal(block.items.length, 2);
-  assert.match(block.items[0], /^「我的音色」标明只收真人录音/);
-  assert.match(block.items[1], /去掉了没做好的「超分」/);
+  assert.equal(block.items.length, 3);
+  assert.match(block.items[0], /^老屋 Agent 能按参考视频拆分镜/);
+  assert.match(block.items[1], /超过 18 MB 的大视频/);
+  assert.match(block.items[2], /^修复：开着老屋 Agent 双击看大图/);
   assert.match(html, /canvas-price-table\.js\?v=20261221-v31-01/);
   assert.match(html, /canvas-layout\.js\?v=20261217-v23-01/);
 });
