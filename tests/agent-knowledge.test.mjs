@@ -41,3 +41,10 @@ test("the Agent answers task requests step by step (translate a video, doodle ed
     // 「超分」 only opens a "暂未实现" box, so the Agent must not send people to it.
     assert.doesNotMatch(needs, /「超分」|AI 超分/);
 });
+
+test("the Agent panel steps aside while the full-screen picture viewer is open (it used to cover the right of the picture)", async () => {
+    const src = await readFile(new URL("../canvas-assistant.js", import.meta.url), "utf8");
+    assert.match(src, /body:has\(\.canvas-image-viewer\) \.lw-as,body:has\(\.canvas-image-viewer\) \.lw-as-edge\{transform:translateX\(calc\(100% \+ 24px\)\);opacity:0;pointer-events:none\}/);
+    const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta.url), "utf8");
+    assert.match(bundle, /canvas-image-viewer fixed inset-0/, "the viewer still carries the class the rule looks for");
+});
