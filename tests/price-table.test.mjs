@@ -153,13 +153,14 @@ test("canvas bundle exposes the live canvas billing calculator", async () => {
   assert.match(bundle, /__vinsenCanvasConfigGetter/);
 });
 
-test("v3.4 notes and version tags (v3.3: the Agent searches the web; v3.4: video frames follow the video's shape)", () => {
+test("v3.5 notes and version tags (v3.5: 我的音色 says real voices only; 超分 removed)", () => {
   const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-  assert.equal(block.version, "v3.4");
-  assert.equal(block.for, "index-B2KJ37fm.js?v=20261222-v34-01");
+  assert.equal(block.version, "v3.5");
+  assert.equal(block.for, "index-B2KJ37fm.js?v=20261222-v35-01");
   assert.ok(html.includes(`./assets/${block.for}"`), "the notes name the bundle the page loads");
-  assert.equal(block.items.length, 1);
-  assert.match(block.items[0], /^修复：竖版（如 9:16）视频/);
+  assert.equal(block.items.length, 2);
+  assert.match(block.items[0], /^「我的音色」标明只收真人录音/);
+  assert.match(block.items[1], /去掉了没做好的「超分」/);
   assert.match(html, /canvas-price-table\.js\?v=20261221-v31-01/);
   assert.match(html, /canvas-layout\.js\?v=20261217-v23-01/);
 });
