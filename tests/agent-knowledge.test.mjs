@@ -64,3 +64,17 @@ test("a video over 18 MB is no longer refused: it goes as a picture a second plu
     assert.match(src, /parts\.push\(\{ kind: "audio", mime: "audio\/wav", data: sound \}\)/);
     assert.match(src, /media: got\.parts \}\]/, "GPT / DeepSeek: the Gemini helper gets the same pictures and sound");
 });
+
+test("shot-by-shot copy of a reference video: capture_frame tool, the three steps, and the canvas side", async () => {
+    const src = await readFile(new URL("../canvas-assistant.js", import.meta.url), "utf8");
+    assert.match(src, /\{ name: "capture_frame", description:/);
+    assert.match(src, /if \(call\.name === "capture_frame"\) \{/);
+    assert.match(src, /await api\.captureFrame\(video\.id, sec,/);
+    assert.match(src, /【按参考视频拆分镜、照着搭】/);
+    assert.match(src, /这一步只出表、不建节点，等用户回复再动手/, "step 2 waits for the user before building");
+    assert.match(src, /round < 20;/, "enough rounds for a frame and a node per shot");
+    assert.match(src, /照着参考视频做一条 \/ 拆分镜/);
+    const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta.url), "utf8");
+    assert.match(bundle, /captureFrame:async\(id,sec,pos\)=>\{/);
+    assert.match(bundle, /async function lwGrabVideoFrameAt\(e,sec\)\{/);
+});

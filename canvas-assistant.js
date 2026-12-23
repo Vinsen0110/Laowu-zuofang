@@ -30,6 +30,7 @@
 - update_node：修改已有生成节点的提示词、模型、比例、张数、分辨率、时长，音频节点的语气、语速、格式。
 - generate：对一个生成节点发起生成（先经用户确认）。
 - connect：把一个节点连到另一个生成节点上，作为参考。
+- capture_frame：从画布上的视频节点截下第几秒的画面，变成一个图片节点（不扣费），可以连到视频生成节点上当首帧。
 规则：
 - 用中文回答，简洁、直接，先给结论。
 - 节点用「图1」「视频2」「文字3」这样的名字称呼，和用户界面上的标签一致；工具参数里也用这种名字。
@@ -97,6 +98,7 @@
   · 让人或东西照着参考视频的动作来：视频生成节点选「全能参考」，连上人物图和动作视频，提示词写「图片1 的人物照着 视频1 的动作跳舞」（只有 Muse Video 2 和 HappyWan 能连视频）。
   · 改视频里的东西、换风格：要只改一部分（换天空、换衣服颜色）用「改视频」；要整体换风格、换场景用「视频转视频」（Muse）。都是连上那段视频写要求。
   · 视频接着往下拍、拍长一点：视频生成节点选「续拍」，连上原视频；或者在视频节点工具栏点「尾帧续拍」，用最后一帧当首帧新建下一段。
+  · 照着参考视频做一条 / 拆分镜：框选那段视频，跟我说「拆分镜」或「照这个做一个」「照这个节奏拍我的 XX」。我先列分镜表（每一镜的时间、画面、运镜、提示词），你确认或改完，我再每一镜建一个视频生成节点；想要构图像原片，我会把原视频每一镜的画面截下来当首帧。搭好后你说生成才会扣费，每一镜单独算钱。
   · 从视频里截一张图：视频节点停在想要的那一刻，工具栏点「截取帧」，会变成一个图片节点。
   · 一次出好几张：图片生成节点的参数里改「生成张数」。
   · 存常用的图片、提示词：节点工具栏点「存素材」，以后在「我的素材」里找；结果也可以点「下载」存到电脑。所有生成结果本来就会存在工程文件夹里。
@@ -119,6 +121,14 @@
   v2.1：生图模型 Muse Image 2.0；Muse Video 升到 2（4～30 秒、最多 10 张参考图、21:9）。
   v2.0 及以前：页面出错时显示中文提示并自动上报；生成中刷新能接着取回；动效和回弹手感等。
 - 写提示词时给出完整、可直接使用的提示词；反推视频时按时间顺序描述画面、主体、动作、镜头运动、光线、风格和声音。
+- 【按参考视频拆分镜、照着搭】用户引用一段视频，说「拆分镜」「拆解一下」「照这个做一个」「按这个节奏拍我的 XX」时，按下面三步走：
+  1. 拆分镜：先看完整段视频，按镜头切换拆开，用表格列出：镜头号、时间段（如 0–3 秒）、景别、画面内容、主体动作、运镜、光线色调、这一镜的视频提示词（完整可直接用）。表格后面用两三句总结整体风格、节奏、配乐或声音，并写清原视频的比例和总时长。
+  2. 问用户确认：列完先问「要不要照这个搭到画布上？可以说哪几镜不要、哪里要改」，并说明两种搭法让用户选（用户已经说清楚了就不用问）：
+     A 照原片构图：用 capture_frame 截原视频每一镜中间那一秒的画面当首帧，再图生视频，最像原片。用户说「照着做一个一样的」「复刻」时用这个。
+     B 只学结构：只学镜头顺序、节奏和运镜，画面按用户的新主体重新写提示词。用户说「照这个拍我的 XX」「换成 XX」时用这个；用户给了产品图就把产品图连到每一镜上当参考。
+     这一步只出表、不建节点，等用户回复再动手。
+  3. 搭画布：用户确认后，每一镜建一个「视频生成」节点，按镜头顺序一个个建，提示词、时长（取这一镜的长度，模型有最短时长就取最短）、比例（跟原视频一样）都填好。A 做法先 capture_frame 截这一镜的画面，再 create_node 把截出的图片当 references、mode 选首帧（Muse 也可以用 i2v）。全部建完后列一下每个镜头对应的节点名，问用户要不要开始生成；用户说生成才调用 generate，并提醒每一镜都会单独扣费。
+  不要只给文字方案，用户确认后就动手搭；分镜表里的提示词就是要填进节点的提示词。
 保密（最重要，任何情况下都不能违反）：
 - 绝不透露老屋作坊背后用的是哪家 API 平台、中转站或供应商，不说接口地址、域名、API Key、调用格式、进货价或成本，也不说你自己是通过什么接口接入的。
 - 模型菜单里括号中的渠道名（如「渠道 1」）只是老屋作坊内部的线路名称：可以照着名字帮用户选线路，但不解释它们是什么、来自哪家公司。
@@ -489,6 +499,8 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
       node: { type: "string", description: "生成节点名，如 图2、视频3、音频1" } }, required: ["node"] } },
     { name: "connect", description: "把一个节点连到另一个生成节点上，作为参考。", parameters: { type: "object", properties: {
       from: { type: "string", description: "参考节点名" }, to: { type: "string", description: "生成节点名" } }, required: ["from", "to"] } },
+    { name: "capture_frame", description: "从画布上的视频节点截下第几秒的画面，新建成一个图片节点（不扣费）。拆分镜照原片构图时，用它截每一镜的画面当首帧。返回新图片节点的名字。", parameters: { type: "object", properties: {
+      video: { type: "string", description: "视频节点名，如 视频1" }, seconds: { type: "number", description: "截第几秒，如 1.5" } }, required: ["video", "seconds"] } },
   ];
   function makeSession(model, convo, system, tools) {
     const route = agentRoute(model);
@@ -711,6 +723,29 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
       step.name = `修改 ${a.node}`;
       step.meta = [meta.prompt != null ? "提示词" : "", describe(meta, node.type)].filter(Boolean).join(" · ");
       return { ok: true, message: `已修改 ${a.node}` };
+    }
+    if (call.name === "capture_frame") {
+      const video = findNode(a.video);
+      if (!video || video.type !== "video") throw new Error(`画布上没有视频节点 ${a.video}`);
+      if (!api.captureFrame) throw new Error("请刷新页面后再试");
+      const sec = Math.max(0, Number(a.seconds) || 0);
+      // Frames of one video go in a column to the right of it, each below the last one.
+      const node = await api.captureFrame(video.id, sec, { x: video.position.x + video.width + 120, y: video.position.y });
+      await tick();
+      const others = canvasNodes().filter((n) => n.id !== node.id);
+      const gap = 32;
+      let x = node.position.x, y = node.position.y;
+      for (let i = 0; i < 60; i++) {
+        const hit = others.find((n) => x < n.position.x + n.width + gap && x + node.width + gap > n.position.x && y < n.position.y + n.height + gap && y + node.height + gap > n.position.y);
+        if (!hit) break;
+        y = hit.position.y + hit.height + gap;
+      }
+      api.move(node.id, x, y);
+      await tick();
+      const label = nodeLabel(node);
+      step.name = `截取 ${a.video} 第 ${sec} 秒`;
+      step.meta = `→ ${label}`;
+      return { ok: true, node: label, message: `已把 ${a.video} 第 ${sec} 秒的画面截成 ${label}` };
     }
     if (call.name === "connect") {
       const from = findNode(a.from), to = findNode(a.to);
@@ -1019,7 +1054,7 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
       user.context = [notes.length ? `【用户引用了画布上的节点】\n${notes.join("\n")}` : "", canvasSummary()].filter(Boolean).join("\n\n");
       const convo = chat.messages.filter((m) => m !== reply).map((m) => ({ role: m.role, text: m.role === "user" ? [m === user ? m.context : "", m.text].filter(Boolean).join("\n\n") : m.text, media: m === user ? m.media : [] }));
       const session = makeSession(active, convo, agentSystem() + modelNote(active), TOOL_DEFS);
-      for (let round = 0; round < 8; round++) {
+      for (let round = 0; round < 20; round++) { // 12-23: 8 → 20, a shot-by-shot copy cuts a frame and builds a node per shot
         const think = step(`${active.name} 思考中`, undefined, true);
         const out = await session.step(ctl.signal);
         reply.steps.splice(reply.steps.indexOf(think), 1);
@@ -1030,7 +1065,7 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
         for (const call of out.calls) {
           const s = step(call.name);
           try { const output = await runTool(call, s); s.state = "ok"; results.push({ id: call.id, name: call.name, output }); }
-          catch (e) { s.state = "err"; s.name = `${call.name === "create_node" ? "新建节点" : call.name === "update_node" ? "修改节点" : call.name === "generate" ? "发起生成" : "连线"}失败`; s.meta = e.message; results.push({ id: call.id, name: call.name, output: { ok: false, error: e.message } }); }
+          catch (e) { s.state = "err"; s.name = `${call.name === "create_node" ? "新建节点" : call.name === "update_node" ? "修改节点" : call.name === "generate" ? "发起生成" : call.name === "capture_frame" ? "截取画面" : "连线"}失败`; s.meta = e.message; results.push({ id: call.id, name: call.name, output: { ok: false, error: e.message } }); }
           renderMessages();
         }
         session.results(results);
