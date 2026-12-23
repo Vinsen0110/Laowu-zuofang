@@ -360,10 +360,76 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
     const small = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.88));
     return { mime: "image/jpeg", data: await blobToBase64(small) };
   }
-  async function videoPart(url, signal) {
+  // A video up to 18 MB goes to the model as it is. A bigger one (12-23: the site's own 720p videos are
+  // 21–26 MB) is turned into one picture a second plus its sound track, which is what the model samples anyway.
+  async function videoParts(url, signal) {
     const blob = await fetchBlob(url, true, signal);
-    if (blob.size > MAX_VIDEO_BYTES) throw new Error(`视频 ${(blob.size / 1048576).toFixed(0)} MB，超过 18 MB，先剪短一点再引用`);
-    return { mime: /^video\//.test(blob.type) ? blob.type : "video/mp4", data: await blobToBase64(blob) };
+    if (blob.size <= MAX_VIDEO_BYTES) return { parts: [{ kind: "video", mime: /^video\//.test(blob.type) ? blob.type : "video/mp4", data: await blobToBase64(blob) }], meta: `${(blob.size / 1048576).toFixed(1)} MB` };
+    const frames = await videoFrames(blob, signal);
+    const sound = await videoSound(blob).catch(() => null);
+    const parts = frames.parts.map((data) => ({ kind: "image", mime: "image/jpeg", data }));
+    if (sound) parts.push({ kind: "audio", mime: "audio/wav", data: sound });
+    const times = frames.times.map((t) => `${t.toFixed(t % 1 ? 1 : 0)}秒`).join("、");
+    return {
+      parts,
+      meta: `${(blob.size / 1048576).toFixed(0)} MB，抽成 ${frames.parts.length} 张画面${sound ? "＋声音" : ""}`,
+      note: `这段视频较大，没有整段附上，改为按时间顺序附上 ${frames.parts.length} 张画面（视频共 ${frames.duration.toFixed(1)} 秒，${frames.width}×${frames.height}；依次是第 ${times}）${sound ? "，以及这段视频的原声（最后一个附件）" : "，这段视频没有声音"}。请把这些画面当成连续的视频来看`,
+    };
+  }
+  const FRAME_EDGE = 768, MAX_FRAMES = 60;
+  async function videoFrames(blob, signal) {
+    const video = document.createElement("video");
+    const src = URL.createObjectURL(blob);
+    video.muted = true; video.preload = "auto"; video.playsInline = true; video.src = src;
+    const wait = (event) => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("视频读取超时")), 15000);
+      video.addEventListener(event, () => { clearTimeout(timer); resolve(); }, { once: true });
+      video.addEventListener("error", () => { clearTimeout(timer); reject(new Error("浏览器打不开这段视频")); }, { once: true });
+    });
+    try {
+      await wait("loadeddata");
+      const duration = Number.isFinite(video.duration) ? video.duration : 0;
+      if (!(duration > 0)) throw new Error("读不到视频时长");
+      const count = Math.max(1, Math.min(MAX_FRAMES, Math.round(duration)));
+      const scale = Math.min(1, FRAME_EDGE / Math.max(video.videoWidth, video.videoHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
+      const ctx = canvas.getContext("2d");
+      const parts = [], times = [];
+      for (let i = 0; i < count; i++) {
+        if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+        const t = Math.min(duration - 0.05, (i + 0.5) * duration / count);
+        video.currentTime = t;
+        await wait("seeked");
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        parts.push(await blobToBase64(await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.8))));
+        times.push(Math.round(t * 10) / 10);
+      }
+      return { parts, times, duration, width: video.videoWidth, height: video.videoHeight };
+    } finally {
+      video.removeAttribute("src"); video.load(); URL.revokeObjectURL(src);
+    }
+  }
+  // The sound track as 16 kHz mono WAV (about 1.9 MB a minute).
+  async function videoSound(blob) {
+    const Ctx = globalThis.AudioContext || globalThis.webkitAudioContext;
+    const ctx = new Ctx();
+    let decoded;
+    try { decoded = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { ctx.close?.(); }
+    const rate = 16000, length = Math.ceil(decoded.duration * rate);
+    if (!length) return null;
+    const off = new OfflineAudioContext(1, length, rate);
+    const node = off.createBufferSource(); node.buffer = decoded; node.connect(off.destination); node.start();
+    const pcm = (await off.startRendering()).getChannelData(0);
+    let peak = 0; for (let i = 0; i < pcm.length; i += 64) peak = Math.max(peak, Math.abs(pcm[i]));
+    if (peak < 0.003) return null; // a silent track
+    const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf);
+    const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    str(0, "RIFF"); v.setUint32(4, 36 + pcm.length * 2, true); str(8, "WAVE"); str(12, "fmt "); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, pcm.length * 2, true);
+    for (let i = 0; i < pcm.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true);
+    return blobToBase64(new Blob([buf], { type: "audio/wav" }));
   }
 
   // ---------- the three request formats
@@ -933,15 +999,16 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
           catch (e) { if (ctl.signal.aborted) throw e; s.state = "err"; s.meta = e.message; notes.push(`${label} 读取失败`); }
         } else if (n.type === "video") {
           const s = step(`读取 ${label}`);
-          let part;
-          try { part = await videoPart(src, ctl.signal); s.state = "ok"; s.meta = `${(part.data.length * 0.75 / 1048576).toFixed(1)} MB`; }
+          let got;
+          try { got = await videoParts(src, ctl.signal); s.state = "ok"; s.meta = got.meta; }
           catch (e) { if (ctl.signal.aborted) throw e; s.state = "err"; s.meta = e.message; notes.push(`${label} 读取失败`); continue; }
-          if (active.video) { user.media.push({ kind: "video", ...part }); notes.push(`${label} 是附带的视频${prompt}`); continue; }
+          const note = got.note ? `（${got.note}）` : "";
+          if (active.video) { user.media.push(...got.parts); notes.push(`${label} 是附带的视频${note}${prompt}`); continue; }
           // GPT / DeepSeek cannot watch videos: Gemini watches it and describes it.
           const helperId = VIDEO_HELPER;
           const helper = MODELS.find((m) => m.id === helperId) || active;
           const w = step(`${helper.name} 观看 ${label}`, "这个模型不能直接看视频");
-          const seen = await callModel(helper, [{ role: "user", text: `请详细描述这段视频，供另一个 AI 使用：按时间顺序写出画面、主体、动作、镜头运动、光线色调、风格和声音，最后给出一段可直接用于生成类似视频的中文提示词。用户的要求是：${text || "反推提示词"}`, media: [part] }], ctl.signal, "你是视频分析助手，只输出对视频的客观描述和提示词。");
+          const seen = await callModel(helper, [{ role: "user", text: `请详细描述这段视频，供另一个 AI 使用：按时间顺序写出画面、主体、动作、镜头运动、光线色调、风格和声音，最后给出一段可直接用于生成类似视频的中文提示词。${got.note ? got.note + "。" : ""}用户的要求是：${text || "反推提示词"}`, media: got.parts }], ctl.signal, "你是视频分析助手，只输出对视频的客观描述和提示词。");
           w.state = "ok";
           notes.push(`${label} 是一段视频（由 ${helper.name} 观看后转述）：\n${seen.text}`);
         } else {

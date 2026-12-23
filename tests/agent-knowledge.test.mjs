@@ -55,3 +55,12 @@ test("the Agent's reference chips use the canvas preview, not the original pictu
     assert.match(thumb, /\[data-node-id="\$\{CSS\.escape\(String\(n\.id\)\)\}"\] img`\)\?\.currentSrc/);
     assert.match(thumb, /> BIG_PIXELS\) src = ""/, "a big picture whose node is off screen shows the icon, not the original");
 });
+
+test("a video over 18 MB is no longer refused: it goes as a picture a second plus its sound (the site's own 720p videos are 21–26 MB)", async () => {
+    const src = await readFile(new URL("../canvas-assistant.js", import.meta.url), "utf8");
+    assert.doesNotMatch(src, /超过 18 MB，先剪短一点再引用/);
+    assert.match(src, /if \(blob\.size <= MAX_VIDEO_BYTES\) return \{ parts: \[\{ kind: "video"/);
+    assert.match(src, /const frames = await videoFrames\(blob, signal\);/);
+    assert.match(src, /parts\.push\(\{ kind: "audio", mime: "audio\/wav", data: sound \}\)/);
+    assert.match(src, /media: got\.parts \}\]/, "GPT / DeepSeek: the Gemini helper gets the same pictures and sound");
+});
