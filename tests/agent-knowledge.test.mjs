@@ -48,3 +48,10 @@ test("the Agent panel steps aside while the full-screen picture viewer is open (
     const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta.url), "utf8");
     assert.match(bundle, /canvas-image-viewer fixed inset-0/, "the viewer still carries the class the rule looks for");
 });
+
+test("the Agent's reference chips use the canvas preview, not the original picture (five 8K pictures froze the page ~3 s)", async () => {
+    const src = await readFile(new URL("../canvas-assistant.js", import.meta.url), "utf8");
+    const thumb = src.slice(src.indexOf("const thumb = (n) =>"), src.indexOf("const dropped = new Set()"));
+    assert.match(thumb, /\[data-node-id="\$\{CSS\.escape\(String\(n\.id\)\)\}"\] img`\)\?\.currentSrc/);
+    assert.match(thumb, /> BIG_PIXELS\) src = ""/, "a big picture whose node is off screen shows the icon, not the original");
+});

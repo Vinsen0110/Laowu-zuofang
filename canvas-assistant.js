@@ -325,9 +325,17 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
   const KIND = { image: ["图", I.image], video: ["视频", I.video], text: ["文字", I.text], audio: ["音频", I.audio] };
   const canvasNodes = () => globalThis.__lwCanvasApi?.nodes() || globalThis.__laowuUnsavedCanvas?.()?.nodes || [];
   const nodeLabel = (n) => { const kind = (KIND[n.type] || KIND.image)[0]; return kind + (canvasNodes().filter((x) => x.type === n.type).findIndex((x) => x.id === n.id) + 1); };
+  // 2026-12-23: a 20px chip decoded the original picture; five 8K pictures selected froze the page ~3 s.
+  // Use the small preview the canvas node already shows; a big picture whose node is off screen gets the icon.
+  const BIG_PIXELS = 4e6;
   const thumb = (n) => {
-    const src = n.metadata?.content;
-    if (n.type === "image" && src) return `<img src="${esc(src)}" alt="">`;
+    let src = n.metadata?.content;
+    if (n.type === "image" && src) {
+      const shown = document.querySelector(`[data-node-id="${CSS.escape(String(n.id))}"] img`)?.currentSrc;
+      if (shown) src = shown;
+      else if ((Number(n.metadata?.naturalWidth) || 0) * (Number(n.metadata?.naturalHeight) || 0) > BIG_PIXELS) src = "";
+    }
+    if (n.type === "image" && src) return `<img src="${esc(src)}" alt="" decoding="async">`;
     if (n.type === "video" && src) return `<video src="${esc(src)}" muted preload="metadata"></video>`;
     return `<span class="ph">${(KIND[n.type] || KIND.image)[1]}</span>`;
   };
