@@ -140,7 +140,7 @@ test("v1.9 motion files stay loaded (the release notes moved on to v2.0, see cra
     const html = await read("index.html");
     assert.match(html, /<script src="\.\/motion\.js\?v=20261215-glass-01"><\/script>\n      <script src="\.\/account-ui\.js/, "loaded before the account corner, which rolls the balance");
     assert.match(html, /<script src="\.\/canvas-polish\.js\?v=20261215-glass-01"><\/script>/);
-    assert.match(html, /canvas-assistant\.js\?v=20261223-v36-02/);
+    assert.match(html, /canvas-assistant\.js\?v=20261224-v37-01/);
     assert.match(html, /theme\.css\?v=20261222-v35-01/); // 2026-12-22 我的音色 tag
 });
 
