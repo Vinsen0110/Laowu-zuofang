@@ -44,6 +44,11 @@ export const APIMART_GPT_DEFAULT_BACKGROUND = "auto";
 export const APIMART_UPLOAD_MAX_BYTES = 20 * 1024 * 1024;
 export const APIMART_UPLOAD_TARGET_BYTES = 18 * 1024 * 1024;
 export const APIMART_REFERENCE_MAX_EDGE = 4096;
+// A 4K PNG reference is often 15+ MB. Sent as it was, a slow line could not get it up in 3 minutes
+// (12-24 "文件上传超时"), so anything bigger than this goes as a redrawn copy when that comes out smaller.
+export const APIMART_UPLOAD_SOFT_BYTES = 4 * 1024 * 1024;
+const SHRINK_SCALES = [1, 0.9, 0.8, 0.7];
+const SHRINK_QUALITIES = [0.92, 0.86, 0.8];
 
 const POLL_INTERVAL_MS = 1500;
 // The page waits as long as the server does (account/task-sweeper.js giveUpMs, 30 minutes): a task
@@ -1521,11 +1526,11 @@ export async function prepareApiMartReferenceBlob(blob, options = {}) {
     try {
         const baseScale = Math.min(1, maxEdge / Math.max(1, decoded.width || 1, decoded.height || 1));
         let smallest = null;
-        for (const stepScale of REFERENCE_SCALES) {
+        for (const stepScale of options.scales || REFERENCE_SCALES) {
             const scale = baseScale * stepScale;
             const width = Math.max(1, Math.round(decoded.width * scale));
             const height = Math.max(1, Math.round(decoded.height * scale));
-            for (const quality of REFERENCE_QUALITIES) {
+            for (const quality of options.qualities || REFERENCE_QUALITIES) {
                 throwIfAborted(options.signal);
                 const candidate = await encodeImage(decoded.image, width, height, quality);
                 if (!smallest || candidate.size < smallest.size) smallest = candidate;
@@ -1566,6 +1571,20 @@ export async function uploadApiMartReferenceBlob(config, originalBlob, options =
         ...(options.maxBytes ? { targetBytes: Math.floor(options.maxBytes * 0.92) } : isNano21 ? { maxBytes, targetBytes: 18_000_000 } : {}),
     };
     let requestBlob = await prepareApiMartReferenceBlob(originalBlob, prepareOptions);
+    if (requestBlob.size > APIMART_UPLOAD_SOFT_BYTES) {
+        const smaller = await prepareApiMartReferenceBlob(requestBlob, {
+            ...prepareOptions,
+            reencode: true,
+            maxBytes,
+            targetBytes: APIMART_UPLOAD_SOFT_BYTES,
+            scales: SHRINK_SCALES,
+            qualities: SHRINK_QUALITIES,
+        }).catch((error) => {
+            if (options.signal?.aborted) throw error;
+            return null;
+        });
+        if (smaller && smaller.size < requestBlob.size) requestBlob = smaller;
+    }
     if (requestBlob.size > maxBytes) throw new Error(options.maxBytes ? `参考图压缩后仍超过 ${(maxBytes / 1048576).toFixed(1)} MB，请减少图片张数或换小一点的图` : "APIMart 临时参考图超过 20 MB");
 
     let url;
@@ -1613,7 +1632,7 @@ async function postReferenceUpload(config, apiKey, requestBlob, options) {
         }, options.fetchImpl || fetch);
     } catch (error) {
         if (timeoutController.signal.aborted && !options.signal?.aborted) {
-            throw new Error("APIMart 文件上传超时，请检查网络后重试");
+            throw new Error("APIMart 参考图上传超时，请重试；多次超时可以换小一点的图或检查网络");
         }
         throw error;
     } finally {
