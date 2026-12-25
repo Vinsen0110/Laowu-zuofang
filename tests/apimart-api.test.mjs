@@ -359,6 +359,34 @@ test("APIMart upload keeps small originals and compresses only an oversized requ
     assert.deepEqual(Array.from(calls[0].init.body.keys()), ["file"]);
 });
 
+test("APIMart sends a redrawn copy of a reference over 4 MB, at full size first, so a slow line still gets it up", async () => {
+    const big = new Blob([new Uint8Array(6 * 1024 * 1024)], { type: "image/png" });
+    const sizes = [];
+    const sent = [];
+    const url = await uploadApiMartReferenceBlob({ baseUrl: APIMART_ORIGIN, apiKey: "k" }, big, {
+        decodeImage: async () => ({ image: {}, width: 4096, height: 2304, dispose() {} }),
+        encodeImage: async (_image, width, height, quality) => {
+            sizes.push([width, height, quality]);
+            return new Blob([new Uint8Array(3 * 1024 * 1024)], { type: "image/webp" });
+        },
+        onPrepared: (blob) => sent.push(blob),
+        fetchImpl: async () => jsonResponse({ url: "https://cdn.example/r.webp" }),
+    });
+    assert.equal(url, "https://cdn.example/r.webp");
+    assert.deepEqual(sizes, [[4096, 2304, 0.92]]);
+    assert.equal(sent[0].type, "image/webp");
+
+    // A redraw that comes out bigger is thrown away: the original goes.
+    const kept = [];
+    await uploadApiMartReferenceBlob({ baseUrl: APIMART_ORIGIN, apiKey: "k" }, big, {
+        decodeImage: async () => ({ image: {}, width: 4096, height: 2304, dispose() {} }),
+        encodeImage: async () => new Blob([new Uint8Array(7 * 1024 * 1024)], { type: "image/webp" }),
+        onPrepared: (blob) => kept.push(blob),
+        fetchImpl: async () => jsonResponse({ url: "https://cdn.example/r.png" }),
+    });
+    assert.equal(kept[0], big);
+});
+
 test("APIMart downscales 8K reference images to <= 4096px before upload and steps down to 2048px on invalid-content retry", async () => {
     const pngBlob = (width, height) => {
         const bytes = new Uint8Array(32);
