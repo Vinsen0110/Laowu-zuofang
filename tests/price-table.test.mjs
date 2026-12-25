@@ -153,13 +153,13 @@ test("canvas bundle exposes the live canvas billing calculator", async () => {
   assert.match(bundle, /__vinsenCanvasConfigGetter/);
 });
 
-test("v3.7 notes and version tags (v3.7: big reference pictures are shrunk before upload)", () => {
+test("v3.8 notes and version tags (v3.8: no crash for a node with no model name)", () => {
   const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-  assert.equal(block.version, "v3.7");
-  assert.equal(block.for, "index-B2KJ37fm.js?v=20261224-v37-01");
+  assert.equal(block.version, "v3.8");
+  assert.equal(block.for, "index-B2KJ37fm.js?v=20261225-v38-01");
   assert.ok(html.includes(`./assets/${block.for}"`), "the notes name the bundle the page loads");
   assert.equal(block.items.length, 1);
-  assert.match(block.items[0], /^修复：大参考图上传超时/);
+  assert.match(block.items[0], /^修复：个别情况下生成文字时画布会突然崩溃/);
   assert.match(html, /canvas-price-table\.js\?v=20261221-v31-01/);
   assert.match(html, /canvas-layout\.js\?v=20261217-v23-01/);
 });
