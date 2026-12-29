@@ -84,8 +84,8 @@ test("the relay charges Muse Image by size, and the admin price table has a 1K a
 
 test("canvas: Muse Image shows 1K / 2K, its eight ratios, its name, and shares the 11 MiB", () => {
     // Names (menus, node title) and the Meta group/icon come from "muse" in the id.
-    assert.match(bundle, /t==="muse-image-2"\?"Muse Image 2\.0":t==="nano-banana-3"/);
-    assert.match(bundle, /pr\(t\)==="muse-image-2"\?"Muse Image 2\.0":pr\(t\)==="nano-banana-3"/);
+    assert.match(bundle, /t==="muse-image-2"\?"Muse Image 2\.0":t==="seedream-5\.5"\?"Seedream 5\.5":t==="nano-banana-3"/);
+    assert.match(bundle, /pr\(t\)==="muse-image-2"\?"Muse Image 2\.0":pr\(t\)==="seedream-5\.5"\?"Seedream 5\.5":pr\(t\)==="nano-banana-3"/);
     assert.match(bundle, /r\.includes\("muse"\)\?"Meta"/);
     assert.match(names, /\["muse-image-2", "Muse Image 2\.0"\]/);
     assert.match(names, /\["muse-video-ext", "Muse Video 2"\]/);
@@ -94,11 +94,11 @@ test("canvas: Muse Image shows 1K / 2K, its eight ratios, its name, and shares t
     assert.match(bundle, /pr\(t\.model\)\.toLowerCase\(\)==="muse-image-2"\?hX\.filter\(k=>k\.value!=="4k"\):hX/);
     assert.match(bundle, /function vX\(e,lwModel\)\{const t=\(e\|\|"auto"\)\.toLowerCase\(\);if\(pr\(lwModel\|\|""\)\.toLowerCase\(\)==="muse-image-2"&&\["8k","4k","high"\]\.includes\(t\)\)return"2k";/);
     // Ratios (12-18): the whole Pro list plus 1:2 … 4:1, and switching to it resets a ratio it lacks to auto.
-    assert.match(bundle, /function nanoRatioPresets\(e\)\{return pr\(e\)\.toLowerCase\(\)==="muse-image-2"\?\[\.\.\.NANO_PRO_RATIO_PRESETS,\.\.\.MUSE_IMAGE_EXTRA_RATIO_PRESETS\.filter\(/);
-    assert.match(bundle, /\["nano-banana-2\.1","nano-banana-3","muse-image-2"\]\.includes\(pr\(e\)\.toLowerCase\(\)\)/);
+    assert.match(bundle, /function nanoRatioPresets\(e\)\{if\(pr\(e\)\.toLowerCase\(\)==="seedream-5\.5"\)return\[[^;]+;return pr\(e\)\.toLowerCase\(\)==="muse-image-2"\?\[\.\.\.NANO_PRO_RATIO_PRESETS,\.\.\.MUSE_IMAGE_EXTRA_RATIO_PRESETS\.filter\(/);
+    assert.match(bundle, /\["nano-banana-2\.1","nano-banana-3","muse-image-2","seedream-5\.5"\]\.includes\(pr\(e\)\.toLowerCase\(\)\)/);
     // References: each image gets its share of 11 MiB.
     assert.match(bundle, /validateApiMartNano21ReferenceBytes\(a,referenceBytes\)\},apiMartImageReferenceBudget\(a,n\.length\)\)/);
-    assert.match(bundle, /apiMartImageReferenceBudget,[^}]*\}from"\.\.\/apimart-api\.js\?v=20261224-shrink-01"/);
+    assert.match(bundle, /apiMartImageReferenceBudget,[^}]*\}from"\.\.\/apimart-api\.js\?v=20261229-v39-01"/);
     // Canvas price table: 1K and 2K columns.
     assert.match(priceTable, /if \(model === "muse-image-2"\) return add\(model, "Muse Image 2\.0", \{ sizes: \["1k", "2k"\] \}\);/);
 });
@@ -115,13 +115,13 @@ test("canvas: the video toolbar lists only the reference modes a model has", () 
 });
 
 test("Muse version tags (v2.1; the bundle, pricing and channel 2 module moved on in v2.2, the price table in v2.3 and v2.4, all of them in v2.5)", () => {
-    assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261225-v38-01/g) || []).length, 2);
-    assert.match(html, /display-model-names\.js\?v=20261222-v34-02/);
-    assert.match(html, /canvas-price-table\.js\?v=20261221-v31-01/);
+    assert.equal((html.match(/\.\/assets\/index-B2KJ37fm\.js\?v=20261229-v39-01/g) || []).length, 2);
+    assert.match(html, /display-model-names\.js\?v=20261229-v39-01/);
+    assert.match(html, /canvas-price-table\.js\?v=20261229-v39-01/);
     // One copy of each module: the bundle and the pricing module ask for the same tags.
-    assert.match(bundle, /from"\.\.\/account-pricing\.js\?v=20261224-shrink-01"/);
-    assert.match(pricing, /from "\.\/apimart-api\.js\?v=20261224-shrink-01"/);
-    assert.match(pricing, /from "\.\/account\/describe\.js\?v=20261218-v27-01"/);
+    assert.match(bundle, /from"\.\.\/account-pricing\.js\?v=20261229-v39-01"/);
+    assert.match(pricing, /from "\.\/apimart-api\.js\?v=20261229-v39-01"/);
+    assert.match(pricing, /from "\.\/account\/describe\.js\?v=20261229-v39-01"/);
 });
 
 // A real Muse picture (WebP with XMP + C2PA chunks) was refused by the upload endpoint on 2026-12-17.

@@ -43,6 +43,7 @@
 - 我的音色：用户存在工程里的声音，名字见【我的音色】。用户要用某个音色说话时，配音节点的 my_voice 填那个名字（不用了就填"不用"）。我的音色只能存真人清楚说话的录音，AI 生成的声音存不了；想用生成的声音，就把那个音频节点 connect 到配音节点上当参考录音。
 - 视频（渠道 2 的 Muse Video 2、HappyWan）：mode 选怎么用连着的素材——first 首帧、last 尾帧（只 HappyWan）、firstlast 首尾帧、frames 智能帧（只 Muse：1 张当首帧，2 张以上当首尾帧）、firstref 首帧＋参考（只 Muse）、i2v 图生视频（只 Muse：让图里内容动起来）、v2v 视频转视频（只 Muse：照连着的 1 段视频重新生成，可再连图片录音 PDF 当参考）、reference 全能参考（可连图片、参考视频、录音，提示词里用 视频1、音频1 指代）、edit 改视频（连 1 段视频，按提示词改，时长和比例跟原视频）、extend 续拍（连 1 段视频接着往下拍，seconds 是新拍那段）。首帧/尾帧/首尾帧不能和参考视频、录音一起用。只有 Muse Video 2 和 HappyWan 能连视频和录音，别的视频模型只能连图片。HappyWan 连的视频合计不超过 45 秒，每段至少 2 秒，连的视频也按秒收费；Muse 连视频不另收。sound=false 关掉声音。HappyWan 的 seconds 填 -1 是「自动」，模型自己决定长度，先按 45 秒扣、做完按实际长度退；watermark=true 加水印（默认不加）。HappyWan Prime 有 4k（resolution 填 4k），hdr=true 是 4K HDR，更贵；4K 成片浏览器可能放不出来，节点上会用最后一帧当封面，要提醒用户右键另存后用播放器看。
 - Muse Image 2 参数：比例可以用 1:4 到 4:1 之间的整数比（如 4:5、1:3）；也可以用 pixels 写精确像素（如 1536x1536，约 125 万像素以内按 1K 价，以上按 2K 价）；能连视频、录音当参考。
+- Seedream 5.5（渠道 2 的生图模型）参数：分辨率 1k/2k/4k；比例只有 1:1、4:3、3:4、16:9、9:16、3:2、2:3、21:9、2:1、1:2 和 auto（4K 选 auto 时按 1:1 出）；最多连 10 张参考图，每张参考图另外收费（价格表里能看到），一次出一张；能出透明背景（做贴纸、抠图、产品图），格式可选 PNG 或 JPEG（透明背景只能 PNG），这两个要用户在节点工具栏里选。用户问怎么用时就讲：图片节点的模型里选它，分辨率选 1K / 2K / 4K，比例 10 种可选，工具栏里还能选格式（PNG / JPEG）和背景（自动 / 不透明 / 透明），可以连最多 10 张图当参考，生成按钮上显示的价格已经把参考图算上了。
 - Muse Video 2 和 Muse Image 2 的节点可以放 PDF（品牌手册、脚本等）：要用户自己在节点素材条点「＋ PDF」，你不能替他放；提示词里用 @File1 指代。
 - 用户问「音频怎么用」「怎么配音 / 分轨 / 翻配 / 存音色 / 翻译视频 / 提取原文」之类的问题时，按下面的说明一步一步讲清楚（大白话、分点、只讲他问到的那部分，不要整段照搬）；讲完可以问他要不要你直接在画布上帮他搭好：
   【音频使用说明】
@@ -106,6 +107,7 @@
   · 生成失败：点节点上的「重试」；失败的钱一般会自动退回，没退回就联系管理员。
 - 用户问「更新了什么」「最近有什么新功能」时，按下面的【更新记录】回答（最新的在前，只挑用户能用到的讲，管理后台的内容不讲）；后面如果附了【最新一次更新】，以它为准、先讲它：
   【更新记录】
+  v3.9：新增生图模型 Seedream 5.5（渠道 2）：1K / 2K / 4K，10 种比例，能出透明背景，可选 PNG / JPEG，最多 10 张参考图，参考图每张另收费。
   v3.8：修复个别情况下生成文字时画布突然崩溃（节点没记下模型时），现在会自动改用默认模型继续。
   v3.7：修复大参考图上传超时——超过 4 MB 的参考图会先自动压小再上传，画质基本不变；万一还超时，点「重试」或换小一点的图。
   v3.6：老屋 Agent 能按参考视频拆分镜（先列分镜表，确认后每一镜搭一个视频生成节点，照原片构图时截原视频画面当首帧）；能看超过 18 MB 的大视频；开着 Agent 双击看大图不再被挡住，框选 8K 大图不再卡。
@@ -608,7 +610,7 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
   let audioLib = null;
   let dubbingLanguages = [];
   let myVoices = [];
-  const loadAudioLib = () => audioLib || (audioLib = Promise.all([import("./audio-voices.js?v=20261224-shrink-01"), import("./apimart-api.js?v=20261224-shrink-01")])
+  const loadAudioLib = () => audioLib || (audioLib = Promise.all([import("./audio-voices.js?v=20261229-v39-01"), import("./apimart-api.js?v=20261229-v39-01")])
     .then(([voices, mart]) => { dubbingLanguages = mart.APIMART_DUBBING_LANGUAGES || []; return { voices }; })
     .catch((error) => { audioLib = null; throw error; }));
   loadAudioLib().catch(() => {});

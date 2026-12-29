@@ -93,7 +93,8 @@ test("canvas wiring: the row, the Agent's model translates, the original speaker
 
 test("老屋 Agent can explain how to use audio, without naming the platform", async () => {
     const agent = await readFile(new URL("../canvas-assistant.js", import.meta.url), "utf8");
-    const guide = agent.slice(agent.indexOf("【音频使用说明】"), agent.indexOf("- 写提示词时给出完整"));
+    // Ends before 【更新记录】: model names there (Seedream 5.5, 12-29) are not the platform.
+    const guide = agent.slice(agent.indexOf("【音频使用说明】"), Math.min(agent.indexOf("- 写提示词时给出完整"), agent.indexOf("【更新记录】")));
     assert.ok(guide.length > 500);
     for (const words of ["① 提取原文", "② 翻译", "我的音色", "分轨", "翻配", "[开始秒s:结束秒s]", "多退少补"]) assert.ok(guide.includes(words), words);
     assert.doesNotMatch(guide, /apimart|mart|whisper|seed|字节|bytedance/i);

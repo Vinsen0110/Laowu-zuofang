@@ -2,7 +2,7 @@ export const APIMART_ORIGIN = "https://api.apimart.ai";
 export const APIMART_SITE_ID = "apimart";
 export const APIMART_SITE_NAME = "Mart";
 // Nano Banana 2.1 was taken off every channel on 2026-12-10 (its request code stays for old records).
-export const APIMART_IMAGE_MODELS = ["nano-banana-3", "nano-banana-pro", "gpt-image-2.6", "muse-image-2"];
+export const APIMART_IMAGE_MODELS = ["nano-banana-3", "nano-banana-pro", "gpt-image-2.6", "muse-image-2", "seedream-5.5"];
 export const APIMART_TEXT_MODELS = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-4-argon", "gpt-6.2-sol", "deepseek-v4.1-flash"];
 export const APIMART_VIDEO_MODELS = ["seedance-2.5", "seedance-2-5-flash", "seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "MiniMax-H3-Max", "MiniMax-H3", "MiniMax-H3-Lite", "magi-2", "muse-video-ext", "kling-v4.5-preview", "happywan", "happywan-prime"];
 export const APIMART_AUDIO_MODELS = ["seed-audio-1.5"];
@@ -23,6 +23,21 @@ export const APIMART_MUSE_IMAGE_BACKEND_MODEL = "muse-image-2-ext";
 export const APIMART_MUSE_IMAGE_RATIOS = ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"];
 export const APIMART_MUSE_REFERENCE_BYTES = 11 * 1024 * 1024;
 const MUSE_IMAGE_MAX_REFERENCES = 10;
+// Seedream 5.5 (ByteDance, docs .../images/seedream-5-5/generation, 2026-12-29): one image per request,
+// up to 10 reference images (each billed, none free), ten ratios. 1K / 2K go as a size tier (with the
+// ratio in size and the tier in resolution); 4K has no tier: it is an exact pixel size per ratio
+// (docs' table), and "auto" at 4K is 1:1. The canvas calls it "seedream-5.5", Mart "seedream-5-5".
+// Background (auto / opaque / transparent) and format (png / jpeg) use the node's apimartBackground /
+// apimartOutputFormat, like GPT Image; Mart's defaults (auto, png) go as no field, a transparent picture
+// is always png, and a WebP left from GPT is png. Layer splitting (layer_decomposition) is not offered.
+export const APIMART_SEEDREAM_MODEL = "seedream-5.5";
+export const APIMART_SEEDREAM_BACKEND_MODEL = "seedream-5-5";
+export const APIMART_SEEDREAM_RATIOS = ["1:1", "4:3", "3:4", "16:9", "9:16", "3:2", "2:3", "21:9", "2:1", "1:2"];
+const SEEDREAM_4K_SIZES = {
+    "1:1": "2880x2880", "16:9": "3840x2160", "9:16": "2160x3840", "4:3": "3264x2448", "3:4": "2448x3264",
+    "3:2": "3504x2336", "2:3": "2336x3504", "21:9": "4368x1872", "2:1": "4064x2032", "1:2": "2032x4064",
+};
+const SEEDREAM_MAX_REFERENCES = 10;
 // Nano Banana 3 thinking (thinking_level) is kept in the node's gptImageQuality field.
 export const APIMART_NANO3_THINKING = ["minimal", "medium", "high"];
 // Layers are asked for in the prompt (Mart has no field for it); the model then returns one image per layer.
@@ -126,6 +141,15 @@ const MUSE_IMAGE_PRICE_USD = {
     "1k": 0.0048,
     "2k": 0.0072,
 };
+
+// seedream-5-5, member (黄金价) price per image, and per reference image on top (every one is billed):
+// https://apimart.ai/zh/model/seedream-5-5 (2026-12-29).
+const SEEDREAM_PRICE_USD = {
+    "1k": 0.016,
+    "2k": 0.028,
+    "4k": 0.0632,
+};
+const SEEDREAM_REFERENCE_PRICE_USD = 0.0064;
 
 function abortError(signal) {
     return signal?.reason instanceof Error
@@ -341,6 +365,7 @@ export function apiMartImagePrice(config) {
         try { pixels = apiMartMusePixels(config); } catch { pixels = null; }
         return MUSE_IMAGE_PRICE_USD[pixels ? pixels.tier : apiMartResolutionKey(config)];
     }
+    if (model === APIMART_SEEDREAM_MODEL) return SEEDREAM_PRICE_USD[apiMartResolutionKey(config)];
     if (model === "gpt-image-2.6") {
         return apiMartGptImageQuality(config) === APIMART_GPT_FIXED_QUALITY
             ? GPT26_FIXED_PRICE_USD[apiMartResolutionKey(config)]
@@ -357,11 +382,53 @@ export function apiMartImagePrice(config) {
     return null;
 }
 
+// Image models that bill each reference image on top of the picture (Seedream 5.5, every one): USD per
+// image, or 0. The relay charges them as spec "image" (describe.js extraImages).
+export function apiMartSeedreamOutputFormat(config) {
+    return apiMartGptOutputFormat(config) === "jpeg" ? "jpeg" : "png";
+}
+
+export function apiMartImageReferenceFee(model) {
+    return modelName({ model }) === APIMART_SEEDREAM_MODEL ? SEEDREAM_REFERENCE_PRICE_USD : 0;
+}
+
+function seedreamRatio(value) {
+    if (!value || value === "auto") return null;
+    const ratio = value.replace(/^(\d+)x(\d+)$/, "$1:$2");
+    if (APIMART_SEEDREAM_RATIOS.includes(ratio)) return ratio;
+    throw new Error(`Seedream 5.5 不支持尺寸比例 ${value}`);
+}
+
 // extra (Muse Image 2, 2026-12-18): videos (links), recordings and PDFs (links or data URLs) as material.
 export function apiMartImageRequestSpec(config, prompt, imageUrls = [], extra = {}) {
     const model = modelName(config);
-    if (!["nano-banana-pro", "nano-banana-2.1", "nano-banana-3", "gpt-image-2", "gpt-image-2.6", APIMART_MUSE_IMAGE_MODEL].includes(model)) {
-        throw new Error("APIMart 当前只支持 Nano Banana 3、Nano Banana Pro、Nano Banana 2.1、GPT Image 2、GPT Image 2.6 和 Muse Image 2.0");
+    if (!["nano-banana-pro", "nano-banana-2.1", "nano-banana-3", "gpt-image-2", "gpt-image-2.6", APIMART_MUSE_IMAGE_MODEL, APIMART_SEEDREAM_MODEL].includes(model)) {
+        throw new Error("APIMart 当前只支持 Nano Banana 3、Nano Banana Pro、Nano Banana 2.1、GPT Image 2、GPT Image 2.6、Muse Image 2.0 和 Seedream 5.5");
+    }
+    if (model === APIMART_SEEDREAM_MODEL) {
+        if (!Array.isArray(imageUrls) || imageUrls.some((url) => !validNano21Reference(url))) {
+            throw new Error("Seedream 5.5 参考图必须是 HTTP(S) URL 或完整图片 Data URL");
+        }
+        if (imageUrls.length > SEEDREAM_MAX_REFERENCES) throw new Error(`Seedream 5.5 最多可选择 ${SEEDREAM_MAX_REFERENCES} 张参考图`);
+        const text = String(prompt || "").trim();
+        if (!text) throw new Error("请输入提示词");
+        const ratio = seedreamRatio(String(config?.size || "auto").trim().toLowerCase());
+        const tier = apiMartResolution(config);
+        const size = tier === "4K" ? { size: SEEDREAM_4K_SIZES[ratio || "1:1"] }
+            : ratio ? { size: ratio, resolution: tier } : { size: tier };
+        const background = apiMartGptBackground(config), format = apiMartSeedreamOutputFormat(config);
+        return {
+            endpoint: "/images/generations",
+            body: {
+                model: APIMART_SEEDREAM_BACKEND_MODEL,
+                prompt: text,
+                ...size,
+                n: 1,
+                ...(background !== "auto" ? { background } : {}),
+                ...(format !== "png" ? { output_format: format } : {}),
+                ...(imageUrls.length ? { image_urls: imageUrls } : {}),
+            },
+        };
     }
     if (model === APIMART_MUSE_IMAGE_MODEL) {
         // No quality, seed, negative prompt or output format: only prompt, ratio, size and images.

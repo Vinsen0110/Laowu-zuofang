@@ -304,6 +304,6 @@ test("the admin Generate button shows RH / Mart cost in yuan, like the price tab
     assert.equal(cny(1, { provider: "apimart" }), 7.2, "same rate as the price table");
     scope.globalThis.__lwIsAdmin = false;
     assert.equal(cny(3.3, { provider: "apimart" }), 3.3, "users already see their yuan price");
-    assert.match(bundle, /j=v==="image"\?lwAdminCny\(pke\(/);
+    assert.match(bundle, /j=v==="image"\?lwAdminCny\(lwImagePriceWithRefs\(/);
     assert.match(bundle, /lwCredits=lwBase==null\|\|lwImgUnit==null\?null:lwAdminCny\(Number\(\(lwBase\+lwExtra\*lwImgUnit\)\.toFixed\(4\)\),t\)/);
 });

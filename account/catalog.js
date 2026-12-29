@@ -3,7 +3,7 @@
 // same request builders the canvas uses, then read back with describeRequest,
 // so a price saved for a row always matches what the relay sees.
 
-import { APIMART_AUDIO_MODELS, APIMART_ORIGIN, APIMART_VIDEO_MODELS, apiMartAudioDubbingSpec, apiMartAudioModelLabel, apiMartAudioPrice, apiMartAudioRequestSpec, apiMartAudioSeparateSpec, apiMartAudioTaskPrice, apiMartImagePrice, apiMartImageRequestSpec, apiMartVideoImageFee, apiMartVideoOptions, apiMartVideoPrice, apiMartVideoRequestSpec, apiMartVideoResolutionLabel } from "../apimart-api.js";
+import { APIMART_AUDIO_MODELS, APIMART_ORIGIN, APIMART_SEEDREAM_BACKEND_MODEL, APIMART_SEEDREAM_MODEL, APIMART_VIDEO_MODELS, apiMartAudioDubbingSpec, apiMartAudioModelLabel, apiMartAudioPrice, apiMartAudioRequestSpec, apiMartAudioSeparateSpec, apiMartAudioTaskPrice, apiMartImagePrice, apiMartImageReferenceFee, apiMartImageRequestSpec, apiMartVideoImageFee, apiMartVideoOptions, apiMartVideoPrice, apiMartVideoRequestSpec, apiMartVideoResolutionLabel } from "../apimart-api.js";
 import { GRSAI_ORIGIN, grsaiImagePrice, grsaiImageRequestSpec } from "../grsai-api.js";
 import { RUNNINGHUB_ORIGIN, runningHubImagePrice, runningHubImageRequestSpec } from "../runninghub-api.js";
 import { describeRequest, isAdminOnlyModel } from "./relay.js";
@@ -74,6 +74,11 @@ function apimartRows() {
         rows.push(fromBuilder("apimart", `${APIMART_ORIGIN}/v1`, apiMartImageRequestSpec, apiMartImagePrice, "USD", "Muse Image 2.0",
             { provider: "apimart", size: "1:1", quality, model: "apimart::muse-image-2" }));
     }
+    // Seedream 5.5 (2026-12-29): 1K / 2K / 4K, and every reference image billed on top (spec "image").
+    add("Seedream 5.5", { model: `apimart::${APIMART_SEEDREAM_MODEL}` });
+    const seedreamRef = apiMartImageReferenceFee(APIMART_SEEDREAM_MODEL);
+    rows.push({ channel: "apimart", label: "Seedream 5.5 · 参考图（每张）", model: APIMART_SEEDREAM_BACKEND_MODEL, spec: "image",
+        cost: Math.round(seedreamRef * USD_TO_CNY * 10000) / 10000, costText: `$${seedreamRef}`, wide: true, perImage: true });
     for (const variant of ["flare", "sunburst"]) {
         for (const q of GPT_QUALITIES) add(`GPT Image 2.6 · 官方 ${variant} · ${q}`, { model: "apimart::gpt-image-2.6", gptImageQuality: q, apimartGpt25Variant: variant });
     }
