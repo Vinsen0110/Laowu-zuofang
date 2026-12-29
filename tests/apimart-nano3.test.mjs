@@ -118,7 +118,7 @@ test("canvas: 8K appears only for Nano Banana 3 and other models never send 8K",
     assert.ok(bundle.includes(`function pke(e,t=!1){e=${clamp}(e);`));
     // Same 14 ratios as Nano Banana 2.1, Google group, own name.
     assert.ok(bundle.includes(':["nano-banana-2.1","nano-banana-3"].includes(pr(e).toLowerCase())?NANO_21_RATIO_PRESETS:NANO_PRO_RATIO_PRESETS}'));
-    assert.ok(bundle.includes('function isNanoRatioModel(e){return jMe(e)||["nano-banana-2.1","nano-banana-3","muse-image-2"].includes(pr(e).toLowerCase())}'));
+    assert.ok(bundle.includes('function isNanoRatioModel(e){return jMe(e)||["nano-banana-2.1","nano-banana-3","muse-image-2","seedream-5.5"].includes(pr(e).toLowerCase())}'));
     assert.ok(bundle.includes('t==="nano-banana-3"?"Nano Banana 3":t==="nano-banana-2.1"'));
     assert.ok(bundle.includes('pr(t)==="nano-banana-3"?"Nano Banana 3":pr(t)==="nano-banana-2.1"'));
     assert.match(bundle, /r\.includes\("banana"\)\|\|r\.includes\("gemini"\)\|\|n\.includes\("google"\)\?"Google"/);
@@ -133,7 +133,7 @@ test("canvas: Nano Banana 3 has thinking, background and layer choices; layer im
     // toolbar and settings popover
     assert.equal(bundle.split("items:lwNano3ThinkingOptions").length - 1, 1);
     assert.equal(bundle.split("lwNano3ThinkingOptions.map(").length - 1, 1);
-    assert.match(bundle, /onChange:C=>a\(e\.id,C==="on"\?\{apimartNanoLayers:C,apimartBackground:"transparent"\}:\{apimartNanoLayers:C\}\)\}\)\]\}\):null/);
+    assert.match(bundle, /onChange:C=>a\(e\.id,C==="on"\?\{apimartNanoLayers:C,apimartBackground:"transparent"\}:\{apimartNanoLayers:C\}\)\}\)\]\}\):pr\(t\.model\)\.toLowerCase\(\)==="seedream-5\.5"\?/);
     // settings popover: same rule as the toolbar (layers on picks and shows transparent)
     assert.ok(bundle.includes('selected:(apiMartNano3Layers(e)?"transparent":apiMartGptBackground(e))===k.value'));
     assert.ok(bundle.includes('selected:(apiMartNano3Layers(e)?"on":"off")===k.value'));

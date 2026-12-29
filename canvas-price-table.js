@@ -9,12 +9,13 @@
   const FX_STORAGE_KEY = "vinsen-canvas-price-fx-rate";
   const BRIDGE_NAME = "__vinsenPriceBridge";
   // Models shown with a 「新」 tag. Add a model when it launches; drop it a release or two later.
-  const NEW_MODELS = ["Kling 4.5 Preview", "Muse Image 2.0", "Muse Video 2", "Seed Audio 1.5"];
+  const NEW_MODELS = ["Seedream 5.5", "Kling 4.5 Preview", "Muse Image 2.0", "Muse Video 2", "Seed Audio 1.5"];
   // Model families, in the order of the left-hand list. A model that matches none gets a family of its own.
   const FAMILIES = [
     { id: "nano-banana", kind: "image", name: "Nano Banana", icon: "gemini.svg", test: /nano banana/i },
     { id: "gpt-image", kind: "image", name: "GPT Image", icon: "openai.svg", test: /gpt image/i },
     { id: "muse-image", kind: "image", name: "Muse Image", icon: "meta.svg", test: /muse image/i },
+    { id: "seedream", kind: "image", name: "Seedream", icon: "bytedance.svg", test: /seedream/i },
     { id: "seedance", kind: "video", name: "Seedance", icon: "bytedance.svg", test: /seedance/i },
     { id: "kling", kind: "video", name: "可灵 Kling", icon: "kling.svg", test: /kling/i },
     { id: "minimax", kind: "video", name: "MiniMax", icon: "minimax.svg", test: /minimax/i },
@@ -291,6 +292,13 @@
         if (model === "nano-banana-pro") return add(model, "Nano Banana Pro");
         // Muse Image 2.0 has 1K and 2K only.
         if (model === "muse-image-2") return add(model, "Muse Image 2.0", { sizes: ["1k", "2k"] });
+        // Seedream 5.5 (12-29): every reference image is charged on top. Users see the selling price saved in
+        // the admin page (spec "image"), admins the upstream cost.
+        if (model === "seedream-5.5") {
+          const hit = (globalThis.__lwPrices || []).find((p) => p.channel === provider && p.model === "seedream-5-5" && p.spec === "image");
+          const ref = isAdmin ? toCny(0.0064, "USD") : hit ? Number(hit.price) : null;
+          return add(model, "Seedream 5.5", { note: ref == null ? "参考图每张另收费" : `参考图每张另收 ${formatYuan(ref)}` });
+        }
         if (["gpt-image-2", "gpt-image-2.6"].includes(model) && provider === "apimart") {
           const label = model === "gpt-image-2.6" ? "GPT Image 2.6" : "GPT Image 2";
           add(model, `${label} · 固定`, { patch: { gptImageQuality: "fixed" }, match: { gptImageQuality: "fixed" } });

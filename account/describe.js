@@ -137,6 +137,18 @@ export function describeRequest(target, payload) {
         const auto = Number(p.duration) < 0;
         return { model, spec, count: videoSeconds(p, model), unit: "秒", ...(auto ? { settleByCost: true } : {}), ...(extraImages ? { extraImages } : {}) };
     }
+    // Seedream 5.5 (2026-12-29): one picture, priced by Mart's pixel tiers (1K up to 2,610,000 pixels,
+    // 2K up to 4,624,220, 4K above), plus every reference image (spec "image"). Its size is a tier
+    // ("2K"), a ratio with the tier in resolution ("16:9" / "16x9"), or exact pixels ("3840x2160").
+    // A size under Mart's smallest picture (921,600 pixels) is a ratio, not pixels. Nothing / "auto" = 2K.
+    if (/^seedream-/i.test(model)) {
+        const size = String(p.size || "").trim().toLowerCase(), stated = String(p.resolution || "").trim().toLowerCase();
+        const px = /^(\d+)x(\d+)$/.exec(size), pixels = px ? Number(px[1]) * Number(px[2]) : 0;
+        const tier = pixels >= 921600 ? (pixels <= 2610000 ? "1k" : pixels <= 4624220 ? "2k" : "4k")
+            : ["1k", "1.5k"].includes(stated || size) ? "1k" : "2k";
+        const extraImages = Array.isArray(p.image_urls) ? p.image_urls.filter(Boolean).length : 0;
+        return { model, spec: tier, count: 1, ...(extraImages ? { extraImages } : {}) };
+    }
     const n = Math.trunc(Number(p.n ?? p.num_images ?? 1));
     const count = Number.isFinite(n) && n > 0 ? Math.min(n, MAX_COUNT) : 1;
     return { model, spec, count };

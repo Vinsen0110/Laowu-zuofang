@@ -298,8 +298,8 @@ test("RH is a fully isolated third site in the compiled app", () => {
     assert.match(bundle, /if\(isTudouSite\(le\)\|\|isRunningHubSite\(le\)\|\|le\.apiKey==="lw-balance"\)\{Wt\(!1\),Rt\(null\),Lt\(""\);return\}/);
     assert.doesNotMatch(bundle, /queryRunningHubAccount|rhAccountLoading|rh-account-/);
     assert.match(bundle, /runningHubImagePrice\(e,t\)/, "RH price must be visible");
-    assert.match(bundle, /pke\(h,n\.imageCount>0\)/, "config nodes must use reference pricing");
-    assert.match(bundle, /pke\(w,i\.some\(z=>z\.active&&z\.kind==="image"&&z\.previewUrl\)\)/);
+    assert.match(bundle, /lwImagePriceWithRefs\(h,n\.imageCount\|\|0\)/, "config nodes must use reference pricing");
+    assert.match(bundle, /lwImagePriceWithRefs\(w,i\.filter\(z=>z\.active&&z\.kind==="image"&&z\.previewUrl\)\.length\)/);
     assert.match(bundle, /\["tudou","runninghub","grsai","apimart"\]\.includes\(g\?\.provider\)/);
     assert.match(bundle, /u=Array\.isArray\(t\.channels\)\?bd\(t,t\.model\):t/, "the active channel must be resolved");
     assert.match(bundle, /isRunningHubSite\(u\)/, "RH GPT controls must appear on canvas");

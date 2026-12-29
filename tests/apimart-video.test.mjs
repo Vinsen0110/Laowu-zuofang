@@ -239,7 +239,7 @@ test("MiniMax charges images beyond its free count, on the server and in the pri
     assert.equal(describeRequest(target, { model: "MiniMax-H3", resolution: "2K", duration: 5, first_frame_image: "a", last_frame_image: "b" }).extraImages, undefined);
     assert.equal(describeRequest(target, { model: "MiniMax-H3", resolution: "2K", duration: 5, image_urls: ["1", "2", "3", "4", "5", "6", "7"] }).extraImages, 2);
     const imageRows = priceCatalog().filter((r) => r.perImage).map((r) => [r.model, r.spec, r.costText]);
-    assert.deepEqual(imageRows, [["MiniMax-H3-Max", "image", "$0.0571"], ["MiniMax-H3", "image", "$0.0229"], ["MiniMax-H3-Lite", "image", "$0.02"]]);
+    assert.deepEqual(imageRows, [["seedream-5-5", "image", "$0.0064"], ["MiniMax-H3-Max", "image", "$0.0571"], ["MiniMax-H3", "image", "$0.0229"], ["MiniMax-H3-Lite", "image", "$0.02"]]);
 });
 
 test("MiniMax H3 Lite: like H3 but 480P / 768P only, five free images, cheaper", () => {
