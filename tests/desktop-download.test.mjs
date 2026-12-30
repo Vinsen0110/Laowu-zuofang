@@ -68,3 +68,15 @@ test("Mac 只打苹果芯片；Intel Mac 点下载时说明用网页版，不推
     assert.match(src, /var noIntel = kind === "mac-x64" && !options\.some/);
     assert.match(src, /Intel 芯片的 Mac 请继续用网页版/);
 });
+
+// 12-30：客户端里下载没有进度，用户下到一半就打开（「已损坏」）。客户端里改用另一个域名，交给系统浏览器下载
+test("客户端里的下载链接交给系统浏览器（另一个域名 + 新窗口），浏览器里照旧直接下载", async () => {
+    const src = await read("desktop-download.js");
+    assert.match(src, /var DESKTOP_DL_ORIGIN = "https:\/\/test\.vinsen\.top";/);
+    assert.match(src, /var href = inDesktop \? DESKTOP_DL_ORIGIN \+ "\/desktop\/"/);
+    assert.match(src, /inDesktop \? ' target="_blank" rel="noopener"' : " download"/);
+    assert.match(src, /等浏览器显示下载完成/);
+    // 客户端把「不是自己网站」的链接交给系统浏览器——这是上面能成立的前提
+    const main = await read("desktop/main.js");
+    assert.match(main, /if \(isOwnSite\(url\)\) return \{ action: "allow" \};\s*if \(\/\^https\?:\/i\.test\(url\)\) shell\.openExternal\(url\);/);
+});
