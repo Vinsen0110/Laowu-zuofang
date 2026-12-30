@@ -185,7 +185,8 @@ async function serveDesktopRelease(request, response, requestUrl) {
         sendJson(response, 400, "Invalid URL");
         return;
     }
-    if (!/^[\w.-]+\.(?:dmg|zip|exe|yml|blockmap)$/.test(name)) {
+    // .asar + app-update.json 是小更新（12-30：只换客户端自己的代码，约 2 MB）
+    if (!/^[\w.-]+\.(?:dmg|zip|exe|yml|blockmap|asar)$/.test(name) && name !== "app-update.json") {
         sendJson(response, 404, "Not found");
         return;
     }
@@ -198,13 +199,14 @@ async function serveDesktopRelease(request, response, requestUrl) {
         sendJson(response, 404, "Not found");
         return;
     }
+    const isManifest = name.endsWith(".yml") || name.endsWith(".json");
     const headers = {
         "Accept-Ranges": "bytes",
-        // yml 一定要拿最新的，安装包名字带版本号可以缓存
-        "Cache-Control": name.endsWith(".yml") ? "no-store" : "public, max-age=86400",
-        "Content-Type": name.endsWith(".yml") ? "text/yaml; charset=utf-8" : "application/octet-stream",
+        // yml / app-update.json 一定要拿最新的，安装包名字带版本号可以缓存
+        "Cache-Control": isManifest ? "no-store" : "public, max-age=86400",
+        "Content-Type": name.endsWith(".yml") ? "text/yaml; charset=utf-8" : name.endsWith(".json") ? "application/json; charset=utf-8" : "application/octet-stream",
     };
-    if (!name.endsWith(".yml")) headers["Content-Disposition"] = `attachment; filename="${name}"`;
+    if (!isManifest) headers["Content-Disposition"] = `attachment; filename="${name}"`;
     const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range || "");
     let start = 0;
     let end = info.size - 1;

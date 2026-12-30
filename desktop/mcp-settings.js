@@ -1,12 +1,18 @@
 // 「连接 AI 工具」窗口的页面脚本（窗口用 mcp-settings-preload.js 跟主程序说话）
 const $ = (id) => document.getElementById(id);
 const texts = {};
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const ago = (t) => {
+    const min = Math.floor((Date.now() - t) / 60000);
+    return min < 1 ? "刚刚" : min < 60 ? `${min} 分钟前` : "1 小时前";
+};
 
 function render(state) {
     $("toggle").setAttribute("aria-checked", String(state.enabled));
     const status = $("status");
     status.classList.toggle("on", state.enabled && state.running);
-    status.innerHTML = "<i></i>" + (!state.enabled ? "未开启" : state.error ? "开启失败：" + state.error : state.running ? (state.client ? "已开启 · 最近连接：" + state.client : "已开启，等待 AI 工具连接") : "正在开启…");
+    const clients = (state.clients || []).map((c) => `${c.name}（${ago(c.lastSeen)}）`).join("、");
+    status.innerHTML = "<i></i>" + (!state.enabled ? "未开启" : state.error ? "开启失败：" + esc(state.error) : state.running ? (clients ? "已连接：" + esc(clients) : "已开启，等待 AI 工具连接") : "正在开启…");
     $("detail").hidden = !(state.enabled && state.running);
     if (!state.url) return;
     texts.url = state.url;

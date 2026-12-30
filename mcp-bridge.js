@@ -44,7 +44,8 @@
 .lw-mcp-card button.go{border:0;background:#16181d;color:#fff;font-weight:600}
 .dark .lw-mcp-card button.go{background:#f1f5f9;color:#16181d}
 .lw-mcp-pill{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147482400;display:flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;background:#16181d;color:#fff;font:12px/1.4 var(--lw-font-ui,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif);box-shadow:0 8px 24px rgba(0,0,0,.2);pointer-events:none}
-.lw-mcp-pill i{width:7px;height:7px;border-radius:50%;background:#34d399}`;
+.lw-mcp-pill i{width:7px;height:7px;border-radius:50%;background:#34d399}
+.lw-mcp-on{display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-right:2px;flex:none}`;
   document.head.appendChild(style);
 
   // 有 AI 工具在操作时，画布底部显示「Codex 正在操作画布」，1 分钟没动静就消失
@@ -55,6 +56,33 @@
     pill.innerHTML = `<i></i>${esc(friendly(client))} 正在操作画布`;
     clearTimeout(pillTimer);
     pillTimer = setTimeout(() => { pill?.remove(); pill = null; }, 60000);
+  }
+
+  // ---------- 画布右上角「连接 AI」：连上了就显示「已连接 Claude Code」（客户端 4.4.1 起会推连接状态） ----------
+  let connectedNames = [];
+  function paintButton() {
+    const names = connectedNames;
+    const label = !names.length ? "连接 AI" : names.length === 1 ? `已连接 ${names[0]}` : `已连接 ${names.length} 个`;
+    document.querySelectorAll('button[data-l2="mcp"]').forEach((btn) => {
+      if (btn.dataset.lwMcpLabel === label) return;
+      btn.dataset.lwMcpLabel = label;
+      const icon = btn.querySelector("svg");
+      btn.textContent = "";
+      if (icon) btn.appendChild(icon);
+      if (names.length) { const dot = document.createElement("i"); dot.className = "lw-mcp-on"; btn.appendChild(dot); }
+      btn.appendChild(document.createTextNode(label));
+      btn.title = names.length ? `已连接：${names.join("、")}（点开可以管理）` : "让 Codex、Claude Code 等 AI 工具操作这个画布";
+    });
+  }
+  function onState(state) {
+    connectedNames = state && state.enabled && state.running ? (state.clients || []).map((c) => String(c.name || "AI 工具").slice(0, 24)) : [];
+    paintButton();
+  }
+  if (typeof window.lwDesktop.onMcpState === "function") {
+    window.lwDesktop.onMcpState(onState);
+    window.lwDesktop.mcpState().then(onState).catch(() => {});
+    // 换工程 / 切布局时按钮会重画，隔一会儿补一次
+    setInterval(paintButton, 2000);
   }
 
   // ---------- 生成前确认 ----------

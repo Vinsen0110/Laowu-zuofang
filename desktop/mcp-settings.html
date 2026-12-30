@@ -23,6 +23,7 @@ h2{font-size:13px;margin:18px 0 6px}
 .box button{position:absolute;top:8px;right:8px;height:26px;padding:0 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:12px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;cursor:pointer}
 .tip{color:var(--sub);font-size:12px;margin:6px 2px 0}
 .small-btn{margin-top:8px;height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
+code{font:11.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--soft);padding:1px 5px;border-radius:5px;user-select:text}
 .note{margin-top:18px;padding:10px 12px;border-radius:10px;background:var(--soft);color:var(--sub);font-size:12px}
 </style>
 </head>
@@ -51,7 +52,11 @@ h2{font-size:13px;margin:18px 0 6px}
   <p class="tip">地址里带着密码，别发给别人。怀疑泄露了就换一个，换完要把新配置重新贴到 AI 工具里。</p>
   <button type="button" class="small-btn" id="regen">换一个新密码</button>
 
-  <div class="note">AI 工具每次要生成（会扣费），画布上都会弹出确认框，列出要生成什么、预计花多少钱，你点「确认生成」才会开始。花的是你账号的余额，失败自动退回。用完不想让它再连，把上面的开关关掉就行。</div>
+  <div class="note">AI 工具每次要生成（会扣费），画布上都会弹出确认框，列出要生成什么、预计花多少钱，你点「确认生成」才会开始。花的是你账号的余额，失败自动退回。</div>
+
+  <h2>同时连几个、怎么断开</h2>
+  <p class="tip">Codex、Claude Code、Cursor 可以同时连，上面会列出「已连接：…」，画布右上角也会显示。</p>
+  <p class="tip">· 全部断开：关掉上面的开关（再打开时原来的配置还能用）。<br>· 全部踢掉、以后也连不上：点「换一个新密码」，要用的工具重新贴新配置。<br>· 只断开某一个：在那个工具里删掉 laowu。Claude Code 运行 <code>claude mcp remove laowu</code>；Codex 删掉 ~/.codex/config.toml 里的 [mcp_servers.laowu] 那几行；Cursor 在 MCP 设置里删掉 laowu。</p>
 </div>
 <script src="mcp-settings.js"></script>
 </body>

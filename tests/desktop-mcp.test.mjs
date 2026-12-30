@@ -86,3 +86,33 @@ test("画布这边：生成前弹确认框（用户选的方案 A），只在客
     const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
     assert.match(html, /<script src="\.\/mcp-bridge\.js\?v=[^"]+" defer><\/script>/);
 });
+
+test("记住已连接的 AI 工具：握手发会话号，DELETE 后从列表去掉（12-30 用户要显示当前已连接的）", async () => {
+    const s = await startServer();
+    try {
+        assert.deepEqual(s.server.status().clients, []);
+        const init = await s.post({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", clientInfo: { name: "claude-code" }, capabilities: {} } });
+        const sid = init.headers.get("mcp-session-id");
+        assert.ok(sid && sid.length > 10);
+        await init.json();
+        await (await s.post({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "get_canvas", arguments: {} } }, { headers: { "Mcp-Session-Id": sid } })).json();
+        assert.equal(s.calls[0].client, "claude-code");
+        const codex = await s.post({ jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "codex-mcp-client" } } });
+        await codex.json();
+        assert.deepEqual(s.server.status().clients.map((c) => c.name).sort(), ["claude-code", "codex-mcp-client"]);
+        const del = await fetch(s.url, { method: "DELETE", headers: { Authorization: `Bearer ${s.token}`, "Mcp-Session-Id": sid } });
+        assert.equal(del.status, 200);
+        assert.deepEqual(s.server.status().clients.map((c) => c.name), ["codex-mcp-client"]);
+    } finally { s.server.stop(); }
+});
+
+test("画布右上角和设置窗口显示「已连接 …」；给网页的状态不带地址和密码", async () => {
+    const bridge = await readFile(new URL("../mcp-bridge.js", import.meta.url), "utf8");
+    assert.match(bridge, /`已连接 \$\{names\[0\]\}`/);
+    assert.match(bridge, /window\.lwDesktop\.onMcpState\(onState\)/);
+    const main = await readFile(new URL("../desktop/main.js", import.meta.url), "utf8");
+    assert.match(main, /return \{ enabled: st\.enabled, running: st\.running, clients: st\.clients \};/);
+    assert.match(main, /mainWindow\.webContents\.send\("lw-mcp-page-state", mcpPageState\(\)\)/);
+    const settings = await readFile(new URL("../desktop/mcp-settings.js", import.meta.url), "utf8");
+    assert.match(settings, /"已连接：" \+ esc\(clients\)/);
+});
