@@ -1,6 +1,6 @@
 // 老屋作坊桌面版：一个壳，窗口里直接打开线上网站。
 // 网页上线就生效；只有壳本身改了才需要走下面的软件更新。
-const { app, BrowserWindow, Menu, shell, dialog, session, ipcMain, screen } = require("electron");
+const { app, BrowserWindow, Menu, shell, dialog, session, ipcMain, screen, clipboard } = require("electron");
 const path = require("path");
 const fs = require("fs");
 
@@ -139,6 +139,40 @@ function createWindow() {
             noLink: true,
         });
         if (choice === 0) event.preventDefault();
+    });
+
+    // 右键菜单：浏览器自带的（复制图片、复制文字、粘贴……）Electron 没有，要自己做（12-30 用户：大图里右键不能复制了）。
+    // 网页自己做了右键菜单的地方（画布节点）会 preventDefault，这里就不会触发。
+    wc.on("context-menu", (event, params) => {
+        const items = [];
+        const add = (item) => items.push(item);
+        const sep = () => items.length && items[items.length - 1].type !== "separator" && add({ type: "separator" });
+        if (params.mediaType === "image" && params.srcURL) {
+            add({ label: "复制图片", click: () => wc.copyImageAt(params.x, params.y) });
+            add({ label: "图片另存为…", click: () => wc.downloadURL(params.srcURL) });
+            if (/^https?:/i.test(params.srcURL)) add({ label: "复制图片地址", click: () => clipboard.writeText(params.srcURL) });
+        }
+        if (params.linkURL && /^https?:/i.test(params.linkURL)) {
+            sep();
+            add({ label: "复制链接地址", click: () => clipboard.writeText(params.linkURL) });
+            add({ label: "在浏览器中打开", click: () => shell.openExternal(params.linkURL) });
+        }
+        const f = params.editFlags || {};
+        if (params.isEditable) {
+            sep();
+            add({ label: "撤销", role: "undo", enabled: f.canUndo });
+            add({ label: "重做", role: "redo", enabled: f.canRedo });
+            add({ type: "separator" });
+            add({ label: "剪切", role: "cut", enabled: f.canCut });
+            add({ label: "复制", role: "copy", enabled: f.canCopy });
+            add({ label: "粘贴", role: "paste", enabled: f.canPaste });
+            add({ label: "全选", role: "selectAll", enabled: f.canSelectAll });
+        } else if (params.selectionText && params.selectionText.trim()) {
+            sep();
+            add({ label: "复制", role: "copy" });
+        }
+        while (items.length && items[items.length - 1].type === "separator") items.pop();
+        if (items.length) Menu.buildFromTemplate(items).popup({ window: mainWindow });
     });
 
     wc.on("did-fail-load", (event, code, desc, url, isMainFrame) => {

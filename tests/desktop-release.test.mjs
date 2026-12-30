@@ -70,6 +70,11 @@ test("桌面版：只打开自己网站、更新地址指向 /desktop/", async (
     assert.match(main, /updater\.quitAndInstall\(\)/);
     // 网页的 beforeunload 在 Electron 里会让窗口关不掉，要自己弹框问
     assert.match(main, /will-prevent-unload/);
+    // 右键菜单 Electron 不自带：图片能复制 / 另存，文字能复制，输入框能剪切粘贴（12-30 大图里右键不能复制）
+    assert.match(main, /wc\.on\("context-menu"/);
+    assert.match(main, /label: "复制图片", click: \(\) => wc\.copyImageAt\(params\.x, params\.y\)/);
+    assert.match(main, /label: "图片另存为…"/);
+    assert.match(main, /label: "粘贴", role: "paste"/);
     // Windows 不要窗口顶上的菜单栏（用户 12-30）
     assert.match(main, /if \(!isMac\) mainWindow\.setMenuBarVisibility\(false\);/);
     assert.doesNotMatch(main, /autoHideMenuBar:\s*true/, "autoHide 按 Alt 会冒出来");
