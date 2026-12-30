@@ -172,33 +172,30 @@ body:has(.pointer-events-auto.flex.w-14.flex-col button:hover) .ant-tooltip{disp
   document.addEventListener("pointerdown", hideTip, true);
 
   // ---------- empty-canvas guide ----------
-  const EXAMPLES = [
-    ["🐱", "一只橘猫趴在洒满阳光的窗台上，胶片质感，温暖柔和"],
-    ["🧴", "极简香水产品图，黑色大理石台面，金色轮廓光，高级感"],
-    ["🌃", "赛博朋克风格的雨夜街道，霓虹灯倒影，电影感构图"],
-    ["🏞️", "水彩风格的江南古镇，清晨薄雾，小桥流水"],
-  ];
+  // 12-30 用户：明明工程里有东西还弹「开始你的第一张图」——以前看屏幕上有没有节点，画布只画视口附近的，
+  // 视野在空白处就以为是空工程。现在看工程里真有几个节点，空了 1.5 秒（刚打开工程节点还没读进来）才提示；
+  // 提示也改成一句：双击空白处选要生成什么（去掉示例提示词按钮）。
   let empty = null;
+  let emptySince = 0;
+  function projectNodeCount() {
+    const nodes = globalThis.__lwCanvasApi?.nodes?.();
+    return Array.isArray(nodes) ? nodes.length : document.querySelectorAll("[data-node-id]").length;
+  }
   function renderEmpty() {
     const onCanvas = document.querySelector(".laowu-canvas-viewport");
-    const hasNodes = document.querySelector("[data-node-id]");
     const covered = document.querySelector(".lw-gate, .canvas-image-viewer");
-    const show = Boolean(onCanvas && !hasNodes && !covered && typeof globalThis.__lwStartFromPrompt === "function");
-    if (!show) { empty?.remove(); empty = null; return; }
-    if (empty) return;
+    const blank = Boolean(onCanvas && !covered && typeof globalThis.__lwStartFromPrompt === "function" && projectNodeCount() === 0);
+    if (!blank) { emptySince = 0; empty?.remove(); empty = null; return; }
+    if (!emptySince) emptySince = Date.now();
+    if (empty || Date.now() - emptySince < 1500) return;
     empty = document.createElement("div");
     empty.className = "lw-empty";
     empty.innerHTML = `<div class="lw-empty-card">
         <img src="./kitty.png" alt="">
-        <h2>开始你的第一张图</h2>
-        <p>双击画布任意位置新建节点，或者把图片拖进来。也可以从下面的示例开始：</p>
-        <div class="lw-empty-chips">${EXAMPLES.map(([icon, text]) => `<button type="button" data-prompt="${esc(text)}"><span>${icon}</span>${esc(text)}</button>`).join("")}</div>
+        <h2>双击画布空白处，选择要生成什么</h2>
+        <p>图片、视频、文字、音频都从这里开始；也可以直接把图片、视频拖进画布。</p>
         <div class="lw-empty-hint">按 <kbd>?</kbd> 查看全部快捷键</div>
       </div>`;
-    empty.addEventListener("click", (event) => {
-      const chip = event.target.closest("[data-prompt]");
-      if (chip) globalThis.__lwStartFromPrompt?.(chip.dataset.prompt);
-    });
     document.body.appendChild(empty);
   }
 

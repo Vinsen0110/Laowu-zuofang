@@ -39,3 +39,11 @@ test("缩放切换预览档位不闪：先解码再换，图片元素不重建",
     assert.match(image, /"contain"\}\}\):y\.jsx\("div",\{className:"canvas-image-preview-loading/);
     assert.match(bundle, /function decodeCanvasPreview\(url\)\{/);
 });
+
+// 用户：记住上一次打开的文件位置（Electron 关掉重开会忘），选工程文件夹和存图都从上次的位置开始
+test("选工程文件夹、另存图片从上次的位置开始，那个位置没了就照默认打开", () => {
+    assert.match(bundle, /const Q=await lwPick\(K,\{mode:"readwrite",id:"laowu-project"\},"project"\);lwPickerRemember\("project",Q\);/);
+    assert.match(bundle, /lwPick\(o=>window\.showSaveFilePicker\(o\),\{id:"canvas-image-download"/);
+    assert.match(bundle, /lwPickerRemember\("image-save",\$\)/);
+    assert.match(bundle, /async function lwPick\(fn,opts,k\)\{const start=lwPickerLast\[k\];try\{return await fn\(start\?\{\.\.\.opts,startIn:start\}:opts\)\}catch\(e\)\{if\(!start\|\|e\?\.name==="AbortError"\)throw e;return await fn\(opts\)\}\}/);
+});

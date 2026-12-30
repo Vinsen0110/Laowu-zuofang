@@ -11,9 +11,12 @@ test("the polish script is loaded and waits for <body>", () => {
     assert.match(polish, /if \(document\.body\) start\(\);\s*else document\.addEventListener\("DOMContentLoaded", start, \{ once: true \}\);/);
 });
 
-test("an empty canvas offers example prompts that open a ready-to-run image node", () => {
-    assert.match(polish, /const hasNodes = document\.querySelector\("\[data-node-id\]"\);/);
-    assert.match(polish, /globalThis\.__lwStartFromPrompt\?\.\(chip\.dataset\.prompt\)/);
+test("an empty project (no nodes at all, not just none on screen) shows a one-line double-click hint", () => {
+    // 12-30：空画布提示只剩一句「双击空白处选要生成什么」，看工程里实际节点数，空 1.5 秒才出
+    assert.match(polish, /双击画布空白处，选择要生成什么/);
+    assert.doesNotMatch(polish, /data-prompt=/);
+    assert.match(polish, /globalThis\.__lwCanvasApi\?\.nodes\?\.\(\)/);
+    assert.match(polish, /Date\.now\(\) - emptySince < 1500/);
     assert.match(bundle, /globalThis\.__lwStartFromPrompt=O=>\{Lu\(Ne\.Image,"\\u56FE\\u7247\\u751F\\u6210",Ji\(\),\{content:"",status:rd,prompt:O,/);
 });
 
