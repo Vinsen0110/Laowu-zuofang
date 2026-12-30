@@ -337,12 +337,12 @@ ${kitty ? `<img src="${kitty}" alt="">` : ""}</div>
 <script>function setProgress(pct,text){document.getElementById("arc").style.strokeDashoffset=301.6*(1-pct/100);document.getElementById("text").textContent=text}</script>`;
     win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
     win.once("ready-to-show", () => win.show());
-    const mb = (bytes) => (bytes / 1048576).toFixed(0);
+    const mb = (bytes, total) => (bytes / 1048576).toFixed(total < 20 * 1048576 ? 1 : 0); // 小更新只有 2 MB 左右，留一位小数
     return {
         update(ratio, transferred, total) {
             const pct = Math.max(0, Math.min(100, Math.round(ratio * 100)));
             if (mainWindow) mainWindow.setProgressBar(ratio);
-            const text = total ? `${pct}%（${mb(transferred)} / ${mb(total)} MB）` : `${pct}%`;
+            const text = total ? `${pct}%（${mb(transferred, total)} / ${mb(total, total)} MB）` : `${pct}%`;
             if (!win.isDestroyed()) win.webContents.executeJavaScript(`setProgress(${pct}, ${JSON.stringify(text)})`).catch(() => {});
         },
         close() {
@@ -461,15 +461,48 @@ async function macUpdate(info) {
     }
 }
 
+// 小更新（fast-updater.js）：只换我们自己的代码约 2 MB。有就走它并返回 true；没有或失败返回 false，接着走整包更新。
+// 12-30：香港服务器到用户那边只有每秒约 0.2 MB，120 MB 的整包要下 10 分钟。
+async function tryFastUpdate() {
+    if (updating) return true;
+    const fast = require("./fast-updater");
+    if (fast.cleanupLeftover()) updateLog("error", "上次的小更新没换上，这次改用整包");
+    let found;
+    try {
+        found = await fast.check(UPDATE_URL);
+    } catch (error) {
+        updateLog("warn", "小更新检查失败，改查整包", error);
+        return false;
+    }
+    if (!found) return false;
+    updateLog("info", `小更新 ${found.version}（${found.entry.size} 字节）`);
+    if (!(await askToUpdate(found, "这次只需下载很小的文件，几秒钟就好，重启后就是新版本。"))) return true;
+    updating = true;
+    const progress = openProgressWindow(found.version);
+    try {
+        await fast.download(found, UPDATE_URL, (ratio, transferred, total) => progress.update(ratio, transferred, total));
+        progress.close();
+        updateLog("info", `小更新 ${found.version} 已下载`);
+        fast.install(found, await askToRestart(found)); // 点「以后再说」就等下次退出时换
+        return true;
+    } catch (error) {
+        progress.close();
+        updating = false;
+        updateLog("error", "小更新失败，改用整包", error);
+        return false;
+    }
+}
+
 async function checkForUpdates(manual) {
     if (!app.isPackaged) {
         if (manual) dialog.showMessageBox(mainWindow, { message: "开发模式下不检查更新" });
         return;
     }
     try {
+        if (await tryFastUpdate()) return;
         const result = await getUpdater().checkForUpdates();
         const latest = result && result.updateInfo && result.updateInfo.version;
-        if (manual && (!latest || latest === app.getVersion())) {
+        if (manual && (!latest || !require("./fast-updater").newer(latest, app.getVersion()))) {
             dialog.showMessageBox(mainWindow, { type: "info", message: "已经是最新版本", detail: `当前版本 ${app.getVersion()}` });
         }
     } catch (error) {
