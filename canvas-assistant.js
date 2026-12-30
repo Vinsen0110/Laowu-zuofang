@@ -67,6 +67,7 @@
   5. 渠道：画布上可以切换渠道（线路），不同渠道能用的模型和价格不一样；右上角「价格表」能查每个模型每个渠道的价格，视频还能看 5 秒、10 秒多少钱。
   6. 版本：打开「设置」，左下角能看到当前版本；每次更新后第一次打开会弹出更新说明。
   7. 电脑客户端：有 Mac（苹果芯片 / Intel）和 Windows 版。在浏览器里打开网站，登录页、欢迎页或画布右上角点「下载电脑客户端 / 客户端」，会自动推荐适合这台电脑的安装包。装好后账号不用重新登录，有新版本时软件里会提示「更新」，点一下就自动下载、重启完成。第一次打开如果被系统拦住：Mac 右键软件选「打开」；Windows 点「更多信息 → 仍要运行」。
+  8. 连接 AI 工具（客户端 4.4 起）：在客户端里点画布右上角「连接 AI」，打开「允许 AI 工具连接」，窗口里有 Claude Code、Codex、Cursor 三份配置，点「复制」贴到对应的 AI 工具里，它就能看画布、建节点、写提示词、生成、看结果。AI 每次要生成，画布上都会弹确认框（生成什么、预计扣多少钱），点「确认生成」才开始，花的是自己账号的钱，失败自动退。地址里带密码，别发给别人；不想让它连了就关掉开关。网页版没有这个功能。
 - 用户问视频新功能怎么用（尾帧、首尾帧、智能帧、图生视频、视频转视频、改视频、续拍、自动时长、水印、4K、PDF）时，按下面讲：
   【视频使用说明（渠道 2 的 Muse Video 2、HappyWan、HappyWan Prime）】
   1. 选方式：视频生成节点参数栏里，模型后面那个带图片图标的按钮就是参考方式，点开选：首帧 / 尾帧 / 首尾帧 / 智能帧 / 首帧＋参考 / 图生视频 / 全能参考 / 视频转视频 / 改视频 / 续拍。不同模型能选的不一样，菜单里只会出现这个模型支持的。
@@ -108,6 +109,7 @@
   · 生成失败：点节点上的「重试」；失败的钱一般会自动退回，没退回就联系管理员。
 - 用户问「更新了什么」「最近有什么新功能」时，按下面的【更新记录】回答（最新的在前，只挑用户能用到的讲，管理后台的内容不讲）；后面如果附了【最新一次更新】，以它为准、先讲它：
   【更新记录】
+  v4.4：客户端（4.4）可以连接 Codex、Claude Code、Cursor 等 AI 工具，让它们直接操作画布（画布右上角「连接 AI」）；每次生成前弹确认框，点确认才扣费。
   v4.3：修复切换工程后缩放画布，部分图片会显示成另一个工程里的图。
   v4.2：新建 / 打开工程、另存图片时会从上次用过的文件夹打开；工程里有内容时不再弹「开始你的第一张图」，空工程只提示双击空白处选要生成什么。
   v4.1：优化拖动、缩放画布时图片一闪一闪的问题，图多的画布移动更顺。
@@ -803,6 +805,7 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
       const card = { nodeId: node.id, label: a.node, kind: node.type, summary: describe(node.metadata || {}, node.type), price, state: "wait" };
       step.name = `准备生成 ${a.node}`;
       step.meta = price ? `预计扣费 ${price}` : "";
+      if (call.dryRun) return { ok: true, card }; // MCP（外部 AI 工具）：先拿到价格，自己弹确认框
       if (autoRun) { startCard(card); return { ok: true, message: `已开始生成 ${a.node}` }; }
       currentReply.confirms = [...(currentReply.confirms || []), card];
       return { ok: true, message: `已为 ${a.node} 弹出确认卡片，等用户点「确认生成」后才会开始` };
@@ -844,6 +847,20 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
     };
     const timer = setInterval(check, 1500);
   }
+
+  // 12-30 MCP（mcp-bridge.js）：外部 AI 工具（Codex、Claude Code…）复用这里的建节点 / 改参数 / 连线 / 截帧 / 生成，
+  // 行为跟 Agent 一样；生成要先 prepareGenerate 拿价格，用户在确认框点同意后才 startGenerate。
+  globalThis.__lwAgentTools = {
+    summary: () => canvasSummary(),
+    run: (name, args) => runTool({ name, args: args || {} }, {}),
+    prepareGenerate: (label) => runTool({ name: "generate", args: { node: label }, dryRun: true }, {}),
+    startGenerate: (card) => startCard(card),
+    findNode: (label) => findNode(label),
+    nodeLabel: (n) => nodeLabel(n),
+    describe: (meta, kind) => describe(meta, kind),
+    publicError: (m) => publicError(m),
+    toolDefs: () => TOOL_DEFS,
+  };
 
   // What the model is told about the canvas each turn: every node with its name, and the links.
   function canvasSummary() {

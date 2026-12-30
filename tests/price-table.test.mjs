@@ -153,15 +153,15 @@ test("canvas bundle exposes the live canvas billing calculator", async () => {
   assert.match(bundle, /__vinsenCanvasConfigGetter/);
 });
 
-test("v4.3 notes and version tags (v4.3: preview cache key no longer mixes up projects; price table still on its v3.9 tag)", () => {
+test("v4.4 notes and version tags (v4.4: desktop MCP; price table still on its v3.9 tag)", () => {
   const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-  assert.equal(block.version, "v4.3");
-  assert.equal(block.for, "index-B2KJ37fm.js?v=20261230-v43-01");
+  assert.equal(block.version, "v4.4");
+  assert.equal(block.for, "index-B2KJ37fm.js?v=20261230-v44-02");
   assert.ok(html.includes(`./assets/${block.for}"`), "the notes name the bundle the page loads");
-  assert.equal(block.items.length, 1);
-  assert.match(block.items[0], /^修复：切换工程后缩放画布/);
+  assert.equal(block.items.length, 2);
+  assert.match(block.items[0], /^新增：客户端能连接 Codex、Claude Code、Cursor 等 AI 工具/);
   assert.match(html, /canvas-price-table\.js\?v=20261229-v39-01/);
-  assert.match(html, /canvas-layout\.js\?v=20261230-dl-01/);
+  assert.match(html, /canvas-layout\.js\?v=20261230-mcp-01/);
 });
 
 test("price window text uses its own sizes: no font shorthand with inherit (the browser drops it and buttons fall back to 16px)", () => {

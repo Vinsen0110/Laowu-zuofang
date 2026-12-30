@@ -123,10 +123,14 @@
                     : '<p class="lw-dl-sub">' + (kind === "other" ? "选择你的电脑系统" : "检测到你用的是 " + esc(WHO[kind])) + (version ? " · 版本 " + esc(version) : "") + "</p>") +
                 options.map(function (o) {
                     var rec = o.kind === kind;
-                    return '<a class="lw-dl-opt' + (rec ? " is-rec" : "") + '" href="/desktop/' + encodeURIComponent(o.file.url) + '" download>' +
+                    // 客户端里：软件内下载没有进度、下完也没提示（12-30 用户下到一半就去打开，显示「已损坏」），
+                    // 改用另一个地址打开——客户端会把别的网址交给系统浏览器，浏览器有进度条
+                    var href = inDesktop ? DESKTOP_DL_ORIGIN + "/desktop/" + encodeURIComponent(o.file.url) : "/desktop/" + encodeURIComponent(o.file.url);
+                    return '<a class="lw-dl-opt' + (rec ? " is-rec" : "") + '" href="' + href + '"' + (inDesktop ? ' target="_blank" rel="noopener"' : " download") + ">" +
                         "<span>" + esc(LABEL[o.kind]) + "</span><small>" + (rec ? "推荐 · " : "") + esc(mb(o.file.size)) + "</small></a>";
                 }).join("") +
-                '<p class="lw-dl-tip">装好后软件会自动更新，不用再来下载。<br>第一次打开如果被系统拦住：Mac 右键软件选「打开」；Windows 点「更多信息 → 仍要运行」。</p>' +
+                (inDesktop ? '<p class="lw-dl-tip">点了会在浏览器里下载，<b>等浏览器显示下载完成</b>再打开安装包：Mac 把老屋作坊拖进「应用程序」选「替换」（先退出老屋作坊）；Windows 直接安装。装好后账号不用重新登录。</p>'
+                    : '<p class="lw-dl-tip">装好后软件会自动更新，不用再来下载。<br>第一次打开如果被系统拦住：Mac 右键软件选「打开」；Windows 点「更多信息 → 仍要运行」。</p>') +
                 '<button type="button" class="lw-dl-close">关闭</button>';
         });
     }
@@ -134,6 +138,8 @@
     // 12-30：1.0.2–1.0.4 打包时漏了自动更新要用的零件，这几个版本自己收不到更新。客户端里显示的就是网站，
     // 所以在页面上提示它们手动装一次新版（装好后自动更新就恢复了，账号不用重新登录）。
     var BROKEN_DESKTOP = ["1.0.2", "1.0.3", "1.0.4"];
+    // 同一台服务器的另一个域名：客户端把「不是自己网站」的链接交给系统浏览器打开（老版本也这样）
+    var DESKTOP_DL_ORIGIN = "https://test.vinsen.top";
     function showDesktopUpdateBanner() {
         if (document.querySelector(".lw-dl-banner")) return;
         try { if (sessionStorage.getItem("lw-dl-banner-off")) return; } catch (e) {}
@@ -151,6 +157,7 @@
         var ask = window.lwDesktop && typeof window.lwDesktop.version === "function" ? window.lwDesktop.version() : null;
         if (ask && typeof ask.then === "function") {
             ask.then(function (v) {
+                globalThis.__lwDesktopVersion = String(v || ""); // 设置左下角显示「· 客户端 x.x.x」
                 if (BROKEN_DESKTOP.indexOf(String(v)) < 0) return;
                 if (document.body) showDesktopUpdateBanner();
                 else document.addEventListener("DOMContentLoaded", showDesktopUpdateBanner);

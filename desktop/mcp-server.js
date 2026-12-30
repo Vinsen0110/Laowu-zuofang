@@ -1,0 +1,147 @@
+// 12-30 本机 MCP 接口：用户自己电脑上的 AI 工具（Codex、Claude Code、Cursor…）连这里操作老屋作坊的画布。
+// - 只监听 127.0.0.1，默认关闭，要密码（Authorization: Bearer 或地址里 ?token=）
+// - 带 Origin 头的请求（浏览器网页发的）一律拒绝，防止恶意网页偷偷调用
+// - MCP「可流式 HTTP」的最简形式：POST /mcp 收 JSON-RPC，直接回 JSON（不用 SSE）
+// 真正干活的是页面里的 mcp-bridge.js（__lwMcp）；生成前会在画布上弹确认框。
+const http = require("http");
+const fs = require("fs");
+const crypto = require("crypto");
+
+const DEFAULT_PORT = 17321;
+const MAX_BODY = 60 * 1024 * 1024; // add_image 的 base64 可能比较大
+
+const INSTRUCTIONS = [
+    "这是老屋作坊（AI 画布）的本机接口，操作的是用户此刻在老屋作坊客户端里打开的画布。",
+    "一般流程：get_canvas 看有哪些节点和能用的模型 → create_node 建生成节点（写好提示词、选模型和参数、连参考图）→ generate 发起生成（会在画布上弹确认框，用户点确认才扣费）→ wait_result 等结果 → get_image 看图，不满意就 update_node 改提示词再 generate。",
+    "节点用名字称呼，如 图1、视频2、文本1、音频1，名字以 get_canvas 返回的为准。用户自己的图片可以用 add_image 放进画布当参考图。",
+    "生成会花用户账号里的钱，只生成用户要的东西；失败会自动退款。",
+].join("\n");
+
+function createMcpServer({ version, callPage, listTools, onActivity, log }) {
+    let server = null;
+    let port = 0;
+    let token = "";
+    let clientName = "";
+
+    const reply = (res, status, body, headers = {}) => {
+        const text = body == null ? "" : JSON.stringify(body);
+        res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", ...headers });
+        res.end(text);
+    };
+    const rpcError = (id, code, message) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
+
+    function authorized(req, url) {
+        const header = String(req.headers.authorization || "");
+        const given = header.startsWith("Bearer ") ? header.slice(7).trim() : url.searchParams.get("token") || "";
+        if (!token || given.length !== token.length) return false;
+        return crypto.timingSafeEqual(Buffer.from(given), Buffer.from(token));
+    }
+
+    async function handle(msg) {
+        const { id, method, params } = msg || {};
+        const isNotification = id === undefined || id === null;
+        try {
+            if (method === "initialize") {
+                clientName = String(params?.clientInfo?.name || "");
+                onActivity?.(clientName);
+                return { jsonrpc: "2.0", id, result: {
+                    protocolVersion: params?.protocolVersion || "2025-03-26",
+                    capabilities: { tools: { listChanged: false } },
+                    serverInfo: { name: "laowu-zuofang", title: "老屋作坊画布", version },
+                    instructions: INSTRUCTIONS,
+                } };
+            }
+            if (method === "ping") return { jsonrpc: "2.0", id, result: {} };
+            if (typeof method === "string" && method.startsWith("notifications/")) return null;
+            if (method === "tools/list") return { jsonrpc: "2.0", id, result: { tools: await listTools() } };
+            if (method === "tools/call") {
+                onActivity?.(clientName);
+                const result = await callPage(String(params?.name || ""), params?.arguments || {}, clientName);
+                return { jsonrpc: "2.0", id, result };
+            }
+            return isNotification ? null : rpcError(id, -32601, `不支持的方法 ${method}`);
+        } catch (error) {
+            log?.("error", "MCP 处理失败", method, error);
+            return isNotification ? null : { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: error?.message || String(error) }], isError: true } };
+        }
+    }
+
+    async function onRequest(req, res) {
+        const url = new URL(req.url || "/", "http://127.0.0.1");
+        // 浏览器里的网页发请求一定带 Origin；AI 工具不带。带了就拒绝（防 DNS 重绑定 / 恶意网页）
+        if (req.headers.origin && req.headers.origin !== "null") return reply(res, 403, rpcError(null, -32000, "不接受网页发来的请求"));
+        if (url.pathname !== "/mcp") return reply(res, 404, rpcError(null, -32000, "地址应为 /mcp"));
+        if (!authorized(req, url)) return reply(res, 401, rpcError(null, -32001, "密码不对：请在老屋作坊「连接 AI 工具」里复制最新的配置"));
+        if (req.method === "GET") return reply(res, 405, rpcError(null, -32000, "这里不提供事件流，请用 POST"), { Allow: "POST" });
+        if (req.method === "DELETE") return reply(res, 200, {});
+        if (req.method !== "POST") return reply(res, 405, rpcError(null, -32000, "只接受 POST"), { Allow: "POST" });
+
+        let size = 0;
+        const chunks = [];
+        req.on("data", (c) => {
+            size += c.length;
+            if (size > MAX_BODY) { req.destroy(); return; }
+            chunks.push(c);
+        });
+        req.on("end", async () => {
+            let body;
+            try { body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "null"); }
+            catch { return reply(res, 400, rpcError(null, -32700, "JSON 格式不对")); }
+            if (Array.isArray(body)) {
+                const out = (await Promise.all(body.map(handle))).filter(Boolean);
+                return out.length ? reply(res, 200, out) : reply(res, 202, null);
+            }
+            const out = await handle(body);
+            return out ? reply(res, 200, out) : reply(res, 202, null);
+        });
+    }
+
+    function start(newToken, preferredPort = DEFAULT_PORT) {
+        token = newToken;
+        if (server) return Promise.resolve(port);
+        return new Promise((resolve, reject) => {
+            let tryPort = preferredPort;
+            const attempt = () => {
+                const s = http.createServer((req, res) => { onRequest(req, res).catch((e) => { log?.("error", "MCP 请求出错", e); try { reply(res, 500, rpcError(null, -32603, "内部错误")); } catch {} }); });
+                s.requestTimeout = 0; // generate 要等用户点确认，wait_result 要等出图，可能很久
+                s.headersTimeout = 60000;
+                s.once("error", (e) => {
+                    if (e.code === "EADDRINUSE" && tryPort < preferredPort + 20) { tryPort += 1; attempt(); }
+                    else reject(e);
+                });
+                s.listen(tryPort, "127.0.0.1", () => { server = s; port = tryPort; resolve(port); });
+            };
+            attempt();
+        });
+    }
+
+    function stop() {
+        if (!server) return;
+        server.close();
+        server.closeAllConnections?.();
+        server = null;
+        port = 0;
+    }
+
+    return {
+        start,
+        stop,
+        setToken: (t) => { token = t; },
+        status: () => ({ running: Boolean(server), port, client: clientName }),
+    };
+}
+
+// add_image 给了本机路径时，客户端这边先把文件读成 base64 再交给页面
+function readImageForPage(args) {
+    if (!args || !args.path || args.data_base64) return args;
+    const file = String(args.path);
+    const stat = fs.statSync(file);
+    if (!stat.isFile()) throw new Error(`${file} 不是文件`);
+    if (stat.size > 40 * 1024 * 1024) throw new Error("图片超过 40 MB");
+    const ext = file.toLowerCase().split(".").pop();
+    const mime = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", bmp: "image/bmp" }[ext];
+    if (!mime) throw new Error("只支持 png / jpg / webp / gif / bmp 图片");
+    return { ...args, data_base64: fs.readFileSync(file).toString("base64"), mime_type: args.mime_type || mime, name: args.name || file.split(/[\\/]/).pop(), path: undefined };
+}
+
+module.exports = { createMcpServer, readImageForPage, DEFAULT_PORT };

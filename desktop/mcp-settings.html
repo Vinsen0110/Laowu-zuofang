@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>连接 AI 工具</title>
+<style>
+:root{--ink:#16181d;--sub:#6b7280;--line:#e5e7eb;--soft:#f3f4f6;--bg:#fff;--brand:#16181d}
+@media (prefers-color-scheme: dark){:root{--ink:#f1f5f9;--sub:#94a3b8;--line:#334155;--soft:#1e2430;--bg:#141821;--brand:#f1f5f9}}
+*{box-sizing:border-box}
+body{margin:0;padding:20px 22px 24px;background:var(--bg);color:var(--ink);font:13px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;user-select:none}
+h1{font-size:17px;margin:0 0 4px}
+.lead{color:var(--sub);margin:0 0 16px}
+.row{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid var(--line);border-radius:12px}
+.row b{font-size:14px}.row small{display:block;color:var(--sub);font-size:12px;margin-top:2px}
+.sw{position:relative;width:44px;height:26px;border-radius:999px;border:0;background:var(--line);cursor:pointer;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw[aria-checked="true"]{background:#16a34a}.sw[aria-checked="true"]::after{transform:translateX(18px)}
+.status{margin:10px 2px 0;font-size:12.5px;color:var(--sub)}.status i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#9ca3af;margin-right:6px}
+.status.on i{background:#16a34a}
+#detail[hidden]{display:none}
+h2{font-size:13px;margin:18px 0 6px}
+.box{position:relative;background:var(--soft);border-radius:10px;padding:10px 12px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all;white-space:pre-wrap;user-select:text;padding-right:70px}
+.box button{position:absolute;top:8px;right:8px;height:26px;padding:0 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:12px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;cursor:pointer}
+.tip{color:var(--sub);font-size:12px;margin:6px 2px 0}
+.small-btn{margin-top:8px;height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
+.note{margin-top:18px;padding:10px 12px;border-radius:10px;background:var(--soft);color:var(--sub);font-size:12px}
+</style>
+</head>
+<body>
+<h1>连接 AI 工具</h1>
+<p class="lead">让你电脑上的 Codex、Claude Code、Cursor 等 AI 工具直接操作老屋作坊的画布：看画布、建节点、写提示词、生成、看结果。</p>
+
+<div class="row">
+  <div><b>允许 AI 工具连接</b><small>只有这台电脑上的程序能连，而且要下面的密码</small></div>
+  <button type="button" class="sw" id="toggle" role="switch" aria-checked="false" aria-label="允许 AI 工具连接"></button>
+</div>
+<p class="status" id="status"><i></i>未开启</p>
+
+<div id="detail" hidden>
+  <h2>Claude Code（在终端里运行这一行）</h2>
+  <div class="box"><span id="claude"></span><button type="button" data-copy="claude">复制</button></div>
+
+  <h2>Codex（加到 ~/.codex/config.toml 里）</h2>
+  <div class="box"><span id="codex"></span><button type="button" data-copy="codex">复制</button></div>
+
+  <h2>Cursor 等其它工具（MCP 配置）</h2>
+  <div class="box"><span id="cursor"></span><button type="button" data-copy="cursor">复制</button></div>
+
+  <h2>地址</h2>
+  <div class="box"><span id="url"></span><button type="button" data-copy="url">复制</button></div>
+  <p class="tip">地址里带着密码，别发给别人。怀疑泄露了就换一个，换完要把新配置重新贴到 AI 工具里。</p>
+  <button type="button" class="small-btn" id="regen">换一个新密码</button>
+
+  <div class="note">AI 工具每次要生成（会扣费），画布上都会弹出确认框，列出要生成什么、预计花多少钱，你点「确认生成」才会开始。花的是你账号的余额，失败自动退回。用完不想让它再连，把上面的开关关掉就行。</div>
+</div>
+<script src="mcp-settings.js"></script>
+</body>
+</html>

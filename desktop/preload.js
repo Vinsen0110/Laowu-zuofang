@@ -4,6 +4,8 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("lwDesktop", {
     platform: process.platform,
     version: () => ipcRenderer.invoke("lw-desktop-version"),
+    // 4.4 起：打开「连接 AI 工具」窗口（网页画布右上角的按钮用）
+    openMcpSettings: () => ipcRenderer.send("lw-open-mcp-settings"),
 });
 
 // 打开时网页先跳到最近的画布，中间会闪一下「正在打开画布...」。

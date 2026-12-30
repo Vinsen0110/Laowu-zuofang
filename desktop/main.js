@@ -4,7 +4,8 @@ const { app, BrowserWindow, Menu, shell, dialog, session, ipcMain, screen, clipb
 const path = require("path");
 const fs = require("fs");
 
-const SITE = process.env.LW_SITE || "https://www.vinsen.top/";
+// 测试包可以在打包时用 -c.extraMetadata.lwSite=… 换成本地网站
+const SITE = process.env.LW_SITE || require("./package.json").lwSite || "https://www.vinsen.top/";
 const SITE_ORIGIN = new URL(SITE).origin;
 // 测试包可以在打包时用 -c.extraMetadata.lwUpdateUrl=… 换成本地的更新地址
 const UPDATE_URL = process.env.LW_UPDATE_URL || require("./package.json").lwUpdateUrl || `${SITE_ORIGIN}/desktop/`;
@@ -192,6 +193,7 @@ function buildMenu() {
                 submenu: [
                     { role: "about", label: "关于老屋作坊" },
                     { label: "检查更新…", click: () => checkForUpdates(true) },
+                    { label: "连接 AI 工具…", accelerator: "CmdOrCtrl+Shift+M", click: () => openMcpSettings() },
                     { type: "separator" },
                     { role: "hide", label: "隐藏老屋作坊" },
                     { role: "hideOthers", label: "隐藏其他" },
@@ -239,6 +241,7 @@ function buildMenu() {
                 label: "帮助",
                 submenu: [
                     { label: "检查更新…", click: () => checkForUpdates(true) },
+                    { label: "连接 AI 工具…", accelerator: "CmdOrCtrl+Shift+M", click: () => openMcpSettings() },
                     { label: `关于（版本 ${app.getVersion()}）`, click: () => showAbout() },
                 ],
             }]
@@ -477,8 +480,123 @@ async function checkForUpdates(manual) {
 
 ipcMain.handle("lw-desktop-version", () => app.getVersion());
 
+// ---------- 连接 AI 工具（本机 MCP 接口，12-30） ----------
+// 用户电脑上的 Codex / Claude Code / Cursor 连 http://127.0.0.1:端口/mcp 操作画布；默认关，开关和密码存在用户数据文件夹。
+const { createMcpServer, readImageForPage } = require("./mcp-server");
+const mcpFile = () => path.join(app.getPath("userData"), "mcp.json");
+let mcpConfig = null;
+let mcpError = "";
+function loadMcpConfig() {
+    if (mcpConfig) return mcpConfig;
+    try { mcpConfig = JSON.parse(fs.readFileSync(mcpFile(), "utf8")); } catch { mcpConfig = {}; }
+    if (!mcpConfig.token) mcpConfig.token = require("crypto").randomBytes(18).toString("base64url");
+    mcpConfig.enabled = Boolean(mcpConfig.enabled);
+    return mcpConfig;
+}
+function saveMcpConfig() {
+    try { fs.writeFileSync(mcpFile(), JSON.stringify(mcpConfig)); } catch {}
+}
+// 页面（mcp-bridge.js）里执行；页面没准备好时给中文说明
+async function callPage(name, args, client) {
+    if (!mainWindow || mainWindow.isDestroyed()) throw new Error("老屋作坊的窗口没打开");
+    if (name === "add_image") args = readImageForPage(args);
+    const code = `globalThis.__lwMcp ? globalThis.__lwMcp.call(${JSON.stringify(name)}, ${JSON.stringify(args)}, ${JSON.stringify(client || "")}) : null`;
+    const result = await mainWindow.webContents.executeJavaScript(code, true);
+    if (!result) return { content: [{ type: "text", text: "老屋作坊还没准备好：请先登录并打开一个工程，再试一次" }], isError: true };
+    return result;
+}
+async function listTools() {
+    try {
+        const tools = mainWindow && !mainWindow.isDestroyed() ? await mainWindow.webContents.executeJavaScript("globalThis.__lwMcp ? globalThis.__lwMcp.listTools() : null", true) : null;
+        if (Array.isArray(tools) && tools.length) return tools;
+    } catch {}
+    return [{ name: "get_canvas", description: "看当前打开的画布（老屋作坊还没打开工程时会提示先打开）", inputSchema: { type: "object", properties: {} } }];
+}
+let mcpWindow = null;
+const mcpServer = createMcpServer({
+    version: app.getVersion(),
+    callPage,
+    listTools,
+    onActivity: () => sendMcpState(),
+    log: (level, ...a) => updateLog(level === "error" ? "warn" : level, "[mcp]", ...a),
+});
+function mcpState() {
+    const c = loadMcpConfig(), st = mcpServer.status();
+    const friendly = (n) => (/codex/i.test(n) ? "Codex" : /claude/i.test(n) ? "Claude Code" : /cursor/i.test(n) ? "Cursor" : n || "");
+    return { enabled: c.enabled, running: st.running, client: friendly(st.client), error: mcpError, url: st.running ? `http://127.0.0.1:${st.port}/mcp?token=${c.token}` : "" };
+}
+function sendMcpState() {
+    if (mcpWindow && !mcpWindow.isDestroyed()) mcpWindow.webContents.send("lw-mcp-state", mcpState());
+}
+async function applyMcp() {
+    const c = loadMcpConfig();
+    mcpError = "";
+    if (!c.enabled) { mcpServer.stop(); return mcpState(); }
+    try {
+        mcpServer.setToken(c.token);
+        await mcpServer.start(c.token);
+    } catch (error) {
+        mcpError = error?.message || String(error);
+        updateLog("warn", "[mcp] 开启失败", error);
+    }
+    return mcpState();
+}
+ipcMain.handle("lw-mcp-get", () => mcpState());
+ipcMain.handle("lw-mcp-set-enabled", async (_e, on) => { loadMcpConfig().enabled = Boolean(on); saveMcpConfig(); const st = await applyMcp(); sendMcpState(); return st; });
+ipcMain.handle("lw-mcp-regenerate", async () => { loadMcpConfig().token = require("crypto").randomBytes(18).toString("base64url"); saveMcpConfig(); mcpServer.setToken(mcpConfig.token); return mcpState(); });
+ipcMain.handle("lw-mcp-copy", (_e, text) => { clipboard.writeText(String(text || "")); return true; });
+ipcMain.on("lw-open-mcp-settings", () => openMcpSettings());
+function openMcpSettings() {
+    if (mcpWindow && !mcpWindow.isDestroyed()) { mcpWindow.show(); mcpWindow.focus(); return; }
+    mcpWindow = new BrowserWindow({
+        parent: mainWindow || undefined,
+        width: 560,
+        height: 700,
+        minWidth: 480,
+        minHeight: 420,
+        title: "连接 AI 工具",
+        backgroundColor: "#ffffff",
+        show: false,
+        webPreferences: { preload: path.join(__dirname, "mcp-settings-preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    });
+    mcpWindow.setMenuBarVisibility(false);
+    mcpWindow.loadFile(path.join(__dirname, "mcp-settings.html"));
+    mcpWindow.once("ready-to-show", () => mcpWindow.show());
+    mcpWindow.on("closed", () => { mcpWindow = null; });
+}
+
+// ---------- 软件里的下载（图片另存为等）：程序坞 / 任务栏显示进度，下完提示（12-30：以前下一半用户就去打开了） ----------
+function setupDownloads() {
+    session.defaultSession.on("will-download", (_event, item) => {
+        item.on("updated", () => {
+            const total = item.getTotalBytes();
+            if (mainWindow && total > 0) mainWindow.setProgressBar(item.getReceivedBytes() / total);
+        });
+        item.once("done", async (_e, state) => {
+            if (mainWindow) mainWindow.setProgressBar(-1);
+            if (state !== "completed") {
+                if (state === "interrupted") dialog.showMessageBox(mainWindow, { type: "warning", message: "下载没有完成", detail: `${item.getFilename()} 下载中断了，请重新下载` });
+                return;
+            }
+            const file = item.getSavePath();
+            const { response } = await dialog.showMessageBox(mainWindow, {
+                type: "info",
+                message: "下载完成",
+                detail: `已保存到：${file}`,
+                buttons: ["打开所在文件夹", "好"],
+                defaultId: 1,
+                cancelId: 1,
+                noLink: true,
+            });
+            if (response === 0) shell.showItemInFolder(file);
+        });
+    });
+}
+
 app.whenReady().then(() => {
     setupPermissions();
+    setupDownloads();
+    applyMcp();
     buildMenu();
     createWindow();
     // 以前只在刚打开时查一次，开着不关的用户永远收不到更新（12-30）

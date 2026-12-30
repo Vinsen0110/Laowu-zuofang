@@ -1,7 +1,7 @@
 {
   "name": "laowu-zuofang-desktop",
   "productName": "老屋作坊",
-  "version": "1.0.5",
+  "version": "4.4.0",
   "description": "老屋作坊桌面版",
   "author": "老屋作坊",
   "private": true,
@@ -33,7 +33,11 @@
       "preload.js",
       "mac-updater.js",
       "package.json",
-      "kitty-112.png"
+      "kitty-112.png",
+      "mcp-server.js",
+      "mcp-settings.html",
+      "mcp-settings.js",
+      "mcp-settings-preload.js"
     ],
     "publish": [
       {
