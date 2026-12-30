@@ -35,6 +35,9 @@
 .lw-l2-right{top:14px;height:46px;padding:0 6px;gap:2px}
 .lw-l2-right button{height:34px;padding:0 10px;font-weight:600;font-size:13px}
 .lw-l2-right button.is-on{background:var(--l2-hover)}
+.lw-l2 [data-lw-mcp]{display:none !important}
+.lw-has-mcp .lw-l2 button[data-lw-mcp]{display:inline-flex !important}
+.lw-has-mcp .lw-l2 span[data-lw-mcp]{display:block !important}
 .lw-l2-sep{width:1px;height:22px;margin:0 4px;background:var(--l2-line)}
 .lw-l2-zoom{left:14px;bottom:18px;height:42px;padding:0 4px;gap:1px}
 .lw-l2-zoom button{width:32px;height:32px}
@@ -73,6 +76,7 @@
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.4M12 17h.01"/>',
     chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/><path d="M12 8.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/>',
     download: '<path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/>',
+    plug: '<path d="M9 7V3m6 4V3M7 7h10v4a5 5 0 0 1-10 0V7zM12 16v5"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
   };
   const svg = (name, cls = "") => `<svg viewBox="0 0 24 24" aria-hidden="true"${cls ? ` class="${cls}"` : ""}>${ICON[name]}</svg>`;
@@ -108,6 +112,8 @@
       <div class="lw-l2-card lw-l2-right">
         <button type="button" data-lw-dl title="下载电脑客户端">${svg("download")}客户端</button>
         <span class="lw-l2-sep" data-lw-dl></span>
+        <button type="button" data-l2="mcp" data-lw-mcp title="让 Codex、Claude Code 等 AI 工具操作这个画布">${svg("plug")}连接 AI</button>
+        <span class="lw-l2-sep" data-lw-mcp></span>
         <button type="button" data-l2="agent" title="老屋 Agent">${svg("chat")}Agent</button>
         <button type="button" data-l2="settings" title="设置" aria-label="设置（新布局）">${svg("gear")}</button>
       </div>
@@ -171,6 +177,7 @@
     if (key === "save") { setMenu(false); pressOld("保存"); return; }
     if (key === "import" || key === "blank") { switchProject(key); return; }
     if (key === "agent") { globalThis.__lwToggleAssistant?.(); setTimeout(sync, 50); return; }
+    if (key === "mcp") { window.lwDesktop?.openMcpSettings?.(); return; }
     if (key === "settings") { pressOld("设置"); return; }
     if (key === "keys") { pressOld("快捷键"); return; }
     if (key === "map") { oldButton((l) => /小地图$/.test(l))?.click(); setTimeout(sync, 50); return; }
