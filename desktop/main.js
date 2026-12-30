@@ -310,7 +310,8 @@ function openProgressWindow(version) {
     win.setMenuBarVisibility(false);
     let done = false;
     win.on("close", (event) => {
-        if (done) return;
+        // 软件要退出时不拦（12-30：下载中按 ⌘Q / 关窗口退不掉）
+        if (done || appQuitting) return;
         event.preventDefault();
         win.hide();
     });
@@ -348,6 +349,12 @@ ${kitty ? `<img src="${kitty}" alt="">` : ""}</div>
         },
     };
 }
+
+// 软件正在退出：进度窗口不再把「关闭」变成「藏起来」
+let appQuitting = false;
+app.on("before-quit", () => {
+    appQuitting = true;
+});
 
 let updater = null;
 let updating = false;

@@ -75,6 +75,9 @@ test("桌面版：只打开自己网站、更新地址指向 /desktop/", async (
     assert.match(main, /label: "复制图片", click: \(\) => wc\.copyImageAt\(params\.x, params\.y\)/);
     assert.match(main, /label: "图片另存为…"/);
     assert.match(main, /label: "粘贴", role: "paste"/);
+    // 下载更新的进度窗口不能挡住软件退出（12-30：下载中 ⌘Q 退不掉）
+    assert.match(main, /app\.on\("before-quit", \(\) => \{\s*appQuitting = true;/);
+    assert.match(main, /if \(done \|\| appQuitting\) return;/);
     // Windows 不要窗口顶上的菜单栏（用户 12-30）
     assert.match(main, /if \(!isMac\) mainWindow\.setMenuBarVisibility\(false\);/);
     assert.doesNotMatch(main, /autoHideMenuBar:\s*true/, "autoHide 按 Alt 会冒出来");
