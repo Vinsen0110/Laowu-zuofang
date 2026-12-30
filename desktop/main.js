@@ -4,7 +4,8 @@ const { app, BrowserWindow, Menu, shell, dialog, session, ipcMain, screen, clipb
 const path = require("path");
 const fs = require("fs");
 
-const SITE = process.env.LW_SITE || "https://www.vinsen.top/";
+// 测试包可以在打包时用 -c.extraMetadata.lwSite=… 换成本地网站
+const SITE = process.env.LW_SITE || require("./package.json").lwSite || "https://www.vinsen.top/";
 const SITE_ORIGIN = new URL(SITE).origin;
 // 测试包可以在打包时用 -c.extraMetadata.lwUpdateUrl=… 换成本地的更新地址
 const UPDATE_URL = process.env.LW_UPDATE_URL || require("./package.json").lwUpdateUrl || `${SITE_ORIGIN}/desktop/`;
