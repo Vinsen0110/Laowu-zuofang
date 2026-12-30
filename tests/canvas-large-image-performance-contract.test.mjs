@@ -7,10 +7,11 @@ const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta
 test("canvas images remain mounted while the viewport moves", () => {
     assert.doesNotMatch(bundle, /function useCanvasImageVisibility\(\)/);
     assert.doesNotMatch(bundle, /rootMargin:"640px"/);
-    assert.match(bundle, /\[d,f\]=c\.useState\(\(\)=>n\)/);
+    // 2026-12-30：需要预览图的不再先用原图（见 canvas-image-no-original-flash.test.mjs）
+    assert.match(bundle, /\[d,f\]=c\.useState\(\(\)=>a\?peekCanvasPreview\(i,lwMaxEdge\):n\)/);
     assert.match(bundle, /if\(!n\)return f\(""\)/);
     assert.match(bundle, /children:d\?y\.jsx\("img"/);
-    assert.match(bundle, /return f\(n\),acquireCanvasPreview\(/);
+    assert.match(bundle, /return f\(peekCanvasPreview\(i,lwMaxEdge\)\),acquireCanvasPreview\(/);
 });
 
 test("large previews persist in IndexedDB and are reused after reload", () => {
@@ -25,7 +26,7 @@ test("preview generation stays queued and both caches stay bounded", () => {
     assert.match(bundle, /t\?canvasPreviewQueue\(\)\.pending\.unshift\(o\):canvasPreviewQueue\(\)\.pending\.push\(o\)/);
     assert.match(bundle, /Date\.now\(\)-new Date\(t\.generatedAt\|\|0\)\.getTime\(\)<6e4/);
     assert.match(bundle, /for\(;e\.active<2&&e\.pending\.length;\)/);
-    assert.match(bundle, /if\(e\.size<=96\)return/);
+    assert.match(bundle, /big=\[\.\.\.e\.entries\(\)\]\.filter\(\(\[k\]\)=>!String\(k\)\.startsWith\("sm:"\)\);if\(big\.length<=256\)return;/);
     assert.match(bundle, /setTimeout\(\(\)=>\{i\.refs===0[^}]+\},6e4\)/);
     assert.match(bundle, /t\.length>160/);
 });

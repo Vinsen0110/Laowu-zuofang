@@ -9,5 +9,6 @@ test("canvas images repaint as soon as a new source finishes decoding", () => {
     assert.match(bundle, /onLoad:[a-z]=>\{const [a-z]=[a-z]\.currentTarget/);
     assert.match(bundle, /typeof [a-z]\.decode==="function"\?[a-z]\.decode\(\)\.catch\(\(\)=>\{\}\)\.finally\([a-z]\)/);
     assert.match(bundle, /requestAnimationFrame\(\(\)=>\{t\.style\.transform=n\}\)/);
-    assert.match(bundle, /style:\{objectFit:[^}]+\}\},[a-z]\):y\.jsx\("div"/);
+    // 2026-12-30：img 不再用地址当 key（缩放换档时整个重建会闪），换图前先解码，见 canvas-image-no-original-flash.test.mjs
+    assert.match(bundle, /style:\{objectFit:[^}]+\}\}\):y\.jsx\("div"/);
 });

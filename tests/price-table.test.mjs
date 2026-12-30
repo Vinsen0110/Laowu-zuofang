@@ -153,13 +153,13 @@ test("canvas bundle exposes the live canvas billing calculator", async () => {
   assert.match(bundle, /__vinsenCanvasConfigGetter/);
 });
 
-test("v4.0 notes and version tags (v4.0: desktop client download; price table still on its v3.9 tag)", () => {
+test("v4.1 notes and version tags (v4.1: canvas images no longer flash while panning; price table still on its v3.9 tag)", () => {
   const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
-  assert.equal(block.version, "v4.0");
-  assert.equal(block.for, "index-B2KJ37fm.js?v=20261230-v40-01");
+  assert.equal(block.version, "v4.1");
+  assert.equal(block.for, "index-B2KJ37fm.js?v=20261230-v41-03");
   assert.ok(html.includes(`./assets/${block.for}"`), "the notes name the bundle the page loads");
   assert.equal(block.items.length, 1);
-  assert.match(block.items[0], /^新增：电脑客户端（Mac \/ Windows）/);
+  assert.match(block.items[0], /^优化：拖动、缩放画布时图片不再一闪一闪/);
   assert.match(html, /canvas-price-table\.js\?v=20261229-v39-01/);
   assert.match(html, /canvas-layout\.js\?v=20261230-dl-01/);
 });
