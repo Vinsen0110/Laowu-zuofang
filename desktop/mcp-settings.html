@@ -17,7 +17,12 @@ h1{font-size:17px;margin:0 0 4px}
 .sw[aria-checked="true"]{background:#16a34a}.sw[aria-checked="true"]::after{transform:translateX(18px)}
 .status{margin:10px 2px 0;font-size:12.5px;color:var(--sub)}.status i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#9ca3af;margin-right:6px}
 .status.on i{background:#16a34a}
-#detail[hidden]{display:none}
+#detail[hidden],.clients[hidden]{display:none}
+.clients{list-style:none;margin:8px 0 0;padding:0;border:1px solid var(--line);border-radius:12px}
+.clients li{display:flex;align-items:center;gap:8px;padding:9px 12px}.clients li+li{border-top:1px solid var(--line)}
+.clients .dot{width:7px;height:7px;border-radius:50%;background:#16a34a;flex:none}.clients .off .dot{background:#9ca3af}
+.clients b{font-weight:600}.clients small{color:var(--sub);font-size:12px;flex:1}.clients .off b{color:var(--sub)}
+.clients button{height:26px;padding:0 12px;border-radius:7px;border:1px solid var(--line);background:transparent;color:var(--ink);font:12px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;cursor:pointer}
 h2{font-size:13px;margin:18px 0 6px}
 .box{position:relative;background:var(--soft);border-radius:10px;padding:10px 12px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all;white-space:pre-wrap;user-select:text;padding-right:70px}
 .box button{position:absolute;top:8px;right:8px;height:26px;padding:0 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:12px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;cursor:pointer}
@@ -36,6 +41,7 @@ code{font:11.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background
   <button type="button" class="sw" id="toggle" role="switch" aria-checked="false" aria-label="允许 AI 工具连接"></button>
 </div>
 <p class="status" id="status"><i></i>未开启</p>
+<ul class="clients" id="clients" hidden></ul>
 
 <div id="detail" hidden>
   <h2>Claude Code（在终端里运行这一行）</h2>
@@ -56,7 +62,7 @@ code{font:11.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background
 
   <h2>同时连几个、怎么断开</h2>
   <p class="tip">Codex、Claude Code、Cursor 可以同时连，上面会列出「已连接：…」，画布右上角也会显示。</p>
-  <p class="tip">· 全部断开：关掉上面的开关（再打开时原来的配置还能用）。<br>· 全部踢掉、以后也连不上：点「换一个新密码」，要用的工具重新贴新配置。<br>· 只断开某一个：在那个工具里删掉 laowu。Claude Code 运行 <code>claude mcp remove laowu</code>；Codex 删掉 ~/.codex/config.toml 里的 [mcp_servers.laowu] 那几行；Cursor 在 MCP 设置里删掉 laowu。</p>
+  <p class="tip">· 全部断开：关掉上面的开关（再打开时原来的配置还能用）。<br>· 全部踢掉、以后也连不上：点「换一个新密码」，要用的工具重新贴新配置。<br>· 只断开某一个：点它后面的「断开」，它再来连会被拒绝，别的工具不受影响；想再用就点「恢复」。也可以在那个工具里删掉 laowu：Claude Code 运行 <code>claude mcp remove laowu</code>；Codex 删掉 ~/.codex/config.toml 里的 [mcp_servers.laowu] 那几行；Cursor 在 MCP 设置里删掉 laowu。</p>
 </div>
 <script src="mcp-settings.js"></script>
 </body>

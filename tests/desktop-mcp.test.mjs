@@ -111,8 +111,43 @@ test("画布右上角和设置窗口显示「已连接 …」；给网页的状�
     assert.match(bridge, /`已连接 \$\{names\[0\]\}`/);
     assert.match(bridge, /window\.lwDesktop\.onMcpState\(onState\)/);
     const main = await readFile(new URL("../desktop/main.js", import.meta.url), "utf8");
-    assert.match(main, /return \{ enabled: st\.enabled, running: st\.running, clients: st\.clients \};/);
+    assert.match(main, /return \{ enabled: st\.enabled, running: st\.running, clients: st\.clients\.map\(\(\{ name, lastSeen \}\) => \(\{ name, lastSeen \}\)\) \};/);
     assert.match(main, /mainWindow\.webContents\.send\("lw-mcp-page-state", mcpPageState\(\)\)/);
     const settings = await readFile(new URL("../desktop/mcp-settings.js", import.meta.url), "utf8");
-    assert.match(settings, /"已连接：" \+ esc\(clients\)/);
+    assert.match(settings, /"已连接：" \+ esc\(clients\.map/);
+    assert.match(settings, /data-cut="\$\{esc\(c\.id\)\}">断开<\/button>/);
+    assert.match(settings, /data-allow="\$\{esc\(c\.id\)\}">恢复<\/button>/);
+});
+
+test("单独断开某个工具：它再来被拒绝，别的工具照常；恢复后又能连（12-30 用户要能只关其中一个）", async () => {
+    const s = await startServer();
+    try {
+        const init = (name) => s.post({ jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name } } });
+        const a = await init("claude-code");
+        const sidA = a.headers.get("mcp-session-id");
+        await a.json();
+        await (await init("codex-mcp-client")).json();
+        s.server.disconnect("claude-code");
+        assert.deepEqual(s.server.status().clients.map((c) => c.name), ["codex-mcp-client"]);
+        assert.deepEqual(s.server.status().blocked, ["claude-code"]);
+        // 断开的工具带着旧会话号来、或者重新握手，都拒绝
+        const again = await s.post({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "get_canvas", arguments: {} } }, { headers: { "Mcp-Session-Id": sidA } });
+        assert.equal(again.status, 403);
+        assert.match((await again.json()).error.message, /已在老屋作坊里断开/);
+        const reinit = await init("claude-code");
+        assert.equal(reinit.status, 403);
+        await reinit.arrayBuffer();
+        // 别的工具照常
+        const ok = await init("codex-mcp-client");
+        assert.equal(ok.status, 200);
+        await ok.json();
+        s.server.allow("claude-code");
+        const back = await init("claude-code");
+        assert.equal(back.status, 200);
+        await back.json();
+        // 断开名单存在 mcp.json，下次打开软件还在
+        const main = await readFile(new URL("../desktop/main.js", import.meta.url), "utf8");
+        assert.match(main, /mcpServer\.setBlocked\(c\.blocked\)/);
+        assert.match(main, /ipcMain\.handle\("lw-mcp-disconnect"/);
+    } finally { s.server.stop(); }
 });

@@ -26,6 +26,10 @@ function createMcpServer({ version, callPage, listTools, onActivity, log }) {
     // 已连接的 AI 工具：握手时发一个会话号（Mcp-Session-Id），之后的请求带着它；关掉时会发 DELETE。
     // 不带会话号的旧客户端按名字记。key → { name, lastSeen }
     const sessions = new Map();
+    // 用户在「连接 AI 工具」里单独断开的工具（按握手时报的名字），它再来就拒绝，别的工具照常
+    const blocked = new Set();
+    const cutSessions = new Map(); // 断开时它用过的会话号 → 名字，带着旧会话号再来也认得出
+
     const seen = (key, name) => {
         const old = sessions.get(key);
         sessions.set(key, { name: name || old?.name || clientName, lastSeen: Date.now() });
@@ -112,7 +116,13 @@ function createMcpServer({ version, callPage, listTools, onActivity, log }) {
             catch { return reply(res, 400, rpcError(null, -32700, "JSON 格式不对")); }
             // 握手时发新的会话号；之后带会话号的请求刷新「最近动静」
             const msgs = Array.isArray(body) ? body : [body];
-            const isInit = msgs.some((m) => m && m.method === "initialize");
+            const initMsg = msgs.find((m) => m && m.method === "initialize");
+            const isInit = Boolean(initMsg);
+            const who = isInit ? String(initMsg.params?.clientInfo?.name || "") : sessions.get(sid)?.name || cutSessions.get(sid) || "";
+            if (who && blocked.has(who)) {
+                if (sid) sessions.delete(sid);
+                return reply(res, 403, rpcError(initMsg?.id ?? null, -32002, "已在老屋作坊里断开了这个工具。要再用，请在老屋作坊「连接 AI 工具」窗口里点「恢复」"));
+            }
             const session = { id: isInit ? crypto.randomUUID() : sid, name: "" };
             session.key = () => session.id || `name:${clientName}`;
             if (!isInit) {
@@ -158,11 +168,28 @@ function createMcpServer({ version, callPage, listTools, onActivity, log }) {
         sessions.clear();
     }
 
+    // 断开某个工具：去掉它的会话，以后它的请求都拒绝；恢复就从名单里拿掉
+    function disconnect(name) {
+        blocked.add(name);
+        for (const [key, s] of sessions) {
+            if (s.name !== name) continue;
+            sessions.delete(key);
+            if (!key.startsWith("name:")) cutSessions.set(key, name);
+        }
+    }
+    function allow(name) {
+        blocked.delete(name);
+        for (const [key, n] of cutSessions) if (n === name) cutSessions.delete(key);
+    }
+
     return {
         start,
+        disconnect,
+        allow,
+        setBlocked: (names) => { blocked.clear(); (names || []).forEach((n) => blocked.add(String(n))); },
         stop,
         setToken: (t) => { token = t; },
-        status: () => ({ running: Boolean(server), port, client: clientName, clients: connected() }),
+        status: () => ({ running: Boolean(server), port, client: clientName, clients: connected(), blocked: [...blocked] }),
     };
 }
 
