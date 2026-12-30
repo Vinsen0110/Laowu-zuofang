@@ -8,6 +8,9 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 test("登录页、快速登录、欢迎页都有「下载电脑客户端」按钮，首页在 account-ui 之前加载脚本", async () => {
     const ui = await read("account-ui.js");
     assert.equal((ui.match(/data-lw-dl>/g) || []).length, 3);
+    // 画布右上角（Agent 前面）也有一个，分隔线一起带 data-lw-dl，客户端里一起藏
+    const layout = await read("canvas-layout.js");
+    assert.match(layout, /<button type="button" data-lw-dl title="下载电脑客户端">\$\{svg\("download"\)\}客户端<\/button>\s*<span class="lw-l2-sep" data-lw-dl><\/span>\s*<button type="button" data-l2="agent"/);
     const html = await read("index.html");
     const dl = html.indexOf("desktop-download.js?v=");
     assert.ok(dl > 0 && dl < html.indexOf("account-ui.js?v="));
