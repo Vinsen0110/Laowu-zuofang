@@ -47,3 +47,11 @@ test("选工程文件夹、另存图片从上次的位置开始，那个位置�
     assert.match(bundle, /lwPickerRemember\("image-save",\$\)/);
     assert.match(bundle, /async function lwPick\(fn,opts,k\)\{const start=lwPickerLast\[k\];try\{return await fn\(start\?\{\.\.\.opts,startIn:start\}:opts\)\}catch\(e\)\{if\(!start\|\|e\?\.name==="AbortError"\)throw e;return await fn\(opts\)\}\}/);
 });
+
+// 12-30 用户：缩放后图片变成别的工程的图。缓存记号不能用工程里的相对路径（两个工程会有同名文件）
+test("预览图缓存记号用全局唯一的 image: 键或这次打开的图片地址，不用相对路径", () => {
+    assert.match(image, /i=canvasPreviewKey\(t,n\),/);
+    assert.doesNotMatch(bundle, /i=t\.localAssetPath\|\|t\.storageKey\|\|n/);
+    assert.match(bundle, /const key=canvasPreviewKey\(t,src\);/);
+    assert.match(bundle, /function canvasPreviewKey\(t,src\)\{const sk=t\?\.storageKey;return typeof sk==="string"&&sk\.startsWith\("image:"\)\?sk:src\|\|t\?\.localAssetPath\|\|""\}/);
+});
