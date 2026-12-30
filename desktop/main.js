@@ -524,6 +524,7 @@ function loadMcpConfig() {
     try { mcpConfig = JSON.parse(fs.readFileSync(mcpFile(), "utf8")); } catch { mcpConfig = {}; }
     if (!mcpConfig.token) mcpConfig.token = require("crypto").randomBytes(18).toString("base64url");
     mcpConfig.enabled = Boolean(mcpConfig.enabled);
+    if (!Array.isArray(mcpConfig.blocked)) mcpConfig.blocked = [];
     return mcpConfig;
 }
 function saveMcpConfig() {
@@ -557,13 +558,15 @@ const mcpFriendly = (n) => (/codex/i.test(n) ? "Codex" : /claude/i.test(n) ? "Cl
 // clients：1 小时内连过的 AI 工具（名字 + 最近一次动静），设置窗口和画布右上角都显示「已连接 …」
 function mcpState() {
     const c = loadMcpConfig(), st = mcpServer.status();
-    const clients = st.running ? st.clients.map((x) => ({ name: mcpFriendly(x.name), lastSeen: x.lastSeen })) : [];
-    return { enabled: c.enabled, running: st.running, client: st.client ? mcpFriendly(st.client) : "", clients, error: mcpError, url: st.running ? `http://127.0.0.1:${st.port}/mcp?token=${c.token}` : "" };
+    // id 是工具握手时报的原名（断开 / 恢复按它），name 是给人看的
+    const clients = st.running ? st.clients.map((x) => ({ id: x.name, name: mcpFriendly(x.name), lastSeen: x.lastSeen })) : [];
+    const blocked = c.blocked.map((id) => ({ id, name: mcpFriendly(id) }));
+    return { enabled: c.enabled, running: st.running, client: st.client ? mcpFriendly(st.client) : "", clients, blocked, error: mcpError, url: st.running ? `http://127.0.0.1:${st.port}/mcp?token=${c.token}` : "" };
 }
 // 给网页的那份不带地址和密码
 function mcpPageState() {
     const st = mcpState();
-    return { enabled: st.enabled, running: st.running, clients: st.clients };
+    return { enabled: st.enabled, running: st.running, clients: st.clients.map(({ name, lastSeen }) => ({ name, lastSeen })) };
 }
 function sendMcpState() {
     if (mcpWindow && !mcpWindow.isDestroyed()) mcpWindow.webContents.send("lw-mcp-state", mcpState());
@@ -577,6 +580,7 @@ async function applyMcp() {
     if (!c.enabled) { mcpServer.stop(); return mcpState(); }
     try {
         mcpServer.setToken(c.token);
+        mcpServer.setBlocked(c.blocked);
         await mcpServer.start(c.token);
     } catch (error) {
         mcpError = error?.message || String(error);
@@ -588,6 +592,23 @@ ipcMain.handle("lw-mcp-get", () => mcpState());
 ipcMain.handle("lw-mcp-page-get", () => mcpPageState());
 ipcMain.handle("lw-mcp-set-enabled", async (_e, on) => { loadMcpConfig().enabled = Boolean(on); saveMcpConfig(); const st = await applyMcp(); sendMcpState(); return st; });
 ipcMain.handle("lw-mcp-regenerate", async () => { loadMcpConfig().token = require("crypto").randomBytes(18).toString("base64url"); saveMcpConfig(); mcpServer.setToken(mcpConfig.token); return mcpState(); });
+// 单独断开 / 恢复某个 AI 工具（12-30 用户要能只关其中一个）
+ipcMain.handle("lw-mcp-disconnect", (_e, id) => {
+    const c = loadMcpConfig(), name = String(id || "");
+    if (name && !c.blocked.includes(name)) c.blocked.push(name);
+    saveMcpConfig();
+    mcpServer.disconnect(name);
+    sendMcpState();
+    return mcpState();
+});
+ipcMain.handle("lw-mcp-allow", (_e, id) => {
+    const c = loadMcpConfig(), name = String(id || "");
+    c.blocked = c.blocked.filter((n) => n !== name);
+    saveMcpConfig();
+    mcpServer.allow(name);
+    sendMcpState();
+    return mcpState();
+});
 ipcMain.handle("lw-mcp-copy", (_e, text) => { clipboard.writeText(String(text || "")); return true; });
 ipcMain.on("lw-open-mcp-settings", () => openMcpSettings());
 function openMcpSettings() {

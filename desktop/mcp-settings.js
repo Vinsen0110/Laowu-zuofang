@@ -11,8 +11,13 @@ function render(state) {
     $("toggle").setAttribute("aria-checked", String(state.enabled));
     const status = $("status");
     status.classList.toggle("on", state.enabled && state.running);
-    const clients = (state.clients || []).map((c) => `${c.name}（${ago(c.lastSeen)}）`).join("、");
-    status.innerHTML = "<i></i>" + (!state.enabled ? "未开启" : state.error ? "开启失败：" + esc(state.error) : state.running ? (clients ? "已连接：" + esc(clients) : "已开启，等待 AI 工具连接") : "正在开启…");
+    const clients = state.clients || [];
+    status.innerHTML = "<i></i>" + (!state.enabled ? "未开启" : state.error ? "开启失败：" + esc(state.error) : state.running ? (clients.length ? "已连接：" + esc(clients.map((c) => c.name).join("、")) : "已开启，等待 AI 工具连接") : "正在开启…");
+    // 每个已连接的工具一行，可以单独断开；断开过的列在下面，可以恢复
+    const rows = clients.map((c) => `<li><i class="dot"></i><b>${esc(c.name)}</b><small>${ago(c.lastSeen)}</small><button type="button" data-cut="${esc(c.id)}">断开</button></li>`)
+        .concat((state.blocked || []).map((c) => `<li class="off"><i class="dot"></i><b>${esc(c.name)}</b><small>已断开</small><button type="button" data-allow="${esc(c.id)}">恢复</button></li>`));
+    $("clients").innerHTML = rows.join("");
+    $("clients").hidden = !(state.enabled && state.running && rows.length);
     $("detail").hidden = !(state.enabled && state.running);
     if (!state.url) return;
     texts.url = state.url;
@@ -28,6 +33,9 @@ $("toggle").addEventListener("click", async () => {
 });
 $("regen").addEventListener("click", async () => render(await window.lwMcpSettings.regenerate()));
 document.addEventListener("click", async (event) => {
+    const cut = event.target?.dataset?.cut, allow = event.target?.dataset?.allow;
+    if (cut) { render(await window.lwMcpSettings.disconnect(cut)); return; }
+    if (allow) { render(await window.lwMcpSettings.allow(allow)); return; }
     const key = event.target?.dataset?.copy;
     if (!key) return;
     await window.lwMcpSettings.copy(texts[key] || "");
