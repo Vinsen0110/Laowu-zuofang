@@ -156,7 +156,7 @@ test("canvas bundle exposes the live canvas billing calculator", async () => {
 test("v4.1 notes and version tags (v4.1: canvas images no longer flash while panning; price table still on its v3.9 tag)", () => {
   const block = JSON.parse(html.match(/<script type="application\/json" id="lw-update-notes">([\s\S]*?)<\/script>/)[1]);
   assert.equal(block.version, "v4.1");
-  assert.equal(block.for, "index-B2KJ37fm.js?v=20261230-v41-01");
+  assert.equal(block.for, "index-B2KJ37fm.js?v=20261230-v41-02");
   assert.ok(html.includes(`./assets/${block.for}"`), "the notes name the bundle the page loads");
   assert.equal(block.items.length, 1);
   assert.match(block.items[0], /^优化：拖动、缩放画布时图片不再一闪一闪/);

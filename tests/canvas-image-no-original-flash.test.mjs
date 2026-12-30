@@ -13,7 +13,21 @@ test("需要预览图的图片挂上时不先用原图：先拿内存里现成�
     assert.match(bundle, /function peekCanvasPreview\(key,maxEdge=1280\)\{.*return own\?\.url\|\|other\?\.url\|\|""\}/);
 });
 
-test("视口外预留约 480 屏幕像素，内存里留 256 张预览图", () => {
+test("视口外预留约 480 屏幕像素，内存里留 256 张清晰预览（小预览不算）", () => {
     assert.match(bundle, /canvasOverscan=Math\.max\(240,Math\.min\(2400,480\/Math\.max\(oe\.k,\.05\)\)\)/);
-    assert.match(bundle, /if\(e\.size<=256\)return;/);
+    assert.match(bundle, /if\(big\.length<=256\)return;/);
+});
+
+// 用户：画布里只用预览图，双击「查看大图」才看原图
+test("画布里比预览尺寸大的图一律用预览图，打开工程后后台给所有图做小预览并一直留着", () => {
+    assert.match(image, /a=\(!r\|\|!o\|\|Math\.max\(r,o\)>lwMaxEdge\*1\.1\)&&t\.localCacheStatus!=="pending"/);
+    assert.match(bundle, /lwWarmPreviews=c\.useEffect\(\(\)=>\{const tm=setTimeout\(\(\)=>warmCanvasSmallPreviews\(B\),1200\)/);
+    const warm = bundle.slice(bundle.indexOf("function warmCanvasSmallPreviews("), bundle.indexOf("function canvasPreviewCache("));
+    assert.match(warm, /acquireCanvasPreview\(key,src,w,h,!1,320\)/);
+    assert.doesNotMatch(warm, /release/, "小预览拿了不放，一直留在内存里");
+});
+
+test("双击「查看大图」用的是原图", () => {
+    const viewer = bundle.slice(bundle.indexOf("function Bke({node:e,onClose:t})"), bundle.indexOf("lw-viewer-download"));
+    assert.match(viewer, /f=e\?\.metadata\?\.content/);
 });

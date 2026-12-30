@@ -26,7 +26,7 @@ test("preview generation stays queued and both caches stay bounded", () => {
     assert.match(bundle, /t\?canvasPreviewQueue\(\)\.pending\.unshift\(o\):canvasPreviewQueue\(\)\.pending\.push\(o\)/);
     assert.match(bundle, /Date\.now\(\)-new Date\(t\.generatedAt\|\|0\)\.getTime\(\)<6e4/);
     assert.match(bundle, /for\(;e\.active<2&&e\.pending\.length;\)/);
-    assert.match(bundle, /if\(e\.size<=256\)return/);
+    assert.match(bundle, /big=\[\.\.\.e\.entries\(\)\]\.filter\(\(\[k\]\)=>!String\(k\)\.startsWith\("sm:"\)\);if\(big\.length<=256\)return;/);
     assert.match(bundle, /setTimeout\(\(\)=>\{i\.refs===0[^}]+\},6e4\)/);
     assert.match(bundle, /t\.length>160/);
 });
