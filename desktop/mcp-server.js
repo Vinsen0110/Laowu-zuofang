@@ -8,6 +8,7 @@ const fs = require("fs");
 const crypto = require("crypto");
 
 const DEFAULT_PORT = 17321;
+const CONNECTED_FOR = 60 * 60 * 1000; // 1 小时内有过动静算「已连接」（这种连接方式 AI 工具退出时不一定会说一声）
 const MAX_BODY = 60 * 1024 * 1024; // add_image 的 base64 可能比较大
 
 const INSTRUCTIONS = [
@@ -22,6 +23,22 @@ function createMcpServer({ version, callPage, listTools, onActivity, log }) {
     let port = 0;
     let token = "";
     let clientName = "";
+    // 已连接的 AI 工具：握手时发一个会话号（Mcp-Session-Id），之后的请求带着它；关掉时会发 DELETE。
+    // 不带会话号的旧客户端按名字记。key → { name, lastSeen }
+    const sessions = new Map();
+    const seen = (key, name) => {
+        const old = sessions.get(key);
+        sessions.set(key, { name: name || old?.name || clientName, lastSeen: Date.now() });
+    };
+    const connected = () => {
+        const now = Date.now(), byName = new Map();
+        for (const [key, s] of sessions) {
+            if (now - s.lastSeen > CONNECTED_FOR) { sessions.delete(key); continue; }
+            const name = s.name || "AI 工具";
+            if ((byName.get(name) || 0) < s.lastSeen) byName.set(name, s.lastSeen);
+        }
+        return [...byName].map(([name, lastSeen]) => ({ name, lastSeen })).sort((a, b) => b.lastSeen - a.lastSeen);
+    };
 
     const reply = (res, status, body, headers = {}) => {
         const text = body == null ? "" : JSON.stringify(body);
@@ -37,12 +54,14 @@ function createMcpServer({ version, callPage, listTools, onActivity, log }) {
         return crypto.timingSafeEqual(Buffer.from(given), Buffer.from(token));
     }
 
-    async function handle(msg) {
+    async function handle(msg, session) {
         const { id, method, params } = msg || {};
         const isNotification = id === undefined || id === null;
         try {
             if (method === "initialize") {
                 clientName = String(params?.clientInfo?.name || "");
+                session.name = clientName;
+                seen(session.key(), clientName);
                 onActivity?.(clientName);
                 return { jsonrpc: "2.0", id, result: {
                     protocolVersion: params?.protocolVersion || "2025-03-26",
@@ -55,8 +74,8 @@ function createMcpServer({ version, callPage, listTools, onActivity, log }) {
             if (typeof method === "string" && method.startsWith("notifications/")) return null;
             if (method === "tools/list") return { jsonrpc: "2.0", id, result: { tools: await listTools() } };
             if (method === "tools/call") {
-                onActivity?.(clientName);
-                const result = await callPage(String(params?.name || ""), params?.arguments || {}, clientName);
+                onActivity?.(sessions.get(session.key())?.name || clientName);
+                const result = await callPage(String(params?.name || ""), params?.arguments || {}, sessions.get(session.key())?.name || clientName);
                 return { jsonrpc: "2.0", id, result };
             }
             return isNotification ? null : rpcError(id, -32601, `不支持的方法 ${method}`);
@@ -73,7 +92,11 @@ function createMcpServer({ version, callPage, listTools, onActivity, log }) {
         if (url.pathname !== "/mcp") return reply(res, 404, rpcError(null, -32000, "地址应为 /mcp"));
         if (!authorized(req, url)) return reply(res, 401, rpcError(null, -32001, "密码不对：请在老屋作坊「连接 AI 工具」里复制最新的配置"));
         if (req.method === "GET") return reply(res, 405, rpcError(null, -32000, "这里不提供事件流，请用 POST"), { Allow: "POST" });
-        if (req.method === "DELETE") return reply(res, 200, {});
+        const sid = String(req.headers["mcp-session-id"] || "");
+        if (req.method === "DELETE") {
+            if (sid && sessions.delete(sid)) onActivity?.("");
+            return reply(res, 200, {});
+        }
         if (req.method !== "POST") return reply(res, 405, rpcError(null, -32000, "只接受 POST"), { Allow: "POST" });
 
         let size = 0;
@@ -87,12 +110,23 @@ function createMcpServer({ version, callPage, listTools, onActivity, log }) {
             let body;
             try { body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "null"); }
             catch { return reply(res, 400, rpcError(null, -32700, "JSON 格式不对")); }
-            if (Array.isArray(body)) {
-                const out = (await Promise.all(body.map(handle))).filter(Boolean);
-                return out.length ? reply(res, 200, out) : reply(res, 202, null);
+            // 握手时发新的会话号；之后带会话号的请求刷新「最近动静」
+            const msgs = Array.isArray(body) ? body : [body];
+            const isInit = msgs.some((m) => m && m.method === "initialize");
+            const session = { id: isInit ? crypto.randomUUID() : sid, name: "" };
+            session.key = () => session.id || `name:${clientName}`;
+            if (!isInit) {
+                const before = sessions.has(session.key());
+                seen(session.key());
+                if (!before) onActivity?.(clientName);
             }
-            const out = await handle(body);
-            return out ? reply(res, 200, out) : reply(res, 202, null);
+            const headers = session.id ? { "Mcp-Session-Id": session.id } : {};
+            if (Array.isArray(body)) {
+                const out = (await Promise.all(body.map((m) => handle(m, session)))).filter(Boolean);
+                return out.length ? reply(res, 200, out, headers) : reply(res, 202, null, headers);
+            }
+            const out = await handle(body, session);
+            return out ? reply(res, 200, out, headers) : reply(res, 202, null, headers);
         });
     }
 
@@ -121,13 +155,14 @@ function createMcpServer({ version, callPage, listTools, onActivity, log }) {
         server.closeAllConnections?.();
         server = null;
         port = 0;
+        sessions.clear();
     }
 
     return {
         start,
         stop,
         setToken: (t) => { token = t; },
-        status: () => ({ running: Boolean(server), port, client: clientName }),
+        status: () => ({ running: Boolean(server), port, client: clientName, clients: connected() }),
     };
 }
 

@@ -553,14 +553,24 @@ const mcpServer = createMcpServer({
     onActivity: () => sendMcpState(),
     log: (level, ...a) => updateLog(level === "error" ? "warn" : level, "[mcp]", ...a),
 });
+const mcpFriendly = (n) => (/codex/i.test(n) ? "Codex" : /claude/i.test(n) ? "Claude Code" : /cursor/i.test(n) ? "Cursor" : n || "AI 工具");
+// clients：1 小时内连过的 AI 工具（名字 + 最近一次动静），设置窗口和画布右上角都显示「已连接 …」
 function mcpState() {
     const c = loadMcpConfig(), st = mcpServer.status();
-    const friendly = (n) => (/codex/i.test(n) ? "Codex" : /claude/i.test(n) ? "Claude Code" : /cursor/i.test(n) ? "Cursor" : n || "");
-    return { enabled: c.enabled, running: st.running, client: friendly(st.client), error: mcpError, url: st.running ? `http://127.0.0.1:${st.port}/mcp?token=${c.token}` : "" };
+    const clients = st.running ? st.clients.map((x) => ({ name: mcpFriendly(x.name), lastSeen: x.lastSeen })) : [];
+    return { enabled: c.enabled, running: st.running, client: st.client ? mcpFriendly(st.client) : "", clients, error: mcpError, url: st.running ? `http://127.0.0.1:${st.port}/mcp?token=${c.token}` : "" };
+}
+// 给网页的那份不带地址和密码
+function mcpPageState() {
+    const st = mcpState();
+    return { enabled: st.enabled, running: st.running, clients: st.clients };
 }
 function sendMcpState() {
     if (mcpWindow && !mcpWindow.isDestroyed()) mcpWindow.webContents.send("lw-mcp-state", mcpState());
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("lw-mcp-page-state", mcpPageState());
 }
+// 超过 1 小时没动静的要从「已连接」里去掉，每分钟刷新一次
+setInterval(() => { if (mcpServer.status().running) sendMcpState(); }, 60 * 1000);
 async function applyMcp() {
     const c = loadMcpConfig();
     mcpError = "";
@@ -575,6 +585,7 @@ async function applyMcp() {
     return mcpState();
 }
 ipcMain.handle("lw-mcp-get", () => mcpState());
+ipcMain.handle("lw-mcp-page-get", () => mcpPageState());
 ipcMain.handle("lw-mcp-set-enabled", async (_e, on) => { loadMcpConfig().enabled = Boolean(on); saveMcpConfig(); const st = await applyMcp(); sendMcpState(); return st; });
 ipcMain.handle("lw-mcp-regenerate", async () => { loadMcpConfig().token = require("crypto").randomBytes(18).toString("base64url"); saveMcpConfig(); mcpServer.setToken(mcpConfig.token); return mcpState(); });
 ipcMain.handle("lw-mcp-copy", (_e, text) => { clipboard.writeText(String(text || "")); return true; });
