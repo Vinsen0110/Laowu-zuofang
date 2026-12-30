@@ -216,80 +216,170 @@ function showAbout() {
 }
 
 // ---------- 软件更新 ----------
-// Windows：后台下载，下完问要不要重启安装。
-// Mac：没有签名的软件苹果不让自己替换，所以只提示，点「下载」用浏览器下新的 dmg。
+// 两边流程一样：弹「发现新版本 → 更新」→ 弹进度窗口下载 → 弹「立即重启」。
+// Windows 用 electron-updater 下载安装；Mac 没签名不能用它替换，用 mac-updater.js 自己换。
+
+// 软件在后台时提醒一下：Mac 程序坞图标跳一下，Windows 任务栏闪一下
+function getAttention() {
+    if (!mainWindow) return;
+    if (isMac) app.dock.bounce("informational");
+    else mainWindow.flashFrame(true);
+}
+
+async function askToUpdate(info, detail, okLabel = "更新") {
+    getAttention();
+    const { response } = await dialog.showMessageBox(mainWindow, {
+        type: "info",
+        title: "发现新版本",
+        message: `老屋作坊有新版本 ${info.version}`,
+        detail,
+        buttons: [okLabel, "以后再说"],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+    });
+    return response === 0;
+}
+
+async function askToRestart(info) {
+    getAttention();
+    const { response } = await dialog.showMessageBox(mainWindow, {
+        type: "info",
+        title: "新版本已下载好",
+        message: `老屋作坊 ${info.version} 已下载好`,
+        detail: "点「立即重启」换成新版本。",
+        buttons: ["立即重启", "以后再说"],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+    });
+    return response === 0;
+}
+
+// 下载进度小窗口。关掉它只是藏起来，下载照常进行（程序坞 / 任务栏图标上还有进度条）。
+function openProgressWindow(version) {
+    const win = new BrowserWindow({
+        parent: mainWindow || undefined,
+        width: 300,
+        height: 250,
+        resizable: false,
+        minimizable: false,
+        maximizable: false,
+        fullscreenable: false,
+        title: "正在更新老屋作坊",
+        backgroundColor: "#ffffff",
+        show: false,
+        webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    });
+    win.setMenuBarVisibility(false);
+    let done = false;
+    win.on("close", (event) => {
+        if (done) return;
+        event.preventDefault();
+        win.hide();
+    });
+    let kitty = "";
+    try {
+        kitty = "data:image/png;base64," + fs.readFileSync(path.join(__dirname, "kitty-112.png")).toString("base64");
+    } catch {}
+    // 样式 C：圆环进度包着小猫（用户 12-30 选的）
+    const html = `<!doctype html><meta charset="utf-8"><title>正在更新老屋作坊</title>
+<style>html,body{height:100%}body{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#1f1f1f;background:#fff;user-select:none}
+.ring{width:110px;height:110px;position:relative;margin-bottom:12px}.ring svg{transform:rotate(-90deg)}
+.ring img{position:absolute;left:27px;top:27px;width:56px;height:56px;border-radius:12px}
+#arc{transition:stroke-dashoffset .25s}h3{margin:0;font-size:14px;font-weight:600}
+p{margin:5px 0 0;font-size:12px;color:#8a8780;font-variant-numeric:tabular-nums}</style>
+<div class="ring"><svg width="110" height="110"><circle cx="55" cy="55" r="48" stroke="#eee" stroke-width="8" fill="none"/>
+<circle id="arc" cx="55" cy="55" r="48" stroke="#e0a040" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="301.6" stroke-dashoffset="301.6"/></svg>
+${kitty ? `<img src="${kitty}" alt="">` : ""}</div>
+<h3>正在更新到 ${version}</h3><p id="text">准备下载…</p>
+<script>function setProgress(pct,text){document.getElementById("arc").style.strokeDashoffset=301.6*(1-pct/100);document.getElementById("text").textContent=text}</script>`;
+    win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
+    win.once("ready-to-show", () => win.show());
+    const mb = (bytes) => (bytes / 1048576).toFixed(0);
+    return {
+        update(ratio, transferred, total) {
+            const pct = Math.max(0, Math.min(100, Math.round(ratio * 100)));
+            if (mainWindow) mainWindow.setProgressBar(ratio);
+            const text = total ? `${pct}%（${mb(transferred)} / ${mb(total)} MB）` : `${pct}%`;
+            if (!win.isDestroyed()) win.webContents.executeJavaScript(`setProgress(${pct}, ${JSON.stringify(text)})`).catch(() => {});
+        },
+        close() {
+            done = true;
+            if (mainWindow) mainWindow.setProgressBar(-1);
+            if (!win.isDestroyed()) win.destroy();
+        },
+    };
+}
+
 let updater = null;
+let updating = false;
 function getUpdater() {
     if (updater) return updater;
     const { autoUpdater } = require("electron-updater");
     autoUpdater.setFeedURL({ provider: "generic", url: UPDATE_URL });
-    autoUpdater.autoDownload = !isMac;
-    autoUpdater.autoInstallOnAppQuit = !isMac;
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = !isMac; // Windows 下好了点「以后再说」的，退出时装
     autoUpdater.on("update-available", (info) => {
-        if (isMac) macUpdate(info); // Windows 等下载完再问
-    });
-    autoUpdater.on("update-downloaded", async (info) => {
-        const { response } = await dialog.showMessageBox(mainWindow, {
-            type: "info",
-            title: "新版本已下载好",
-            message: `老屋作坊 ${info.version} 已下载好`,
-            detail: "现在重启就会装上新版本。",
-            buttons: ["立即重启", "下次打开再装"],
-            defaultId: 0,
-            cancelId: 1,
-        });
-        if (response === 0) autoUpdater.quitAndInstall();
+        if (isMac) macUpdate(info);
+        else winUpdate(info);
     });
     updater = autoUpdater;
     return updater;
 }
 
+// Windows：electron-updater 下载，下完 quitAndInstall
+async function winUpdate(info) {
+    if (updating) return;
+    if (!(await askToUpdate(info, "点「更新」开始下载，下好后重启就是新版本。"))) return;
+    updating = true;
+    const progress = openProgressWindow(info.version);
+    const onProgress = (p) => progress.update((p.percent || 0) / 100, p.transferred, p.total);
+    updater.on("download-progress", onProgress);
+    try {
+        await updater.downloadUpdate();
+        progress.close();
+        if (await askToRestart(info)) updater.quitAndInstall();
+        else updating = false;
+    } catch (error) {
+        progress.close();
+        updating = false;
+        dialog.showMessageBox(mainWindow, { type: "warning", message: "更新没下载成功", detail: "请稍后在菜单「帮助 → 检查更新…」里再试" });
+    } finally {
+        updater.removeListener("download-progress", onProgress);
+    }
+}
+
 // Mac：拖进了「应用程序」的，下载后自己替换重开；在 dmg 里直接开的换不了，改用浏览器下 dmg
-let macUpdating = false;
 async function macUpdate(info) {
-    if (macUpdating) return;
+    if (updating) return;
     const macUpdater = require("./mac-updater");
     const inPlace = macUpdater.canReplaceInPlace();
-    const { response } = await dialog.showMessageBox(mainWindow, {
-        type: "info",
-        title: "发现新版本",
-        message: `老屋作坊有新版本 ${info.version}`,
-        detail: inPlace
-            ? "点「更新」会在后台下载，下好后软件自动重启成新版本。"
+    const ok = await askToUpdate(
+        info,
+        inPlace
+            ? "点「更新」开始下载，下好后软件自动重启成新版本。"
             : "现在的老屋作坊不在「应用程序」文件夹里，没法自动更新。点「下载」后打开安装包，把老屋作坊拖进「应用程序」。",
-        buttons: [inPlace ? "更新" : "下载", "以后再说"],
-        defaultId: 0,
-        cancelId: 1,
-        noLink: true,
-    });
-    if (response !== 0) return;
+        inPlace ? "更新" : "下载",
+    );
+    if (!ok) return;
     if (!inPlace) {
         const dmg = macUpdater.pickFile(info, ".dmg");
         if (dmg) shell.openExternal(new URL(dmg.url, UPDATE_URL).toString());
         return;
     }
-    macUpdating = true;
+    updating = true;
+    const progress = openProgressWindow(info.version);
     try {
-        const newApp = await macUpdater.prepareUpdate(info, UPDATE_URL, (ratio) => {
-            if (mainWindow) mainWindow.setProgressBar(ratio);
-        });
-        if (mainWindow) mainWindow.setProgressBar(-1);
-        const { response: restart } = await dialog.showMessageBox(mainWindow, {
-            type: "info",
-            title: "新版本已下载好",
-            message: `老屋作坊 ${info.version} 已下载好`,
-            detail: "点「立即重启」换成新版本。",
-            buttons: ["立即重启", "以后再说"],
-            defaultId: 0,
-            cancelId: 1,
-            noLink: true,
-        });
-        if (restart === 0) macUpdater.installOnQuit(newApp);
-        else macUpdating = false;
+        const newApp = await macUpdater.prepareUpdate(info, UPDATE_URL, (ratio, transferred, total) => progress.update(ratio, transferred, total));
+        progress.close();
+        if (await askToRestart(info)) macUpdater.installOnQuit(newApp);
+        else updating = false;
     } catch (error) {
-        macUpdating = false;
-        if (mainWindow) mainWindow.setProgressBar(-1);
-        dialog.showMessageBox(mainWindow, { type: "warning", message: "更新没下载成功", detail: "请稍后在菜单「检查更新…」里再试" });
+        progress.close();
+        updating = false;
+        dialog.showMessageBox(mainWindow, { type: "warning", message: "更新没下载成功", detail: "请稍后在菜单「老屋作坊 → 检查更新…」里再试" });
     }
 }
 

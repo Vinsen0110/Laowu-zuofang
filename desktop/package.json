@@ -1,7 +1,7 @@
 {
   "name": "laowu-zuofang-desktop",
   "productName": "老屋作坊",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "老屋作坊桌面版",
   "author": "老屋作坊",
   "private": true,
@@ -30,7 +30,8 @@
       "main.js",
       "preload.js",
       "mac-updater.js",
-      "package.json"
+      "package.json",
+      "kitty-112.png"
     ],
     "publish": [
       {
