@@ -1,0 +1,50 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
+
+test("登录页、快速登录、欢迎页都有「下载电脑客户端」按钮，首页在 account-ui 之前加载脚本", async () => {
+    const ui = await read("account-ui.js");
+    assert.equal((ui.match(/data-lw-dl>/g) || []).length, 3);
+    const html = await read("index.html");
+    const dl = html.indexOf("desktop-download.js?v=");
+    assert.ok(dl > 0 && dl < html.indexOf("account-ui.js?v="));
+});
+
+// 跑一遍脚本，看它往页面里加了什么样式
+function run(env) {
+    const styles = [];
+    const context = {
+        navigator: { userAgent: env.ua },
+        window: env.desktop ? { lwDesktop: {} } : {},
+        document: {
+            createElement: () => ({}),
+            head: { appendChild: (el) => styles.push(el.textContent) },
+            addEventListener() {},
+            documentElement: { classList: { toggle() {} } },
+        },
+        fetch: () => Promise.reject(new Error("no")),
+    };
+    vm.runInNewContext(env.src, context);
+    return styles.join("\n");
+}
+
+test("桌面版和手机上把按钮藏起来；浏览器里有按钮样式", async () => {
+    const src = await read("desktop-download.js");
+    const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131 Safari/537.36";
+    // 12-30 第一版在桌面版里直接 return，连隐藏样式也没加，按钮变成没样式的大图标
+    assert.match(run({ src, ua: mac, desktop: true }), /\[data-lw-dl\]\{display:none!important\}/);
+    assert.match(run({ src, ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile", desktop: false }), /display:none!important/);
+    const browser = run({ src, ua: mac, desktop: false });
+    assert.match(browser, /\.lw-gate-dl\{/);
+    assert.doesNotMatch(browser, /\[data-lw-dl\]\{display:none/);
+});
+
+test("安装包地址从 /desktop/latest*.yml 读，不写死版本号", async () => {
+    const src = await read("desktop-download.js");
+    assert.match(src, /readFeed\("latest-mac\.yml"\)/);
+    assert.match(src, /readFeed\("latest\.yml"\)/);
+    assert.doesNotMatch(src, /LaowuZuofang-\d/);
+});

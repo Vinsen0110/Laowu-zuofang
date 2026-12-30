@@ -30,7 +30,8 @@
       "main.js",
       "preload.js",
       "mac-updater.js",
-      "package.json"
+      "package.json",
+      "kitty-112.png"
     ],
     "publish": [
       {

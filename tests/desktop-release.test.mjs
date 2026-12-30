@@ -63,8 +63,11 @@ test("桌面版：只打开自己网站、更新地址指向 /desktop/", async (
     assert.match(main, /\/desktop\//);
     assert.equal(pkg.build.publish[0].url, "https://www.vinsen.top/desktop/");
     assert.equal(pkg.build.appId, "top.vinsen.laowu");
-    // Mac 没签名不能自己替换，只提示下载
-    assert.match(main, /autoDownload = !isMac/);
+    // 两边都先问再下载，下载时弹进度窗口；Mac 用自己的替换（没签名不能用 electron-updater 的）
+    assert.match(main, /autoDownload = false/);
+    assert.match(main, /openProgressWindow\(info\.version\)/);
+    assert.match(main, /macUpdater\.installOnQuit/);
+    assert.match(main, /updater\.quitAndInstall\(\)/);
     // 网页的 beforeunload 在 Electron 里会让窗口关不掉，要自己弹框问
     assert.match(main, /will-prevent-unload/);
 });

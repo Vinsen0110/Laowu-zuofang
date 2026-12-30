@@ -45,7 +45,7 @@ async function download(url, dest, expectedSha512, onProgress) {
         body.on("data", (chunk) => {
             hash.update(chunk);
             received += chunk.length;
-            if (total) onProgress(received / total);
+            if (total) onProgress(received / total, received, total);
         });
         body.on("error", reject);
         out.on("error", reject);

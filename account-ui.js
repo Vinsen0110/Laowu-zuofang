@@ -1112,6 +1112,7 @@ button.lw-gate-face:hover{transform:scale(1.04)}
         <button type="button" class="lw-gate-other" data-act="use-other">使用其他账号</button>
         <button type="button" class="lw-acct-linkbtn lw-gate-forget" data-act="forget-account">在这台设备上移除这个账号</button>
         <p class="lw-gate-foot">还没有算力？<a href="${BUY_URL}" target="_blank" rel="noopener noreferrer">购买兑换码</a>，登录后在右上角充值</p>
+        <div class="lw-gate-dl-wrap"><button type="button" class="lw-gate-dl" data-lw-dl><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 13h10"/></svg>下载电脑客户端</button></div>
         </div></div></div>`;
     }
     if (user && gate) {
@@ -1132,12 +1133,14 @@ button.lw-gate-face:hover{transform:scale(1.04)}
           </div>
           ${projectError ? `<div class="lw-acct-msg is-error" role="alert">${esc(projectError)}</div>` : ""}
           <div class="lw-gate-links">${isAdmin ? `<a href="/admin.html" target="_blank" rel="noopener">管理后台 ↗</a>` : ""}<button type="button" class="lw-acct-linkbtn" data-act="logout">退出登录</button></div>
+          <div class="lw-gate-dl-wrap"><button type="button" class="lw-gate-dl" data-lw-dl><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 13h10"/></svg>下载电脑客户端</button></div>
         </div>`;
     }
     if (!user) {
       return `<h2 class="lw-entry-title">${mode === "register" ? "创建账号" : mode === "reset" ? "找回密码" : "欢迎回来"}</h2>
         <p class="lw-entry-sub">${mode === "reset" ? "输入注册时用的邮箱，收到验证码后设置新密码" : mode === "register" ? "用邮箱注册，建议使用 QQ / 163 邮箱接收验证码" : "登录后继续你的画布工程"}</p>${guestView()}
-        <p class="lw-gate-foot">还没有算力？<a href="${BUY_URL}" target="_blank" rel="noopener noreferrer">购买兑换码</a>，登录后在右上角充值</p>`;
+        <p class="lw-gate-foot">还没有算力？<a href="${BUY_URL}" target="_blank" rel="noopener noreferrer">购买兑换码</a>，登录后在右上角充值</p>
+        <div class="lw-gate-dl-wrap"><button type="button" class="lw-gate-dl" data-lw-dl><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v7.5m0 0L5 7m3 3l3-3M3 13h10"/></svg>下载电脑客户端</button></div>`;
     }
     return `<div class="lw-entry-user">
         <span class="lw-acct-avatar" aria-hidden="true">${avatarImg()}</span>
