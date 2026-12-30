@@ -11,6 +11,8 @@ const host = process.env.HOST || "127.0.0.1";
 // Behind Caddy on the server: trust its X-Forwarded-* headers for the public URL.
 const trustProxy = process.env.TRUST_PROXY === "1";
 const port = Number(process.env.PORT || 4173);
+// 桌面版安装包和更新文件放在代码目录外面（git 不管），默认是代码目录旁边的 laowu-desktop。
+const desktopDir = resolve(process.env.LW_DESKTOP_DIR || resolve(root, "..", "laowu-desktop"));
 
 const mimeTypes = {
     ".css": "text/css; charset=utf-8",
@@ -174,6 +176,60 @@ async function serveAccountApi(request, response, requestUrl) {
     await pipeline(Readable.fromWeb(webResponse.body), response);
 }
 
+// /desktop/ 下是桌面版的安装包和 latest*.yml（软件靠它检查更新）。支持断点续传。
+async function serveDesktopRelease(request, response, requestUrl) {
+    let name;
+    try {
+        name = decodeURIComponent(requestUrl.pathname.slice("/desktop/".length));
+    } catch {
+        sendJson(response, 400, "Invalid URL");
+        return;
+    }
+    if (!/^[\w.-]+\.(?:dmg|zip|exe|yml|blockmap)$/.test(name)) {
+        sendJson(response, 404, "Not found");
+        return;
+    }
+    const filePath = resolve(desktopDir, name);
+    let info;
+    try {
+        info = await fs.stat(filePath);
+        if (!info.isFile()) throw new Error("Not a file");
+    } catch {
+        sendJson(response, 404, "Not found");
+        return;
+    }
+    const headers = {
+        "Accept-Ranges": "bytes",
+        // yml 一定要拿最新的，安装包名字带版本号可以缓存
+        "Cache-Control": name.endsWith(".yml") ? "no-store" : "public, max-age=86400",
+        "Content-Type": name.endsWith(".yml") ? "text/yaml; charset=utf-8" : "application/octet-stream",
+    };
+    if (!name.endsWith(".yml")) headers["Content-Disposition"] = `attachment; filename="${name}"`;
+    const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range || "");
+    let start = 0;
+    let end = info.size - 1;
+    let status = 200;
+    if (range && (range[1] || range[2])) {
+        if (range[1]) {
+            start = Number(range[1]);
+            if (range[2]) end = Math.min(Number(range[2]), end);
+        } else {
+            start = Math.max(0, info.size - Number(range[2]));
+        }
+        if (start > end) {
+            response.writeHead(416, { "Content-Range": `bytes */${info.size}` });
+            response.end();
+            return;
+        }
+        status = 206;
+        headers["Content-Range"] = `bytes ${start}-${end}/${info.size}`;
+    }
+    headers["Content-Length"] = end - start + 1;
+    response.writeHead(status, headers);
+    if (request.method === "HEAD") response.end();
+    else await pipeline(createReadStream(filePath, { start, end }), response);
+}
+
 async function serveStatic(request, response, requestUrl) {
     let pathname;
     try {
@@ -184,7 +240,7 @@ async function serveStatic(request, response, requestUrl) {
     }
 
     const relativePath = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
-    if (/^(?:\.|node_modules\/|tests\/|deploy\/|account\/(?!describe\.js$)|account$|api(?:\/|$)|docs(?:\/|$)|local-preview-server\.mjs$|package(?:-lock)?\.json$|[^/]*\.md$|\.local-data)/.test(relativePath) || relativePath.includes("/.")) {
+    if (/^(?:\.|node_modules\/|tests\/|deploy\/|desktop(?:\/|$)|account\/(?!describe\.js$)|account$|api(?:\/|$)|docs(?:\/|$)|local-preview-server\.mjs$|package(?:-lock)?\.json$|[^/]*\.md$|\.local-data)/.test(relativePath) || relativePath.includes("/.")) {
         sendJson(response, 404, "Not found");
         return;
     }
@@ -241,6 +297,8 @@ const server = createServer(async (request, response) => {
             await proxyApiMartVideo(request, response, requestUrl);
         } else if (requestUrl.pathname === "/api/apimart-audio") {
             await proxyApiMartAudio(response, requestUrl);
+        } else if (requestUrl.pathname.startsWith("/desktop/")) {
+            await serveDesktopRelease(request, response, requestUrl);
         } else {
             await serveStatic(request, response, requestUrl);
         }
