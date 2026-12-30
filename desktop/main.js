@@ -96,6 +96,8 @@ function createWindow() {
         },
     });
     if (state.maximized) mainWindow.maximize();
+    // Windows 窗口顶上那排「编辑 显示 窗口 帮助」用户不要（12-30）：藏起来，按 Alt 也不出来；菜单还挂着，Ctrl+R 等快捷键照样能用
+    if (!isMac) mainWindow.setMenuBarVisibility(false);
     // 等网页说画布出来了再显示，免得先闪一下过渡页；网页卡住的话 5 秒后也显示
     const showOnce = () => {
         if (mainWindow && !mainWindow.isVisible()) mainWindow.show();
