@@ -1,6 +1,6 @@
 // 老屋作坊桌面版：一个壳，窗口里直接打开线上网站。
 // 网页上线就生效；只有壳本身改了才需要走下面的软件更新。
-const { app, BrowserWindow, Menu, shell, dialog, session, ipcMain, screen, clipboard } = require("electron");
+const { app, BrowserWindow, Menu, shell, dialog, session, ipcMain, screen, clipboard, net } = require("electron");
 const path = require("path");
 const fs = require("fs");
 
@@ -350,6 +350,31 @@ ${kitty ? `<img src="${kitty}" alt="">` : ""}</div>
     };
 }
 
+// 检查更新的过程和出错原因写进 用户数据文件夹/update.log（12-30：Windows 一直没来查更新，又看不到为什么）
+function updateLog(level, ...parts) {
+    try {
+        const file = path.join(app.getPath("userData"), "update.log");
+        if (fs.existsSync(file) && fs.statSync(file).size > 200 * 1024) fs.writeFileSync(file, "");
+        const text = parts.map((x) => (x instanceof Error ? x.stack || x.message : typeof x === "string" ? x : JSON.stringify(x))).join(" ");
+        fs.appendFileSync(file, `${new Date().toISOString()} [${level}] v${app.getVersion()} ${process.platform}-${process.arch} ${text}\n`);
+        if (level === "error") reportUpdateError(text);
+    } catch {}
+}
+
+// 出错也报给服务器（服务器日志 grep desktop-update），同一条 10 分钟内只报一次；没登录的报不上，不要紧
+const reportedAt = new Map();
+function reportUpdateError(text) {
+    const key = text.slice(0, 120);
+    if (Date.now() - (reportedAt.get(key) || 0) < 10 * 60 * 1000) return;
+    reportedAt.set(key, Date.now());
+    net.fetch(`${SITE_ORIGIN}/api/account/client-log`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "desktop-update", version: app.getVersion(), platform: `${process.platform}-${process.arch}`, message: text.slice(0, 600) }),
+        credentials: "include",
+    }).catch(() => {});
+}
+
 // 软件正在退出：进度窗口不再把「关闭」变成「藏起来」
 let appQuitting = false;
 app.on("before-quit", () => {
@@ -361,6 +386,13 @@ let updating = false;
 function getUpdater() {
     if (updater) return updater;
     const { autoUpdater } = require("electron-updater");
+    autoUpdater.logger = {
+        info: (...a) => updateLog("info", ...a),
+        warn: (...a) => updateLog("warn", ...a),
+        error: (...a) => updateLog("error", ...a),
+        debug: () => {},
+    };
+    autoUpdater.on("error", (error) => updateLog("error", "updater error", error));
     autoUpdater.setFeedURL({ provider: "generic", url: UPDATE_URL });
     autoUpdater.autoDownload = false;
     autoUpdater.autoInstallOnAppQuit = !isMac; // Windows 下好了点「以后再说」的，退出时装
@@ -438,6 +470,7 @@ async function checkForUpdates(manual) {
             dialog.showMessageBox(mainWindow, { type: "info", message: "已经是最新版本", detail: `当前版本 ${app.getVersion()}` });
         }
     } catch (error) {
+        updateLog("error", manual ? "手动检查失败" : "自动检查失败", error);
         if (manual) dialog.showMessageBox(mainWindow, { type: "warning", message: "检查更新失败", detail: "请稍后再试" });
     }
 }
@@ -448,7 +481,16 @@ app.whenReady().then(() => {
     setupPermissions();
     buildMenu();
     createWindow();
-    setTimeout(() => checkForUpdates(false), 5000);
+    // 以前只在刚打开时查一次，开着不关的用户永远收不到更新（12-30）
+    let lastCheck = 0;
+    const autoCheck = () => {
+        if (updating || Date.now() - lastCheck < 10 * 60 * 1000) return;
+        lastCheck = Date.now();
+        checkForUpdates(false);
+    };
+    setTimeout(autoCheck, 5000);
+    setInterval(autoCheck, 30 * 60 * 1000);
+    app.on("browser-window-focus", autoCheck);
     app.on("activate", () => {
         if (!mainWindow) createWindow();
     });

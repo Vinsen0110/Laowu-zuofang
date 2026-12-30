@@ -51,3 +51,11 @@ test("安装包地址从 /desktop/latest*.yml 读，不写死版本号", async (
     assert.match(src, /readFeed\("latest\.yml"\)/);
     assert.doesNotMatch(src, /LaowuZuofang-\d/);
 });
+
+// 12-30：1.0.2–1.0.4 打包漏了 electron-updater 的依赖，自己收不到更新，网页里提示它们手动装一次
+test("坏掉的客户端版本（1.0.2–1.0.4）在网页里提示手动更新，新版本不提示", async () => {
+    const src = await read("desktop-download.js");
+    assert.match(src, /var BROKEN_DESKTOP = \["1\.0\.2", "1\.0\.3", "1\.0\.4"\];/);
+    assert.match(src, /客户端需要手动更新一次/);
+    assert.match(src, /bar\.querySelector\("\.go"\)\.addEventListener\("click", open\)/);
+});
