@@ -114,10 +114,13 @@
                 return;
             }
             options.sort(function (a, b) { return (b.kind === kind) - (a.kind === kind); });
+            // 12-30 起不做 Intel 芯片的 Mac 版：Intel Mac 上不推荐苹果芯片的包（装不上），说清楚用网页版
+            var noIntel = kind === "mac-x64" && !options.some(function (o) { return o.kind === "mac-x64"; });
             var version = (/-(\d+\.\d+\.\d+)-/.exec(options[0].file.url) || [])[1] || "";
             var mb = function (size) { return size ? Math.round(size / 1048576) + " MB" : ""; };
             card.innerHTML = '<h3>下载老屋作坊客户端</h3>' +
-                '<p class="lw-dl-sub">' + (kind === "other" ? "选择你的电脑系统" : "检测到你用的是 " + esc(WHO[kind])) + (version ? " · 版本 " + esc(version) : "") + "</p>" +
+                (noIntel ? '<p class="lw-dl-sub">检测到你用的是 Mac（Intel 芯片）。老屋作坊客户端只支持苹果芯片的 Mac 和 Windows，Intel 芯片的 Mac 请继续用网页版。</p>'
+                    : '<p class="lw-dl-sub">' + (kind === "other" ? "选择你的电脑系统" : "检测到你用的是 " + esc(WHO[kind])) + (version ? " · 版本 " + esc(version) : "") + "</p>") +
                 options.map(function (o) {
                     var rec = o.kind === kind;
                     return '<a class="lw-dl-opt' + (rec ? " is-rec" : "") + '" href="/desktop/' + encodeURIComponent(o.file.url) + '" download>' +

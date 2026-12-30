@@ -59,3 +59,12 @@ test("坏掉的客户端版本（1.0.2–1.0.4）在网页里提示手动更新�
     assert.match(src, /客户端需要手动更新一次/);
     assert.match(src, /bar\.querySelector\("\.go"\)\.addEventListener\("click", open\)/);
 });
+
+// 12-30 用户：不要 Intel 芯片的 Mac 版
+test("Mac 只打苹果芯片；Intel Mac 点下载时说明用网页版，不推荐装不上的包", async () => {
+    const pkg = JSON.parse(await read("desktop/package.json"));
+    for (const t of pkg.build.mac.target) assert.deepEqual(t.arch, ["arm64"]);
+    const src = await read("desktop-download.js");
+    assert.match(src, /var noIntel = kind === "mac-x64" && !options\.some/);
+    assert.match(src, /Intel 芯片的 Mac 请继续用网页版/);
+});
