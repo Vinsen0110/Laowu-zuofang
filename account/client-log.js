@@ -10,7 +10,8 @@ const PER_HOUR = 30;
 // "storage-write" / "image-cache": a picture or video that could not be kept in browser storage.
 // "doodle-blank" / "doodle-blank-retry": the 涂鸦 editor canvas came out empty (canvas-doodle.js).
 // "crash": the page's error screen caught a render error (canvas-health.js, with what the user last clicked).
-const KINDS = new Set(["error", "rejection", "memory", "unclean-exit", "stall", "video-download", "storage-write", "image-cache", "doodle-blank", "doodle-blank-retry", "crash"]);
+// "desktop-update": 桌面版检查 / 下载更新出错（desktop/main.js，12-30 Windows 一直没收到更新又看不到原因）。
+const KINDS = new Set(["error", "rejection", "memory", "unclean-exit", "stall", "video-download", "storage-write", "image-cache", "doodle-blank", "doodle-blank-retry", "crash", "desktop-update"]);
 const recent = new Map();
 
 // Keeps only plain short values: no nested objects beyond one level, strings cut to 600 chars.

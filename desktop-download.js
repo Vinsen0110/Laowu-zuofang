@@ -4,16 +4,19 @@
 (function () {
     "use strict";
     var ua = navigator.userAgent || "";
-    var hidden = Boolean(window.lwDesktop) || /iPhone|iPad|iPod|Android|Mobile/i.test(ua);
-    if (hidden) {
-        // 客户端 / 手机：只加一条把按钮藏起来的样式（按钮写在 account-ui.js 的模板里）
+    var inDesktop = Boolean(window.lwDesktop);
+    if (inDesktop || /iPhone|iPad|iPod|Android|Mobile/i.test(ua)) {
+        // 客户端 / 手机：把按钮藏起来（按钮写在 account-ui.js 的模板里）
         var hide = document.createElement("style");
         hide.textContent = "[data-lw-dl]{display:none!important}";
         document.head.appendChild(hide);
-        return;
+        if (!inDesktop) return;
     }
 
     var css = "" +
+        ".lw-dl-banner{position:fixed;left:50%;top:72px;transform:translateX(-50%);z-index:2147482500;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 32px);padding:10px 12px 10px 16px;border-radius:12px;background:#16181d;color:#fff;box-shadow:0 12px 32px rgba(0,0,0,.25);font:13px/1.5 var(--lw-font-ui,-apple-system,BlinkMacSystemFont,\"PingFang SC\",\"Microsoft YaHei\",sans-serif)}" +
+        ".lw-dl-banner b{font-weight:600}.lw-dl-banner button{border:0;border-radius:8px;font:inherit;cursor:pointer;white-space:nowrap}" +
+        ".lw-dl-banner .go{padding:6px 12px;background:#e0a040;color:#16181d;font-weight:600}.lw-dl-banner .x{padding:4px 8px;background:none;color:#aaa}" +
         ".lw-gate-dl{display:inline-flex;align-items:center;gap:6px;margin:14px auto 0;padding:7px 14px;border:1px solid var(--g-line,#e6e7eb);border-radius:999px;background:transparent;color:var(--g-ink,#16181d);font:inherit;font-size:12.5px;cursor:pointer;transition:background .15s,border-color .15s}" +
         ".lw-gate-dl:hover{background:rgba(127,127,127,.08);border-color:#cfd2d8}" +
         ".lw-gate-dl svg{width:14px;height:14px}" +
@@ -123,6 +126,34 @@
                 '<p class="lw-dl-tip">装好后软件会自动更新，不用再来下载。<br>第一次打开如果被系统拦住：Mac 右键软件选「打开」；Windows 点「更多信息 → 仍要运行」。</p>' +
                 '<button type="button" class="lw-dl-close">关闭</button>';
         });
+    }
+
+    // 12-30：1.0.2–1.0.4 打包时漏了自动更新要用的零件，这几个版本自己收不到更新。客户端里显示的就是网站，
+    // 所以在页面上提示它们手动装一次新版（装好后自动更新就恢复了，账号不用重新登录）。
+    var BROKEN_DESKTOP = ["1.0.2", "1.0.3", "1.0.4"];
+    function showDesktopUpdateBanner() {
+        if (document.querySelector(".lw-dl-banner")) return;
+        try { if (sessionStorage.getItem("lw-dl-banner-off")) return; } catch (e) {}
+        var bar = document.createElement("div");
+        bar.className = "lw-dl-banner";
+        bar.innerHTML = "<span><b>客户端需要手动更新一次</b>：当前版本收不到自动更新，下载新版装上后就恢复了，账号不用重新登录</span><button type=\"button\" class=\"go\">下载新版</button><button type=\"button\" class=\"x\" aria-label=\"关闭\">✕</button>";
+        bar.querySelector(".go").addEventListener("click", open);
+        bar.querySelector(".x").addEventListener("click", function () {
+            bar.remove();
+            try { sessionStorage.setItem("lw-dl-banner-off", "1"); } catch (e) {}
+        });
+        document.body.appendChild(bar);
+    }
+    if (inDesktop) {
+        var ask = window.lwDesktop && typeof window.lwDesktop.version === "function" ? window.lwDesktop.version() : null;
+        if (ask && typeof ask.then === "function") {
+            ask.then(function (v) {
+                if (BROKEN_DESKTOP.indexOf(String(v)) < 0) return;
+                if (document.body) showDesktopUpdateBanner();
+                else document.addEventListener("DOMContentLoaded", showDesktopUpdateBanner);
+            }).catch(function () {});
+        }
+        return;
     }
 
     document.addEventListener("click", function (event) {

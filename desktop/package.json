@@ -1,17 +1,19 @@
 {
   "name": "laowu-zuofang-desktop",
   "productName": "老屋作坊",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "老屋作坊桌面版",
   "author": "老屋作坊",
   "private": true,
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist:mac": "electron-builder --mac",
-    "dist:win": "electron-builder --win"
+    "dist:mac": "electron-builder --mac && node check-package.js",
+    "dist:win": "electron-builder --win && node check-package.js",
+    "check": "node check-package.js"
   },
   "devDependencies": {
+    "@electron/asar": "^3.4.1",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0"
   },

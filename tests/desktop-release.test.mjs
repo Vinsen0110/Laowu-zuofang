@@ -75,6 +75,14 @@ test("桌面版：只打开自己网站、更新地址指向 /desktop/", async (
     assert.match(main, /label: "复制图片", click: \(\) => wc\.copyImageAt\(params\.x, params\.y\)/);
     assert.match(main, /label: "图片另存为…"/);
     assert.match(main, /label: "粘贴", role: "paste"/);
+    // 下载更新的进度窗口不能挡住软件退出（12-30：下载中 ⌘Q 退不掉）
+    assert.match(main, /app\.on\("before-quit", \(\) => \{\s*appQuitting = true;/);
+    assert.match(main, /if \(done \|\| appQuitting\) return;/);
+    // 开着不关也能收到更新：30 分钟查一次 + 切回软件时查；出错写 update.log 并报给服务器
+    assert.match(main, /setInterval\(autoCheck, 30 \* 60 \* 1000\)/);
+    assert.match(main, /app\.on\("browser-window-focus", autoCheck\)/);
+    assert.match(main, /kind: "desktop-update"/);
+    assert.match(main, /autoUpdater\.logger = \{/);
     // Windows 不要窗口顶上的菜单栏（用户 12-30）
     assert.match(main, /if \(!isMac\) mainWindow\.setMenuBarVisibility\(false\);/);
     assert.doesNotMatch(main, /autoHideMenuBar:\s*true/, "autoHide 按 Alt 会冒出来");
