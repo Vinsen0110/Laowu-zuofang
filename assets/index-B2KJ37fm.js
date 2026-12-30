@@ -420,7 +420,7 @@ E=typeof window<"u"&&!!window.oldHouseDesktop,P=async()=>{if(!(!E||r)){o(!0);try
             y.jsx("div",{className:"lw-cfg-group",children:"\u753B\u5E03"}),y.jsx(nL,{active:t==="generation",icon:y.jsx(Ig,{className:"size-4"}),label:"\u751F\u6210\u9ED8\u8BA4",onClick:()=>n("generation")}),y.jsx(nL,{active:t==="appearance",icon:y.jsx(LwCfgIcon,{name:"sun"}),label:"\u5916\u89C2",onClick:()=>n("appearance")}),y.jsx("div",{className:"lw-cfg-group",children:"\u8D26\u6237"}),y.jsx(nL,{active:t==="account",icon:y.jsx(LwCfgIcon,{name:"user"}),label:"\u8D26\u6237\u4E0E\u4F59\u989D",onClick:()=>n("account")}),globalThis.__lwIsAdmin===true?y.jsx("div",{className:"lw-cfg-group",children:"\u7BA1\u7406\u5458"}):null,globalThis.__lwIsAdmin===true?y.jsx(nL,{active:!1,icon:y.jsx(LwCfgIcon,{name:"shield"}),label:"\u6E20\u9053\u4E0E\u4EF7\u683C \u2197",onClick:()=>window.open("/admin.html","_blank","noopener")}):null,
             E?y.jsx(nL,{active:t==="updates",icon:y.jsx(qP,{className:"size-4"}),label:"\u5E94\u7528\u66F4\u65B0",onClick:()=>n("updates")}):null
           ]}),
-          lwAppVersion()?y.jsx("div",{className:"lw-cfg-version",children:"版本 "+lwAppVersion()}):null
+          lwAppVersion()?y.jsx("div",{className:"lw-cfg-version",children:"版本 "+lwAppVersion()+(globalThis.__lwDesktopVersion?" · 客户端 "+globalThis.__lwDesktopVersion:"")}):null
         ]
       }),
       y.jsxs("main",{

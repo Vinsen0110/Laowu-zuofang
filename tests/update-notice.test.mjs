@@ -161,7 +161,10 @@ test("the release carries a version (v1.1 onward), shown in the update dialog", 
 test("the settings dialog shows the page's own version at the bottom of its left column", async () => {
     const bundle = await readFile(new URL("../assets/index-B2KJ37fm.js", import.meta.url), "utf8");
     assert.match(bundle, /function lwAppVersion\(\)\{const e=globalThis\.__lwUpdateNotice\?\.version;return typeof e=="string"\?e:""\}/);
-    assert.match(bundle, /label:"\\u5E94\\u7528\\u66F4\\u65B0",onClick:\(\)=>n\("updates"\)\}\):null\s*\]\}\),\s*lwAppVersion\(\)\?y\.jsx\("div",\{className:"lw-cfg-version",children:"版本 "\+lwAppVersion\(\)\}\):null/);
+    assert.match(bundle, /label:"\\u5E94\\u7528\\u66F4\\u65B0",onClick:\(\)=>n\("updates"\)\}\):null\s*\]\}\),\s*lwAppVersion\(\)\?y\.jsx\("div",\{className:"lw-cfg-version",children:"版本 "\+lwAppVersion\(\)\+\(globalThis\.__lwDesktopVersion\?" · 客户端 "\+globalThis\.__lwDesktopVersion:""\)\}\):null/);
+    // 12-30 用户：客户端里设置的版本要和客户端版本对得上，同时显示「· 客户端 x.x.x」
+    const dl = await readFile(new URL("../desktop-download.js", import.meta.url), "utf8");
+    assert.match(dl, /globalThis\.__lwDesktopVersion = String\(v \|\| ""\);/);
     assert.match(html, /\.laowu-config-sidebar \{\s*display: flex;\s*flex-direction: column;/);
     const theme = await readFile(new URL("../theme.css", import.meta.url), "utf8");
     assert.match(theme, /\.lw-cfg-version\{margin-top:auto;/);

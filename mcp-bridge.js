@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   if (!window.lwDesktop) return;
-  // 1.0.6 起的客户端才有「连接 AI 工具」窗口，画布右上角的「连接 AI」按钮跟着显示
+  // 4.4 起的客户端才有「连接 AI 工具」窗口，画布右上角的「连接 AI」按钮跟着显示
   if (typeof window.lwDesktop.openMcpSettings === "function") document.documentElement.classList.add("lw-has-mcp");
 
   const tools = () => globalThis.__lwAgentTools;

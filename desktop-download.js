@@ -157,6 +157,7 @@
         var ask = window.lwDesktop && typeof window.lwDesktop.version === "function" ? window.lwDesktop.version() : null;
         if (ask && typeof ask.then === "function") {
             ask.then(function (v) {
+                globalThis.__lwDesktopVersion = String(v || ""); // 设置左下角显示「· 客户端 x.x.x」
                 if (BROKEN_DESKTOP.indexOf(String(v)) < 0) return;
                 if (document.body) showDesktopUpdateBanner();
                 else document.addEventListener("DOMContentLoaded", showDesktopUpdateBanner);
