@@ -31,3 +31,11 @@ test("双击「查看大图」用的是原图", () => {
     const viewer = bundle.slice(bundle.indexOf("function Bke({node:e,onClose:t})"), bundle.indexOf("lw-viewer-download"));
     assert.match(viewer, /f=e\?\.metadata\?\.content/);
 });
+
+// 用户：缩放时还是会闪。跨 35%/45% 时两档预览切换：新图先解码好再换，img 不用地址当 key（不重建）
+test("缩放切换预览档位不闪：先解码再换，图片元素不重建", () => {
+    assert.equal((image.match(/h=g\.release;return decodeCanvasPreview\(g\.url\)\.then\(\(\)=>\{m&&f\(g\.url\)\}\)/g) || []).length, 2);
+    assert.match(image, /if\(!a\)return lwSrcRef\.current=n,d&&d!==n\?decodeCanvasPreview\(n\)\.then\(\(\)=>\{m&&f\(n\)\}\):f\(n\)/);
+    assert.match(image, /"contain"\}\}\):y\.jsx\("div",\{className:"canvas-image-preview-loading/);
+    assert.match(bundle, /function decodeCanvasPreview\(url\)\{/);
+});
