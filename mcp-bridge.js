@@ -45,6 +45,8 @@
 .dark .lw-mcp-card button.go{background:#f1f5f9;color:#16181d}
 .lw-mcp-pill{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147482400;display:flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;background:#16181d;color:#fff;font:12px/1.4 var(--lw-font-ui,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif);box-shadow:0 8px 24px rgba(0,0,0,.2);pointer-events:none}
 .lw-mcp-pill i{width:7px;height:7px;border-radius:50%;background:#34d399}
+.lw-mcp-undo{position:fixed;left:50%;bottom:62px;transform:translateX(-50%);z-index:2147482401;display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:999px;background:#16181d;color:#fff;font:12px/1.4 var(--lw-font-ui,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif);box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.lw-mcp-undo button{height:24px;padding:0 10px;border-radius:999px;border:0;background:#fff;color:#16181d;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer}
 .lw-mcp-on{display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-right:2px;flex:none}`;
   document.head.appendChild(style);
 
@@ -141,10 +143,105 @@
       reuse("update_node", "修改生成节点"),
       reuse("connect", "连线"),
       reuse("capture_frame", "截视频帧"),
+      { name: "get_layout", description: "看画布布局：每个节点的位置和大小（画布坐标，x 向右、y 向下，单位是画布像素）、连线，以及所有节点占的范围。整理、挪动节点前先调用它。", inputSchema: { type: "object", properties: { nodes: { type: "array", items: { type: "string" }, description: "只看这些节点；不填就是全部" } } } },
+      { name: "move_nodes", description: "挪动节点（不扣费，可以用 undo_layout 撤销）。每项给节点名字和新位置 x、y（节点左上角的画布坐标），或者给 dx、dy 表示相对挪多少。", inputSchema: { type: "object", properties: { moves: { type: "array", items: { type: "object", properties: { node: { type: "string" }, x: { type: "number" }, y: { type: "number" }, dx: { type: "number" }, dy: { type: "number" } }, required: ["node"] } } }, required: ["moves"] } },
+      { name: "arrange", description: "自动整理节点（不扣费，可以用 undo_layout 撤销）。mode：flow 按连线从左到右排（参考图 → 生成 → 结果，一列一层，没连线的排在下面），grid 按现在的先后顺序排成网格，row 排成一行，column 排成一列。nodes 不填就整理全部（用户选中了节点时只整理选中的）。从这些节点现在的左上角开始排。", inputSchema: { type: "object", properties: { mode: { type: "string", enum: ["flow", "grid", "row", "column"], description: "默认 flow" }, nodes: { type: "array", items: { type: "string" } }, gap: { type: "number", description: "节点之间的空隙，默认 80" }, columns: { type: "integer", description: "grid 每行几个，默认按数量自动定" } } } },
+      { name: "undo_layout", description: "撤销最近一次 move_nodes / arrange，节点回到原来的位置。", inputSchema: { type: "object", properties: {} } },
       { name: "generate", description: "对已经建好、填好提示词的生成节点发起生成（会扣费）。会在画布上弹确认框，列出每个节点和预计扣费，用户点「确认生成」后才开始；用户取消就不生成。返回哪些开始了。之后用 wait_result 等结果。", inputSchema: { type: "object", properties: { nodes: { type: "array", items: { type: "string" }, description: "要生成的节点名字，如 [\"图5\",\"图6\"]" } }, required: ["nodes"] } },
       { name: "wait_result", description: "等一个节点生成完（默认最多 300 秒），返回成功还是失败及原因。成功后可以用 get_image 看图。", inputSchema: { type: "object", properties: { node: { type: "string" }, timeout_seconds: { type: "integer", description: "最多等多少秒，默认 300，最大 900" } }, required: ["node"] } },
     ];
   };
+
+  // ---------- 布局：看位置、挪动、自动整理、撤销（12-30 用户要 AI 能整理画布） ----------
+  const layoutHistory = []; // 每次挪动前的位置 [{ id, x, y }]，最多记 10 次
+  let undoBar = null, undoTimer = null;
+  function pickNodes(names) {
+    const all = api().nodes();
+    if (Array.isArray(names) && names.length) return names.map((n) => nodeOf(n));
+    const sel = (globalThis.__lwCanvasSelection || []).map((id) => all.find((n) => n.id === id)).filter(Boolean);
+    return sel.length > 1 ? sel : all;
+  }
+  const box = (n) => ({ x: Math.round(n.position.x), y: Math.round(n.position.y), w: Math.round(n.width || 400), h: Math.round(n.height || 400) });
+  function applyMoves(client, moves, what) {
+    const all = api().nodes();
+    const prev = [];
+    for (const m of moves) {
+      const n = all.find((x) => x.id === m.id);
+      if (!n) continue;
+      prev.push({ id: n.id, x: n.position.x, y: n.position.y });
+      api().move(n.id, Math.round(m.x), Math.round(m.y));
+    }
+    if (!prev.length) return 0;
+    layoutHistory.push(prev);
+    if (layoutHistory.length > 10) layoutHistory.shift();
+    showUndo(`${friendly(client)} ${what} ${prev.length} 个节点`);
+    return prev.length;
+  }
+  function undoLayout() {
+    const prev = layoutHistory.pop();
+    if (!prev) return 0;
+    const all = api().nodes();
+    prev.forEach((p) => all.some((n) => n.id === p.id) && api().move(p.id, p.x, p.y));
+    hideUndo();
+    return prev.length;
+  }
+  // 画布底部提示「Codex 整理了 12 个节点 [撤销]」，15 秒后消失
+  function showUndo(msg) {
+    if (!document.body) return;
+    hideUndo();
+    undoBar = document.createElement("div");
+    undoBar.className = "lw-mcp-undo";
+    undoBar.innerHTML = `<span>${esc(msg)}</span><button type="button">撤销</button>`;
+    undoBar.querySelector("button").addEventListener("click", () => undoLayout());
+    document.body.appendChild(undoBar);
+    undoTimer = setTimeout(hideUndo, 15000);
+  }
+  function hideUndo() { clearTimeout(undoTimer); undoBar?.remove(); undoBar = null; }
+  // 整理完跟没参与整理的节点有没有压在一起，告诉 AI
+  function overlapsWith(ids) {
+    const all = api().nodes(), inside = all.filter((n) => ids.has(n.id)), outside = all.filter((n) => !ids.has(n.id));
+    const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    return outside.filter((o) => inside.some((i) => hit(box(i), box(o)))).map(label);
+  }
+  function arrangePlan(nodes, mode, gap, columns) {
+    const start = { x: Math.min(...nodes.map((n) => n.position.x)), y: Math.min(...nodes.map((n) => n.position.y)) };
+    const order = [...nodes].sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x);
+    const grid = (list, cols, x0, y0) => {
+      const out = [], colW = [], rowH = [];
+      list.forEach((n, i) => { const c = i % cols, r = Math.floor(i / cols); colW[c] = Math.max(colW[c] || 0, box(n).w); rowH[r] = Math.max(rowH[r] || 0, box(n).h); });
+      list.forEach((n, i) => {
+        const c = i % cols, r = Math.floor(i / cols);
+        out.push({ id: n.id, x: x0 + colW.slice(0, c).reduce((s, w) => s + w + gap, 0), y: y0 + rowH.slice(0, r).reduce((s, h) => s + h + gap, 0) });
+      });
+      return { out, height: rowH.reduce((s, h) => s + h + gap, 0) };
+    };
+    if (mode === "row") return grid(order, order.length, start.x, start.y).out;
+    if (mode === "column") return grid(order, 1, start.x, start.y).out;
+    if (mode === "grid") return grid(order, Math.max(1, Number(columns) || Math.ceil(Math.sqrt(order.length))), start.x, start.y).out;
+    // flow：按连线分层，没有上游的在第 0 列，每个节点在它所有上游的右边一列
+    const ids = new Set(nodes.map((n) => n.id));
+    const edges = (api().connections() || []).filter((c) => ids.has(c.fromNodeId) && ids.has(c.toNodeId) && c.fromNodeId !== c.toNodeId);
+    const linked = new Set(edges.flatMap((c) => [c.fromNodeId, c.toNodeId]));
+    const level = new Map(order.filter((n) => linked.has(n.id)).map((n) => [n.id, 0]));
+    for (let pass = 0; pass < nodes.length; pass += 1) {
+      let changed = false;
+      for (const c of edges) if (level.get(c.toNodeId) < level.get(c.fromNodeId) + 1 && level.get(c.fromNodeId) + 1 < nodes.length) { level.set(c.toNodeId, level.get(c.fromNodeId) + 1); changed = true; }
+      if (!changed) break;
+    }
+    const cols = [];
+    order.filter((n) => linked.has(n.id)).forEach((n) => { (cols[level.get(n.id)] ||= []).push(n); });
+    const out = [];
+    let x = start.x, bottom = start.y;
+    for (const col of cols.filter(Boolean)) {
+      let y = start.y;
+      for (const n of col) { out.push({ id: n.id, x, y }); y += box(n).h + gap; }
+      bottom = Math.max(bottom, y);
+      x += Math.max(...col.map((n) => box(n).w)) + gap * 2;
+    }
+    const loose = order.filter((n) => !linked.has(n.id));
+    if (loose.length) out.push(...grid(loose, Math.max(1, Number(columns) || Math.ceil(Math.sqrt(loose.length))), start.x, out.length ? bottom + gap : start.y).out);
+    return out;
+  }
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const text = (t) => ({ content: [{ type: "text", text: String(t) }] });
@@ -194,6 +291,46 @@
       if (!ok) return text(`用户取消了，没有生成（也没有扣费）。${problems.length ? "另外：" + problems.join("；") : ""}`);
       cards.forEach((c) => tools().startGenerate(c));
       return text(`用户已确认，开始生成：${cards.map((c) => c.label).join("、")}。用 wait_result 等结果。${problems.length ? "没能生成的：" + problems.join("；") : ""}`);
+    }
+    if (name === "get_layout") {
+      const nodes = pickNodes(args.nodes).slice(0, 400);
+      if (!nodes.length) return text("画布是空的。");
+      const ids = new Set(nodes.map((n) => n.id));
+      const bs = nodes.map(box);
+      const minX = Math.min(...bs.map((b) => b.x)), minY = Math.min(...bs.map((b) => b.y)), maxX = Math.max(...bs.map((b) => b.x + b.w)), maxY = Math.max(...bs.map((b) => b.y + b.h));
+      const lines = [...nodes].sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x).map((n) => { const b = box(n); return `${label(n)}  x=${b.x} y=${b.y} 宽${b.w} 高${b.h}`; });
+      const links = (api().connections() || []).filter((c) => ids.has(c.fromNodeId) || ids.has(c.toNodeId)).map((c) => {
+        const all = api().nodes(), a = all.find((n) => n.id === c.fromNodeId), b = all.find((n) => n.id === c.toNodeId);
+        return a && b ? `${label(a)} → ${label(b)}` : "";
+      }).filter(Boolean);
+      return text(`共 ${nodes.length} 个节点，占的范围：x ${minX}~${maxX}，y ${minY}~${maxY}\n\n${lines.join("\n")}\n\n连线：${links.length ? links.join("、") : "没有"}`);
+    }
+    if (name === "move_nodes") {
+      const list = Array.isArray(args.moves) ? args.moves : [];
+      if (!list.length) throw new Error("没有要挪的节点");
+      const moves = list.map((m) => {
+        const n = nodeOf(m.node);
+        const x = Number.isFinite(Number(m.x)) ? Number(m.x) : n.position.x + (Number(m.dx) || 0);
+        const y = Number.isFinite(Number(m.y)) ? Number(m.y) : n.position.y + (Number(m.dy) || 0);
+        return { id: n.id, x, y };
+      });
+      const count = applyMoves(client, moves, "挪动了");
+      const clash = overlapsWith(new Set(moves.map((m) => m.id)));
+      return text(`已挪动 ${count} 个节点。${clash.length ? `注意：跟 ${clash.join("、")} 压在一起了。` : ""}不满意可以 undo_layout。`);
+    }
+    if (name === "arrange") {
+      const nodes = pickNodes(args.nodes);
+      if (nodes.length < 2) throw new Error("至少要两个节点才需要整理");
+      const mode = ["flow", "grid", "row", "column"].includes(args.mode) ? args.mode : "flow";
+      const gap = Math.min(600, Math.max(0, Number.isFinite(Number(args.gap)) ? Number(args.gap) : 80));
+      const plan = arrangePlan(nodes, mode, gap, args.columns);
+      const count = applyMoves(client, plan, "整理了");
+      const clash = overlapsWith(new Set(plan.map((m) => m.id)));
+      return text(`已按 ${({ flow: "连线从左到右", grid: "网格", row: "一行", column: "一列" })[mode]} 整理 ${count} 个节点。${clash.length ? `注意：整理后跟没参与整理的 ${clash.join("、")} 压在一起了，可以用 move_nodes 挪开。` : ""}用 get_layout 看结果，不满意可以 undo_layout。`);
+    }
+    if (name === "undo_layout") {
+      const count = undoLayout();
+      return text(count ? `已撤销，${count} 个节点回到原来的位置。` : "没有可以撤销的挪动。");
     }
     if (name === "wait_result") {
       const n0 = nodeOf(args.node);
