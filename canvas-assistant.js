@@ -45,6 +45,7 @@
 - Muse Image 2 参数：比例可以用 1:4 到 4:1 之间的整数比（如 4:5、1:3）；也可以用 pixels 写精确像素（如 1536x1536，约 125 万像素以内按 1K 价，以上按 2K 价）；能连视频、录音当参考。
 - Seedream 5.5（渠道 2 的生图模型）参数：分辨率 1k/2k/4k；比例只有 1:1、4:3、3:4、16:9、9:16、3:2、2:3、21:9、2:1、1:2 和 auto（4K 选 auto 时按 1:1 出）；最多连 10 张参考图，每张参考图另外收费（价格表里能看到），一次出一张；能出透明背景（做贴纸、抠图、产品图），格式可选 PNG 或 JPEG（透明背景只能 PNG），你可以用 background / image_format 设，用户也能在节点工具栏里选。用户问怎么用时就讲：图片节点的模型里选它，分辨率选 1K / 2K / 4K，比例 10 种可选，工具栏里还能选格式（PNG / JPEG）和背景（自动 / 不透明 / 透明），可以连最多 10 张图当参考，生成按钮上显示的价格已经把参考图算上了。
 - 透明背景、格式、思考程度、分层（create_node / update_node 里设，要同时写 model）：用户要透明底、抠图、贴纸、Logo、产品白底换透明，就 background 填 transparent（出 PNG）；Nano Banana 3 透明就是 PNG，不用填 image_format，Seedream 5.5 可选 png/jpeg，GPT Image 可选 png/jpeg/webp，透明只能 png。Nano Banana 3 还有 thinking（minimal 快速 / medium 标准 / high 深度，深度更贵）和 layers 分层：开了会出背景一张、每个物体各一张透明 PNG（提示词里写了拆哪些就只拆这些），自动用透明背景，第一张放在原节点，其余排在右边；多出来的每张图另外扣费，开之前要跟用户说清楚。其他模型没有这些选项。
+- 画布上能手动做的你都能做（不扣费的直接做，做完告诉用户）：删除节点 delete_nodes、断开连线 disconnect、复制 duplicate_node、改文本节点文字 set_text、改节点大小 resize_node、裁剪 crop_image、切图 split_image、生成放大图 upscale_image、反推提示词 reverse_prompt、尾帧续拍 continue_video、存素材 save_asset、下载 download、撤销/重做 canvas_undo、调整视图 view。会扣费的局部修改 mask_edit（给出要改区域的比例坐标）、多角度 multi_angle、重新生成 retry 跟 generate 一样会先让用户确认（开了「自动执行」就直接开始）。删除前确认用户说的是哪些节点；用户说「撤回」「刚才那步不要了」就用 canvas_undo。
 - 排版（亚马逊主附图，不扣费）：用户要做主图、附图、尺寸图、给图加标题标签时，用 create_layout 选模板、按槽位顺序给 images、填文字和尺寸（只用英寸，不出现 cm；用户给的是厘米就自己换算成英寸），建好后让用户看节点里的预览，没问题就 export_layout 导出；要改就 update_layout。白底主图要透明 PNG 的产品图效果最好，没有就先用 Nano Banana 3 透明背景生成一张。
 - Muse Video 2 和 Muse Image 2 的节点可以放 PDF（品牌手册、脚本等）：要用户自己在节点素材条点「＋ PDF」，你不能替他放；提示词里用 @File1 指代。
 - 用户问「音频怎么用」「怎么配音 / 分轨 / 翻配 / 存音色 / 翻译视频 / 提取原文」之类的问题时，按下面的说明一步一步讲清楚（大白话、分点、只讲他问到的那部分，不要整段照搬）；讲完可以问他要不要你直接在画布上帮他搭好：
@@ -112,6 +113,7 @@
   · 生成失败：点节点上的「重试」；失败的钱一般会自动退回，没退回就联系管理员。
 - 用户问「更新了什么」「最近有什么新功能」时，按下面的【更新记录】回答（最新的在前，只挑用户能用到的讲，管理后台的内容不讲）；后面如果附了【最新一次更新】，以它为准、先讲它：
   【更新记录】
+  v4.6：老屋 Agent 和连上的 AI 工具能用画布上的所有操作：删除、断开连线、复制、裁剪、切图、生成放大图、局部修改、多角度、反推提示词、重新生成、尾帧续拍、存素材、下载、撤销重做、调整视图；会扣费的照样先确认，开了「自动执行」或「以后直接生成」就直接做。
   v4.5：新增「排版」节点：做亚马逊主附图不用再开别的软件，8 个模板（白底主图、尺寸图、全图 + 居中标题、全图 + 左上标题、卖点 + 细节图、多场景 2×2、前后对比、材质卖点），连上图片、填标题尺寸，点「导出成图片」出 1600×1600 的图，不扣费；老屋 Agent 和连上的 AI 工具也能直接排版。
   v4.4 补充：老屋 Agent 和连上的 AI 工具能直接设置图片的透明背景、格式（PNG / JPEG）、Nano Banana 3 的思考程度和分层，说一句「出透明底 PNG」「分层」就行；连上的 AI 工具还能看布局、挪动和自动整理画布上的节点，整理完可撤销。
   v4.4：客户端（4.4）可以连接 Codex、Claude Code、Cursor 等 AI 工具，让它们直接操作画布（画布右上角「连接 AI」）；每次生成前弹确认框，点确认才扣费。
@@ -555,6 +557,24 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
     { name: "create_layout", description: "新建一个「排版」节点（亚马逊主附图模板，本地画、不扣费），把图片节点连进去按模板排好文字、尺寸线、标签。之后用 export_layout 导出成图片。返回节点名字。", parameters: { type: "object", properties: LAYOUT_PROPS, required: ["template"] } },
     { name: "update_layout", description: "修改排版节点的模板、图片、文字、尺寸、颜色、格式。只填要改的字段。", parameters: { type: "object", properties: { node: { type: "string", description: "排版节点名，如 图5" }, ...LAYOUT_PROPS }, required: ["node"] } },
     { name: "export_layout", description: "把排版节点按 1600×1600 导出成一张新的图片节点（不扣费，每次导出都新建，旧的保留）。返回新图片节点的名字。", parameters: { type: "object", properties: { node: { type: "string", description: "排版节点名" } }, required: ["node"] } },
+    // 12-31 用户：AI 权限开到最大，画布里能手动做的它都能做（节点工具栏的操作见打包文件里的 __lwCanvasOps）
+    { name: "delete_nodes", description: "删除节点（可以用 canvas_undo 撤回）。", parameters: { type: "object", properties: { nodes: { type: "array", items: { type: "string" }, description: "节点名，如 [\"图3\",\"视频1\"]" } }, required: ["nodes"] } },
+    { name: "disconnect", description: "断开两个节点之间的连线。", parameters: { type: "object", properties: { from: { type: "string" }, to: { type: "string" } }, required: ["from", "to"] } },
+    { name: "duplicate_node", description: "复制一个节点（连同提示词、参数和已有的图），放在它下面。返回新节点名字。", parameters: { type: "object", properties: { node: { type: "string" } }, required: ["node"] } },
+    { name: "set_text", description: "直接改文本节点里的文字内容（不扣费）。", parameters: { type: "object", properties: { node: { type: "string", description: "文本节点名，如 文字2" }, content: { type: "string" } }, required: ["node", "content"] } },
+    { name: "resize_node", description: "改节点在画布上显示的宽高（画布像素，不影响图片本身）。", parameters: { type: "object", properties: { node: { type: "string" }, width: { type: "number" }, height: { type: "number" } }, required: ["node", "width", "height"] } },
+    { name: "crop_image", description: "裁剪图片（不扣费），结果是右边一个新图片节点。x、y、width、height 按原图比例 0–1 写（左上角是 0,0）。", parameters: { type: "object", properties: { node: { type: "string" }, x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" } }, required: ["node", "x", "y", "width", "height"] } },
+    { name: "split_image", description: "把一张图按行列切成几块（切图，不扣费），每块成为一个新图片节点。", parameters: { type: "object", properties: { node: { type: "string" }, rows: { type: "integer" }, columns: { type: "integer" } }, required: ["node", "rows", "columns"] } },
+    { name: "upscale_image", description: "生成放大图（本地放大，不扣费），结果是右边一个新图片节点。", parameters: { type: "object", properties: { node: { type: "string" }, long_edge: { type: "integer", description: "放大后最长边像素，默认 2048" } }, required: ["node"] } },
+    { name: "mask_edit", description: "局部修改（会扣一张图的费用）：只改图上指定区域，其他地方不动，结果在右边新节点。regions 按原图比例 0–1 写要改的区域。", parameters: { type: "object", properties: { node: { type: "string" }, prompt: { type: "string", description: "要改成什么，如 把这块换成木纹桌面" }, regions: { type: "array", items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" }, shape: { type: "string", enum: ["rect", "ellipse"] } } } } }, required: ["node", "prompt", "regions"] } },
+    { name: "multi_angle", description: "多角度（会扣一张图的费用）：按参考图生成同一主体的新视角，结果在右边新节点。", parameters: { type: "object", properties: { node: { type: "string" }, horizontal: { type: "integer", description: "水平旋转角度，负数向左、正数向右，-180 到 180，0 是正面" }, pitch: { type: "integer", description: "俯仰角，正数俯视、负数仰视，-90 到 90" }, distance: { type: "number", description: "镜头距离 0.5–2，默认 1" }, wide: { type: "boolean", description: "广角镜头" } }, required: ["node"] } },
+    { name: "reverse_prompt", description: "反推提示词：在图片右边建一个连好的「反推提示词」文本节点，之后用 generate 生成文字（文本生成会扣少量费用）。", parameters: { type: "object", properties: { node: { type: "string" } }, required: ["node"] } },
+    { name: "retry", description: "重新生成一个失败或想重来的节点（会扣费，跟原来一样的参数）。", parameters: { type: "object", properties: { node: { type: "string" } }, required: ["node"] } },
+    { name: "continue_video", description: "尾帧续拍：取视频最后一帧，建好接着拍的视频生成节点（不扣费，生成时才扣）。", parameters: { type: "object", properties: { node: { type: "string" } }, required: ["node"] } },
+    { name: "save_asset", description: "把节点（图片、视频、音频、文字）存进「我的素材」。", parameters: { type: "object", properties: { node: { type: "string" } }, required: ["node"] } },
+    { name: "download", description: "把图片、视频、音频节点下载到用户电脑的下载文件夹。", parameters: { type: "object", properties: { node: { type: "string" } }, required: ["node"] } },
+    { name: "canvas_undo", description: "撤销（或 redo=true 重做）画布上最近的操作，steps 是几步，默认 1。画布的撤销按时间段记，连着很快做的几步可能一起撤掉，撤完用 get_canvas 看一下。", parameters: { type: "object", properties: { redo: { type: "boolean" }, steps: { type: "integer" } } } },
+    { name: "view", description: "调整用户看到的画布：nodes 选中并移到这些节点；fit=true 显示全部；zoom 设缩放（0.05–5）。", parameters: { type: "object", properties: { nodes: { type: "array", items: { type: "string" } }, fit: { type: "boolean" }, zoom: { type: "number" } } } },
     { name: "capture_frame", description: "从画布上的视频节点截下第几秒的画面，新建成一个图片节点（不扣费）。拆分镜照原片构图时，用它截每一镜的画面当首帧。返回新图片节点的名字。", parameters: { type: "object", properties: {
       video: { type: "string", description: "视频节点名，如 视频1" }, seconds: { type: "number", description: "截第几秒，如 1.5" } }, required: ["video", "seconds"] } },
   ];
@@ -773,6 +793,195 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
   };
   const describe = (meta, kind) => [meta.model && (canvasApi().models(kind).find((m) => m.id === meta.model)?.label || meta.model), meta.size, meta.count && `${meta.count} 张`, meta.quality, meta.museImagePixels, kind === "image" && meta.apimartNanoLayers === "on" ? "分层（透明 PNG）" : kind === "image" && meta.apimartBackground && BG_NAME[meta.apimartBackground], kind === "image" && meta.apimartOutputFormat && meta.apimartOutputFormat.toUpperCase(), kind === "image" && THINK_NAME[meta.gptImageQuality], meta.vquality, kind === "video" && meta.videoDynamicRange === "hdr" && "HDR", kind === "video" && meta.videoRefMode && VIDEO_MODE_NAME[meta.videoRefMode], kind === "video" && meta.generateAudio === "false" && "无声", kind === "video" && meta.watermark === "true" && "加水印", meta.seconds && (meta.seconds === "-1" ? "自动时长" : `${meta.seconds} 秒`), kind === "audio" && meta.audioInstructions, kind === "audio" && meta.audioSeconds && meta.audioSeconds !== "auto" && `${meta.audioSeconds} 秒`, kind === "audio" && Number(meta.audioSpeechRate) && `语速 ${meta.audioSpeechRate}`, kind === "audio" && meta.audioFormat && meta.audioFormat.toUpperCase(), kind === "audio" && meta.audioTask && meta.audioTask !== "generate" && AUDIO_TASK_NAME[meta.audioTask], kind === "audio" && meta.audioTask === "dubbing" && meta.audioLanguage && `翻成${languageName(meta.audioLanguage)}`, kind === "audio" && meta.audioTask === "dubbing" && meta.audioSubtitles === "on" && "带字幕", kind === "audio" && meta.audioMyVoice && `我的音色：${myVoices.find((x) => x.id === meta.audioMyVoice)?.name || "已选"}`].filter(Boolean).join(" · ");
   const KIND_NAME = { image: "图片", video: "视频", text: "文本", audio: "音频" };
+  // ---------- 12-31 画布操作（AI 权限开到最大） ----------
+  const OP_TOOLS = ["delete_nodes", "disconnect", "duplicate_node", "set_text", "resize_node", "crop_image", "split_image", "upscale_image", "mask_edit", "multi_angle", "reverse_prompt", "retry", "continue_video", "save_asset", "download", "canvas_undo", "view"];
+  const OP_NAME = { delete_nodes: "删除节点", disconnect: "断开连线", duplicate_node: "复制节点", set_text: "改文字", resize_node: "改节点大小", crop_image: "裁剪", split_image: "切图", upscale_image: "生成放大图", mask_edit: "局部修改", multi_angle: "多角度", reverse_prompt: "反推提示词", retry: "重新生成", continue_video: "尾帧续拍", save_asset: "存素材", download: "下载", canvas_undo: "撤销", view: "调整视图" };
+  const ops = () => { const o = globalThis.__lwCanvasOps; if (!o) throw new Error("请刷新页面后再试"); return o; };
+  const need = (label, kinds) => {
+    const n = findNode(label);
+    if (!n) throw new Error(`画布上没有 ${label}`);
+    if (kinds && !kinds.includes(n.type)) throw new Error(`${label} 不是${kinds.map((k) => KIND_NAME[k]).join("或")}节点`);
+    return n;
+  };
+  const needContent = (label, kinds) => { const n = need(label, kinds); if (!n.metadata?.content) throw new Error(`${label} 还没有内容`); return n; };
+  const frac = (v, total) => { const x = Number(v) || 0; return x > 1.0001 && total ? x / total : Math.max(0, Math.min(1, x)); };
+  const newIdsAfter = async (before, ms = 1500) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      await new Promise((r) => setTimeout(r, 80));
+      const ids = canvasNodes().map((n) => n.id).filter((id) => !before.has(id));
+      if (ids.length) { await new Promise((r) => setTimeout(r, 120)); return canvasNodes().map((n) => n.id).filter((id) => !before.has(id)); }
+    }
+    return [];
+  };
+  const labelsOf = (ids) => ids.map((id) => canvasNodes().find((n) => n.id === id)).filter(Boolean).map(nodeLabel);
+  // 局部修改的蒙版：跟画布「局部编辑」一样，白色不透明、要改的地方透明，大小跟原图一样
+  async function maskFor(node, regions) {
+    const w = node.metadata.naturalWidth || 1024, h = node.metadata.naturalHeight || 1024;
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = "destination-out";
+    for (const r of regions) {
+      const x = frac(r.x, w) * w, y = frac(r.y, h) * h, rw = frac(r.width, w) * w, rh = frac(r.height, h) * h;
+      if (rw < 1 || rh < 1) continue;
+      g.beginPath();
+      if (r.shape === "ellipse") g.ellipse(x + rw / 2, y + rh / 2, rw / 2, rh / 2, 0, 0, Math.PI * 2); else g.rect(x, y, rw, rh);
+      g.fill();
+    }
+    return c.toDataURL("image/png");
+  }
+  // 会扣费的操作（局部修改、多角度、重新生成）跟 generate 一样：开了「自动执行」直接做；
+  // 连上的 AI 工具弹画布中间的确认框；老屋 Agent 出确认卡片，用户点了才做。
+  // 12-31 实测：MCP 请求没带工具名时 call.client 是空的，曾经直接放行——现在按 call.mcp 判断来源，拿不准就不做。
+  async function spendGate(call, info) {
+    if (autoRun || call.approved) { if (call.mcp) globalThis.__lwMcpAutoBar?.(call.client, [info]); return "go"; }
+    if (call.mcp) {
+      const confirm = globalThis.__lwMcpConfirm;
+      return confirm && (await confirm(call.client, [info])) ? "go" : "cancel";
+    }
+    if (!currentReply) return "cancel";
+    currentReply.confirms = [...(currentReply.confirms || []), { ...info, kind: "image", state: "wait", action: { name: call.name, args: call.args } }];
+    return "card";
+  }
+  // 真正去做会扣费的操作，返回要跟进的节点 id（新节点，或重新生成的那个节点）
+  async function runSpend(name, a) {
+    const o = ops();
+    if (name === "retry") { const n = need(a.node); o.retry(n); return n.id; }
+    const n = needContent(a.node, ["image"]);
+    const before = new Set(canvasNodes().map((x) => x.id));
+    if (name === "mask_edit") o.mask(n, { prompt: String(a.prompt || "").trim(), maskDataUrl: await maskFor(n, a.regions || []) });
+    else o.angle(n, { horizontalAngle: Math.max(-180, Math.min(180, Math.round(Number(a.horizontal) || 0))), pitchAngle: Math.max(-90, Math.min(90, Math.round(Number(a.pitch) || 0))), cameraDistance: Math.max(0.5, Math.min(2, Number(a.distance) || 1)), wideAngle: !!a.wide });
+    const ids = await newIdsAfter(before);
+    return ids[0] || n.id;
+  }
+  async function runOp(call, step, a, api) {
+    const o = ops();
+    const tick = () => new Promise((r) => setTimeout(r, 80));
+    const done = (msg, meta = "") => { step.name = msg; step.meta = meta; return { ok: true, message: msg }; };
+    switch (call.name) {
+      case "delete_nodes": {
+        const list = (a.nodes || []).map((l) => [l, findNode(l)]);
+        const miss = list.filter(([, n]) => !n).map(([l]) => l);
+        if (miss.length) throw new Error(`画布上没有 ${miss.join("、")}`);
+        o.remove(list.map(([, n]) => n.id));
+        await tick();
+        return done(`已删除 ${list.map(([l]) => l).join("、")}`, "可以撤销");
+      }
+      case "disconnect": {
+        const from = need(a.from), to = need(a.to);
+        if (!(api.connections() || []).some((c) => c.fromNodeId === from.id && c.toNodeId === to.id)) throw new Error(`${a.from} 和 ${a.to} 之间没有连线`);
+        api.disconnect(from.id, to.id);
+        await tick();
+        return done(`已断开 ${a.from} → ${a.to}`);
+      }
+      case "duplicate_node": {
+        const n = need(a.node);
+        const copy = JSON.parse(JSON.stringify({ ...n, metadata: { ...n.metadata, isBatchRoot: undefined, batchChildIds: undefined, batchRootId: undefined } }));
+        copy.id = `${n.type}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        copy.position = { x: n.position.x, y: n.position.y + n.height + 60 };
+        if (copy.metadata.status === "loading") copy.metadata.status = n.metadata.content ? "success" : "idle";
+        api.addNodes([copy]);
+        await tick();
+        api.select([copy.id]); api.focus(copy.id);
+        const label = labelsOf([copy.id])[0] || "新节点";
+        step.name = `复制 ${a.node} → ${label}`;
+        return { ok: true, node: label, message: `已复制成 ${label}` };
+      }
+      case "set_text": {
+        const n = need(a.node, ["text"]);
+        api.update(n.id, { content: String(a.content ?? "") });
+        await tick();
+        return done(`已改 ${a.node} 的文字`);
+      }
+      case "resize_node": {
+        const n = need(a.node);
+        const w = Math.max(60, Math.min(4000, Number(a.width) || n.width)), h = Math.max(60, Math.min(4000, Number(a.height) || n.height));
+        o.resize(n.id, w, h);
+        await tick();
+        return done(`已把 ${a.node} 改成 ${Math.round(w)}×${Math.round(h)}`);
+      }
+      case "crop_image": case "split_image": case "upscale_image": {
+        const n = needContent(a.node, ["image"]);
+        const before = new Set(canvasNodes().map((x) => x.id));
+        const W = n.metadata.naturalWidth, H = n.metadata.naturalHeight;
+        if (call.name === "crop_image") {
+          const box = { x: frac(a.x, W), y: frac(a.y, H), width: frac(a.width, W), height: frac(a.height, H) };
+          if (box.width <= 0 || box.height <= 0) throw new Error("裁剪区域是空的");
+          box.width = Math.min(box.width, 1 - box.x); box.height = Math.min(box.height, 1 - box.y);
+          await o.crop(n, box);
+        } else if (call.name === "split_image") {
+          const rows = Math.max(1, Math.min(8, Math.round(Number(a.rows) || 1))), columns = Math.max(1, Math.min(8, Math.round(Number(a.columns) || 1)));
+          if (rows * columns < 2) throw new Error("至少切成 2 块");
+          await o.split(n, { rows, columns });
+        } else {
+          await o.upscale(n, { targetLongEdge: Math.max(256, Math.min(8192, Math.round(Number(a.long_edge) || 2048))), algorithm: "high" });
+        }
+        const ids = await newIdsAfter(before, 4000);
+        const labels = labelsOf(ids);
+        step.name = `${OP_NAME[call.name]} ${a.node}${labels.length ? ` → ${labels.join("、")}` : ""}`;
+        return { ok: true, nodes: labels, message: `${OP_NAME[call.name]}完成${labels.length ? `，新节点：${labels.join("、")}` : ""}（不扣费）` };
+      }
+      case "mask_edit": case "multi_angle": case "retry": {
+        if (call.name === "mask_edit") {
+          needContent(a.node, ["image"]);
+          if (!String(a.prompt || "").trim()) throw new Error("要写清楚改成什么（prompt）");
+          if (!(a.regions || []).length) throw new Error("要给出改哪块（regions）");
+        } else if (call.name === "multi_angle") needContent(a.node, ["image"]);
+        else { const n = need(a.node); if (api.running(n.id)) throw new Error(`${a.node} 正在生成中`); }
+        const summary = call.name === "mask_edit" ? `局部修改：${a.prompt}` : call.name === "multi_angle" ? `多角度：水平 ${a.horizontal || 0}°，俯仰 ${a.pitch || 0}°` : "按原来的参数重新生成";
+        const info = { label: `${OP_NAME[call.name]} ${a.node}`, summary, price: "按一张图扣费" };
+        const gate = await spendGate(call, info);
+        if (gate === "cancel") return done(`用户取消了${OP_NAME[call.name]}，没有扣费`);
+        if (gate === "card") return done(`已为「${info.label}」弹出确认卡片，等用户点「确认生成」后才会开始`);
+        const id = await runSpend(call.name, a);
+        const label = labelsOf([id])[0] || a.node;
+        step.name = `${OP_NAME[call.name]} ${a.node}${label !== a.node ? ` → ${label}` : ""}`;
+        return { ok: true, node: label, message: `已开始${OP_NAME[call.name]}，结果在 ${label}（可以用 wait_result 等）` };
+      }
+      case "reverse_prompt": {
+        const n = needContent(a.node, ["image"]);
+        const before = new Set(canvasNodes().map((x) => x.id));
+        o.reverse(n);
+        const ids = await newIdsAfter(before);
+        const label = labelsOf(ids)[0] || "";
+        step.name = `反推提示词 ${a.node}${label ? ` → ${label}` : ""}`;
+        return { ok: true, node: label, message: `已建好反推提示词节点 ${label}，用 generate 生成文字` };
+      }
+      case "continue_video": {
+        const n = needContent(a.node, ["video"]);
+        const before = new Set(canvasNodes().map((x) => x.id));
+        await o.continueVideo(n);
+        const labels = labelsOf(await newIdsAfter(before, 4000));
+        step.name = `尾帧续拍 ${a.node}`;
+        return { ok: true, nodes: labels, message: `已从 ${a.node} 最后一帧建好续拍：${labels.join("、") || "（没看到新节点）"}，填好提示词后 generate` };
+      }
+      case "save_asset": { const n = need(a.node); await o.saveAsset(n); return done(`已把 ${a.node} 存进「我的素材」`); }
+      case "download": { const n = needContent(a.node, ["image", "video", "audio"]); o.download(n); return done(`已下载 ${a.node}（在下载文件夹）`); }
+      case "canvas_undo": {
+        const steps = Math.max(1, Math.min(20, Math.round(Number(a.steps) || 1)));
+        let k = 0;
+        for (; k < steps; k++) {
+          if (!(a.redo ? o.canRedo() : o.canUndo())) break;
+          (a.redo ? o.redo : o.undo)();
+          await tick();
+        }
+        return done(k ? `已${a.redo ? "重做" : "撤销"} ${k} 步` : `没有可以${a.redo ? "重做" : "撤销"}的`);
+      }
+      case "view": {
+        if (a.nodes?.length) {
+          const ns = a.nodes.map((l) => need(l));
+          api.select(ns.map((n) => n.id));
+          api.focus(ns[0].id);
+        }
+        if (a.fit) api.fit?.();
+        if (a.zoom) api.zoomTo?.(Number(a.zoom));
+        return done("已调整视图");
+      }
+    }
+    throw new Error(`没有 ${call.name} 这个工具`);
+  }
   async function runTool(call, step) {
     const api = canvasApi();
     if (!api) throw new Error("画布还没准备好");
@@ -871,6 +1080,7 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
       step.name = `导出排版 ${a.node} → ${label}`;
       return { ok: true, node: label, message: `已导出成 ${label}（1600×1600${node.metadata.lwLayout.format === "png" ? " PNG" : " JPG"}，不扣费）${r.missing.length ? `；注意还缺：${r.missing.map((s) => s.label).join("、")}` : ""}` };
     }
+    if (OP_TOOLS.includes(call.name)) return runOp(call, step, a, api);
     if (call.name === "capture_frame") {
       const video = findNode(a.video);
       if (!video || video.type !== "video") throw new Error(`画布上没有视频节点 ${a.video}`);
@@ -941,6 +1151,12 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
   window.addEventListener("lw-ai-auto-generate", () => document.querySelectorAll('.lw-as-toggle[data-act="auto"]').forEach((t) => t.classList.toggle("is-on", autoRun)));
   let currentReply = null;
   function startCard(card) {
+    if (card.action) {
+      card.state = "run";
+      runSpend(card.action.name, card.action.args).then((id) => { card.nodeId = id; watchCard(card, Date.now()); })
+        .catch((e) => { card.state = "err"; card.error = e.message; saveChats(); renderMessages(); });
+      return;
+    }
     const api = canvasApi();
     if (!api?.generate(card.nodeId)) { card.state = "err"; card.error = "节点不见了"; return; }
     card.state = "run";
@@ -977,7 +1193,7 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
   // 行为跟 Agent 一样；生成要先 prepareGenerate 拿价格，用户在确认框点同意后才 startGenerate。
   globalThis.__lwAgentTools = {
     summary: () => canvasSummary(),
-    run: (name, args) => runTool({ name, args: args || {} }, {}),
+    run: (name, args, ctx) => runTool({ name, args: args || {}, ...(ctx || {}) }, {}),
     prepareGenerate: (label) => runTool({ name: "generate", args: { node: label }, dryRun: true }, {}),
     startGenerate: (card) => startCard(card),
     findNode: (label) => findNode(label),
@@ -1236,7 +1452,7 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
         for (const call of out.calls) {
           const s = step(call.name);
           try { const output = await runTool(call, s); s.state = "ok"; results.push({ id: call.id, name: call.name, output }); }
-          catch (e) { s.state = "err"; s.name = `${call.name === "create_node" ? "新建节点" : call.name === "update_node" ? "修改节点" : call.name === "generate" ? "发起生成" : call.name === "capture_frame" ? "截取画面" : call.name === "create_layout" ? "新建排版" : call.name === "update_layout" ? "修改排版" : call.name === "export_layout" ? "导出排版" : "连线"}失败`; s.meta = e.message; results.push({ id: call.id, name: call.name, output: { ok: false, error: e.message } }); }
+          catch (e) { s.state = "err"; s.name = `${call.name === "create_node" ? "新建节点" : call.name === "update_node" ? "修改节点" : call.name === "generate" ? "发起生成" : call.name === "capture_frame" ? "截取画面" : call.name === "create_layout" ? "新建排版" : call.name === "update_layout" ? "修改排版" : call.name === "export_layout" ? "导出排版" : OP_NAME[call.name] || "连线"}失败`; s.meta = e.message; results.push({ id: call.id, name: call.name, output: { ok: false, error: e.message } }); }
           renderMessages();
         }
         session.results(results);

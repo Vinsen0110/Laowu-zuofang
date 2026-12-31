@@ -97,7 +97,7 @@
   const totalOf = (cards) => {
     const nums = cards.map((c) => Number(String(c.price || "").replace(/[^\d.]/g, "")) || 0);
     const symbol = (cards.map((c) => /[¥฿$]/.exec(c.price || "")?.[0]).find(Boolean)) || "¥";
-    return cards.every((c) => c.price) ? `${cards.some((c) => /约/.test(c.price || "")) ? "约 " : ""}${symbol}${nums.reduce((a, b) => a + b, 0).toFixed(2)}` : "";
+    return cards.every((c) => /\d/.test(c.price || "")) ? `${cards.some((c) => /约/.test(c.price || "")) ? "约 " : ""}${symbol}${nums.reduce((a, b) => a + b, 0).toFixed(2)}` : "";
   };
   let autoBar = null, autoTimer = 0;
   function showAutoBar(client, cards) {
@@ -111,6 +111,9 @@
     document.body.appendChild(autoBar);
     autoTimer = setTimeout(() => { autoBar?.remove(); autoBar = null; }, 12000);
   }
+  // 会扣费的画布操作（局部修改、多角度、重新生成）也用这个确认框 / 底部提示（canvas-assistant.js 的 spendGate 调用）
+  globalThis.__lwMcpConfirm = (client, cards) => confirmGenerate(client, cards);
+  globalThis.__lwMcpAutoBar = (client, cards) => showAutoBar(client, cards);
   function confirmGenerate(client, cards) {
     return new Promise((resolve) => {
       const mask = document.createElement("div");
@@ -118,7 +121,7 @@
       const nums = cards.map((c) => Number(String(c.price || "").replace(/[^\d.]/g, "")) || 0);
       const symbol = (cards.map((c) => /[¥฿$]/.exec(c.price || "")?.[0]).find(Boolean)) || "¥";
       const approx = cards.some((c) => /约/.test(c.price || ""));
-      const known = cards.every((c) => c.price);
+      const known = cards.every((c) => /\d/.test(c.price || ""));
       const total = nums.reduce((a, b) => a + b, 0);
       mask.innerHTML = `<div class="lw-mcp-card" role="dialog" aria-label="确认生成">
         <h3>${esc(friendly(client))} 请求生成 ${cards.length} 个</h3>
@@ -170,6 +173,24 @@
       reuse("create_layout", "新建排版节点"),
       reuse("update_layout", "修改排版节点"),
       reuse("export_layout", "导出排版"),
+      // 12-31 画布上的所有操作（定义在 canvas-assistant.js，跟老屋 Agent 共用）
+      reuse("delete_nodes", "delete_nodes"),
+      reuse("disconnect", "disconnect"),
+      reuse("duplicate_node", "duplicate_node"),
+      reuse("set_text", "set_text"),
+      reuse("resize_node", "resize_node"),
+      reuse("crop_image", "crop_image"),
+      reuse("split_image", "split_image"),
+      reuse("upscale_image", "upscale_image"),
+      reuse("mask_edit", "mask_edit"),
+      reuse("multi_angle", "multi_angle"),
+      reuse("reverse_prompt", "reverse_prompt"),
+      reuse("retry", "retry"),
+      reuse("continue_video", "continue_video"),
+      reuse("save_asset", "save_asset"),
+      reuse("download", "download"),
+      reuse("canvas_undo", "canvas_undo"),
+      reuse("view", "view"),
       { name: "get_layout", description: "看画布布局：每个节点的位置和大小（画布坐标，x 向右、y 向下，单位是画布像素）、连线，以及所有节点占的范围。整理、挪动节点前先调用它。", inputSchema: { type: "object", properties: { nodes: { type: "array", items: { type: "string" }, description: "只看这些节点；不填就是全部" } } } },
       { name: "move_nodes", description: "挪动节点（不扣费，可以用 undo_layout 撤销）。每项给节点名字和新位置 x、y（节点左上角的画布坐标），或者给 dx、dy 表示相对挪多少。", inputSchema: { type: "object", properties: { moves: { type: "array", items: { type: "object", properties: { node: { type: "string" }, x: { type: "number" }, y: { type: "number" }, dx: { type: "number" }, dy: { type: "number" } }, required: ["node"] } } }, required: ["moves"] } },
       { name: "arrange", description: "自动整理节点（不扣费，可以用 undo_layout 撤销）。mode：flow 按连线从左到右排（参考图 → 生成 → 结果，一列一层，没连线的排在下面），grid 按现在的先后顺序排成网格，row 排成一行，column 排成一列。nodes 不填就整理全部（用户选中了节点时只整理选中的）。从这些节点现在的左上角开始排。", inputSchema: { type: "object", properties: { mode: { type: "string", enum: ["flow", "grid", "row", "column"], description: "默认 flow" }, nodes: { type: "array", items: { type: "string" } }, gap: { type: "number", description: "节点之间的空隙，默认 80" }, columns: { type: "integer", description: "grid 每行几个，默认按数量自动定" } } } },
@@ -299,8 +320,8 @@
       api().select([node.id]); api().focus(node.id);
       return text(`已放进画布：${label(node)}`);
     }
-    if (["create_node", "update_node", "connect", "capture_frame", "create_layout", "update_layout", "export_layout"].includes(name)) {
-      const r = await tools().run(name, args);
+    if (["create_node", "update_node", "connect", "capture_frame", "create_layout", "update_layout", "export_layout", "delete_nodes", "disconnect", "duplicate_node", "set_text", "resize_node", "crop_image", "split_image", "upscale_image", "mask_edit", "multi_angle", "reverse_prompt", "retry", "continue_video", "save_asset", "download", "canvas_undo", "view"].includes(name)) {
+      const r = await tools().run(name, args, { client, mcp: true });
       return text(r?.message || "已完成");
     }
     if (name === "generate") {
