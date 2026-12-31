@@ -43,7 +43,8 @@
 - 我的音色：用户存在工程里的声音，名字见【我的音色】。用户要用某个音色说话时，配音节点的 my_voice 填那个名字（不用了就填"不用"）。我的音色只能存真人清楚说话的录音，AI 生成的声音存不了；想用生成的声音，就把那个音频节点 connect 到配音节点上当参考录音。
 - 视频（渠道 2 的 Muse Video 2、HappyWan）：mode 选怎么用连着的素材——first 首帧、last 尾帧（只 HappyWan）、firstlast 首尾帧、frames 智能帧（只 Muse：1 张当首帧，2 张以上当首尾帧）、firstref 首帧＋参考（只 Muse）、i2v 图生视频（只 Muse：让图里内容动起来）、v2v 视频转视频（只 Muse：照连着的 1 段视频重新生成，可再连图片录音 PDF 当参考）、reference 全能参考（可连图片、参考视频、录音，提示词里用 视频1、音频1 指代）、edit 改视频（连 1 段视频，按提示词改，时长和比例跟原视频）、extend 续拍（连 1 段视频接着往下拍，seconds 是新拍那段）。首帧/尾帧/首尾帧不能和参考视频、录音一起用。只有 Muse Video 2 和 HappyWan 能连视频和录音，别的视频模型只能连图片。HappyWan 连的视频合计不超过 45 秒，每段至少 2 秒，连的视频也按秒收费；Muse 连视频不另收。sound=false 关掉声音。HappyWan 的 seconds 填 -1 是「自动」，模型自己决定长度，先按 45 秒扣、做完按实际长度退；watermark=true 加水印（默认不加）。HappyWan Prime 有 4k（resolution 填 4k），hdr=true 是 4K HDR，更贵；4K 成片浏览器可能放不出来，节点上会用最后一帧当封面，要提醒用户右键另存后用播放器看。
 - Muse Image 2 参数：比例可以用 1:4 到 4:1 之间的整数比（如 4:5、1:3）；也可以用 pixels 写精确像素（如 1536x1536，约 125 万像素以内按 1K 价，以上按 2K 价）；能连视频、录音当参考。
-- Seedream 5.5（渠道 2 的生图模型）参数：分辨率 1k/2k/4k；比例只有 1:1、4:3、3:4、16:9、9:16、3:2、2:3、21:9、2:1、1:2 和 auto（4K 选 auto 时按 1:1 出）；最多连 10 张参考图，每张参考图另外收费（价格表里能看到），一次出一张；能出透明背景（做贴纸、抠图、产品图），格式可选 PNG 或 JPEG（透明背景只能 PNG），这两个要用户在节点工具栏里选。用户问怎么用时就讲：图片节点的模型里选它，分辨率选 1K / 2K / 4K，比例 10 种可选，工具栏里还能选格式（PNG / JPEG）和背景（自动 / 不透明 / 透明），可以连最多 10 张图当参考，生成按钮上显示的价格已经把参考图算上了。
+- Seedream 5.5（渠道 2 的生图模型）参数：分辨率 1k/2k/4k；比例只有 1:1、4:3、3:4、16:9、9:16、3:2、2:3、21:9、2:1、1:2 和 auto（4K 选 auto 时按 1:1 出）；最多连 10 张参考图，每张参考图另外收费（价格表里能看到），一次出一张；能出透明背景（做贴纸、抠图、产品图），格式可选 PNG 或 JPEG（透明背景只能 PNG），你可以用 background / image_format 设，用户也能在节点工具栏里选。用户问怎么用时就讲：图片节点的模型里选它，分辨率选 1K / 2K / 4K，比例 10 种可选，工具栏里还能选格式（PNG / JPEG）和背景（自动 / 不透明 / 透明），可以连最多 10 张图当参考，生成按钮上显示的价格已经把参考图算上了。
+- 透明背景、格式、思考程度、分层（create_node / update_node 里设，要同时写 model）：用户要透明底、抠图、贴纸、Logo、产品白底换透明，就 background 填 transparent（出 PNG）；Nano Banana 3 透明就是 PNG，不用填 image_format，Seedream 5.5 可选 png/jpeg，GPT Image 可选 png/jpeg/webp，透明只能 png。Nano Banana 3 还有 thinking（minimal 快速 / medium 标准 / high 深度，深度更贵）和 layers 分层：开了会出背景一张、每个物体各一张透明 PNG（提示词里写了拆哪些就只拆这些），自动用透明背景，第一张放在原节点，其余排在右边；多出来的每张图另外扣费，开之前要跟用户说清楚。其他模型没有这些选项。
 - Muse Video 2 和 Muse Image 2 的节点可以放 PDF（品牌手册、脚本等）：要用户自己在节点素材条点「＋ PDF」，你不能替他放；提示词里用 @File1 指代。
 - 用户问「音频怎么用」「怎么配音 / 分轨 / 翻配 / 存音色 / 翻译视频 / 提取原文」之类的问题时，按下面的说明一步一步讲清楚（大白话、分点、只讲他问到的那部分，不要整段照搬）；讲完可以问他要不要你直接在画布上帮他搭好：
   【音频使用说明】
@@ -109,6 +110,7 @@
   · 生成失败：点节点上的「重试」；失败的钱一般会自动退回，没退回就联系管理员。
 - 用户问「更新了什么」「最近有什么新功能」时，按下面的【更新记录】回答（最新的在前，只挑用户能用到的讲，管理后台的内容不讲）；后面如果附了【最新一次更新】，以它为准、先讲它：
   【更新记录】
+  v4.4 补充：老屋 Agent 和连上的 AI 工具能直接设置图片的透明背景、格式（PNG / JPEG）、Nano Banana 3 的思考程度和分层，说一句「出透明底 PNG」「分层」就行；连上的 AI 工具还能看布局、挪动和自动整理画布上的节点，整理完可撤销。
   v4.4：客户端（4.4）可以连接 Codex、Claude Code、Cursor 等 AI 工具，让它们直接操作画布（画布右上角「连接 AI」）；每次生成前弹确认框，点确认才扣费。
   v4.3：修复切换工程后缩放画布，部分图片会显示成另一个工程里的图。
   v4.2：新建 / 打开工程、另存图片时会从上次用过的文件夹打开；工程里有内容时不再弹「开始你的第一张图」，空工程只提示双击空白处选要生成什么。
@@ -510,6 +512,10 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
       sound: { type: "boolean", description: "视频要不要声音（Muse Video 2、HappyWan 可关）" },
       hdr: { type: "boolean", description: "HappyWan Prime 4K 要不要 HDR（只限 4K）" },
       pixels: { type: "string", description: "Muse Image 2 精确像素，如 1536x1536；不填就按比例和 1k/2k" },
+      background: { type: "string", enum: ["auto", "opaque", "transparent"], description: "图片背景：transparent=透明（出 PNG，做贴纸、抠图、产品图、Logo），opaque=不透明，auto=自动。只有 Nano Banana 3、Seedream 5.5、GPT Image 能选，要同时写 model" },
+      image_format: { type: "string", enum: ["png", "jpeg", "webp"], description: "图片格式（Seedream 5.5 只有 png/jpeg，GPT Image 还有 webp）；透明背景一定是 png。Nano Banana 3 不用填：透明就是 PNG" },
+      thinking: { type: "string", enum: ["minimal", "medium", "high"], description: "Nano Banana 3 思考程度：minimal=快速，medium=标准（默认），high=深度（更贵）" },
+      layers: { type: "boolean", description: "Nano Banana 3 分层：背景一张，每个物体各一张透明 PNG（提示词里写了要拆哪些就只拆这些）；会自动用透明背景，多出来的每张图另外扣费" },
       voice: { type: "string", description: "音频：音色和语气，一句话，如 年轻女声，温柔，语速稍慢" },
       speed: { type: "integer", description: "音频语速 -50 到 100，0 为正常，负数更慢" },
       format: { type: "string", enum: ["mp3", "wav"], description: "音频格式" },
@@ -522,6 +528,7 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
       node: { type: "string", description: "节点名，如 图3" }, prompt: { type: "string" }, model: { type: "string" }, ratio: { type: "string" },
       count: { type: "integer" }, resolution: { type: "string" }, seconds: { type: "integer" },
       mode: { type: "string", enum: VIDEO_MODES }, sound: { type: "boolean" }, watermark: { type: "boolean" }, hdr: { type: "boolean" }, pixels: { type: "string" },
+      background: { type: "string", enum: ["auto", "opaque", "transparent"] }, image_format: { type: "string", enum: ["png", "jpeg", "webp"] }, thinking: { type: "string", enum: ["minimal", "medium", "high"] }, layers: { type: "boolean" },
       voice: { type: "string" }, speed: { type: "integer" }, format: { type: "string", enum: ["mp3", "wav"] },
       task: { type: "string", enum: ["generate", "separate", "dubbing"] }, language: { type: "string" }, subtitles: { type: "boolean" }, my_voice: { type: "string" } }, required: ["node"] } },
     { name: "generate", description: "对一个已经建好、填好提示词的生成节点发起生成。用户会先看到确认卡片和预计扣费。", parameters: { type: "object", properties: {
@@ -668,6 +675,7 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
       if (a.count) meta.count = String(Math.max(1, Math.min(4, Math.round(a.count))));
       if (a.resolution) meta.quality = String(a.resolution).toLowerCase();
       if (a.pixels != null) meta.museImagePixels = String(a.pixels).trim().toLowerCase().replace(/[×*]/g, "x");
+      imageOptions(a, meta, node);
     } else if (kind === "video") {
       if (a.ratio) meta.size = String(a.ratio).toLowerCase() === "auto" ? "adaptive" : String(a.ratio);
       if (a.seconds) meta.seconds = String(Math.round(a.seconds));
@@ -703,7 +711,47 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
     }
     return meta;
   };
-  const describe = (meta, kind) => [meta.model && (canvasApi().models(kind).find((m) => m.id === meta.model)?.label || meta.model), meta.size, meta.count && `${meta.count} 张`, meta.quality, meta.museImagePixels, meta.vquality, kind === "video" && meta.videoDynamicRange === "hdr" && "HDR", kind === "video" && meta.videoRefMode && VIDEO_MODE_NAME[meta.videoRefMode], kind === "video" && meta.generateAudio === "false" && "无声", kind === "video" && meta.watermark === "true" && "加水印", meta.seconds && (meta.seconds === "-1" ? "自动时长" : `${meta.seconds} 秒`), kind === "audio" && meta.audioInstructions, kind === "audio" && meta.audioSeconds && meta.audioSeconds !== "auto" && `${meta.audioSeconds} 秒`, kind === "audio" && Number(meta.audioSpeechRate) && `语速 ${meta.audioSpeechRate}`, kind === "audio" && meta.audioFormat && meta.audioFormat.toUpperCase(), kind === "audio" && meta.audioTask && meta.audioTask !== "generate" && AUDIO_TASK_NAME[meta.audioTask], kind === "audio" && meta.audioTask === "dubbing" && meta.audioLanguage && `翻成${languageName(meta.audioLanguage)}`, kind === "audio" && meta.audioTask === "dubbing" && meta.audioSubtitles === "on" && "带字幕", kind === "audio" && meta.audioMyVoice && `我的音色：${myVoices.find((x) => x.id === meta.audioMyVoice)?.name || "已选"}`].filter(Boolean).join(" · ");
+  // 12-30 透明背景 / 格式 / 思考 / 分层：画布工具栏早就能选，这里让 Agent 和连上的 AI 工具也能设。
+  // 字段跟工具栏一样：背景 apimartBackground、格式 apimartOutputFormat、香蕉3 思考存在 gptImageQuality、分层 apimartNanoLayers。
+  const BG_MODELS = ["nano-banana-3", "seedream-5.5", "gpt-image-2", "gpt-image-2.6"];
+  const BG_NAME = { auto: "自动背景", opaque: "不透明", transparent: "透明背景" };
+  const THINK_NAME = { minimal: "快速思考", medium: "", high: "深度思考" };
+  const modelKey = (id) => String(id || "").split("::").pop().toLowerCase();
+  const imageOptions = (a, meta, node) => {
+    const asked = ["background", "image_format", "thinking", "layers"].filter((k) => a[k] != null && a[k] !== "");
+    if (!asked.length) return;
+    const id = meta.model || node?.metadata?.model;
+    const key = modelKey(id);
+    const label = id ? (canvasApi()?.models("image").find((m) => m.id === id)?.label || key) : "";
+    if (!key) throw new Error("设背景、格式、思考程度或分层时要同时写 model（如 Nano Banana 3）");
+    const nano3 = key === "nano-banana-3";
+    if ((a.background != null || a.image_format != null) && !BG_MODELS.includes(key)) throw new Error(`${label} 不能选背景和格式，能选的是 Nano Banana 3、Seedream 5.5、GPT Image`);
+    if ((a.thinking != null || a.layers != null) && !nano3) throw new Error(`思考程度和分层只有 Nano Banana 3 有，${label} 没有`);
+    if (a.background != null) {
+      const bg = String(a.background).toLowerCase();
+      if (!BG_NAME[bg]) throw new Error("背景只能是 auto（自动）、opaque（不透明）、transparent（透明）");
+      meta.apimartBackground = bg;
+    }
+    if (a.image_format != null && !nano3) {
+      const f = String(a.image_format).toLowerCase().replace("jpg", "jpeg");
+      const ok = key === "seedream-5.5" ? ["png", "jpeg"] : ["png", "jpeg", "webp"];
+      if (!ok.includes(f)) throw new Error(`${label} 的格式只能是 ${ok.join(" / ").toUpperCase()}`);
+      meta.apimartOutputFormat = f;
+    }
+    // 透明图只能是 PNG：选了透明又没指定格式（或者留着 JPEG），格式跟着改成 PNG
+    const bgNow = meta.apimartBackground || node?.metadata?.apimartBackground;
+    if (!nano3 && bgNow === "transparent" && (meta.apimartOutputFormat || node?.metadata?.apimartOutputFormat || "png") === "jpeg") {
+      if (a.image_format != null) throw new Error("透明背景只能出 PNG");
+      meta.apimartOutputFormat = "png";
+    }
+    if (a.thinking != null) {
+      const t = String(a.thinking).toLowerCase();
+      if (!(t in THINK_NAME)) throw new Error("思考程度只能是 minimal（快速）、medium（标准）、high（深度）");
+      meta.gptImageQuality = t;
+    }
+    if (a.layers != null) meta.apimartNanoLayers = a.layers ? "on" : "off";
+  };
+  const describe = (meta, kind) => [meta.model && (canvasApi().models(kind).find((m) => m.id === meta.model)?.label || meta.model), meta.size, meta.count && `${meta.count} 张`, meta.quality, meta.museImagePixels, kind === "image" && meta.apimartNanoLayers === "on" ? "分层（透明 PNG）" : kind === "image" && meta.apimartBackground && BG_NAME[meta.apimartBackground], kind === "image" && meta.apimartOutputFormat && meta.apimartOutputFormat.toUpperCase(), kind === "image" && THINK_NAME[meta.gptImageQuality], meta.vquality, kind === "video" && meta.videoDynamicRange === "hdr" && "HDR", kind === "video" && meta.videoRefMode && VIDEO_MODE_NAME[meta.videoRefMode], kind === "video" && meta.generateAudio === "false" && "无声", kind === "video" && meta.watermark === "true" && "加水印", meta.seconds && (meta.seconds === "-1" ? "自动时长" : `${meta.seconds} 秒`), kind === "audio" && meta.audioInstructions, kind === "audio" && meta.audioSeconds && meta.audioSeconds !== "auto" && `${meta.audioSeconds} 秒`, kind === "audio" && Number(meta.audioSpeechRate) && `语速 ${meta.audioSpeechRate}`, kind === "audio" && meta.audioFormat && meta.audioFormat.toUpperCase(), kind === "audio" && meta.audioTask && meta.audioTask !== "generate" && AUDIO_TASK_NAME[meta.audioTask], kind === "audio" && meta.audioTask === "dubbing" && meta.audioLanguage && `翻成${languageName(meta.audioLanguage)}`, kind === "audio" && meta.audioTask === "dubbing" && meta.audioSubtitles === "on" && "带字幕", kind === "audio" && meta.audioMyVoice && `我的音色：${myVoices.find((x) => x.id === meta.audioMyVoice)?.name || "已选"}`].filter(Boolean).join(" · ");
   const KIND_NAME = { image: "图片", video: "视频", text: "文本", audio: "音频" };
   async function runTool(call, step) {
     const api = canvasApi();
@@ -873,7 +921,7 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
       const md = n.metadata || {};
       const role = /生成/.test(n.title || "") ? "生成节点" : n.type === "text" ? "文字" : "素材";
       const state = md.content ? (n.type === "text" ? `内容：${String(md.content).slice(0, 80)}` : "有内容") : "空";
-      const bits = [md.prompt && `提示词：${String(md.prompt).slice(0, 120)}`, md.model && `模型：${canvasApi()?.models(n.type).find((m) => m.id === md.model)?.label || md.model}`, md.size && md.size !== "auto" && md.size !== "adaptive" && `比例 ${md.size}`, md.count && n.type === "image" && `${md.count} 张`, n.type === "audio" && /生成/.test(n.title || "") && `功能：${AUDIO_TASK_NAME[md.audioTask || "generate"]}${md.audioTask === "dubbing" ? `（翻成${languageName(md.audioLanguage || "zh")}）` : ""}`, n.type === "audio" && md.audioMyVoice && `我的音色：${myVoices.find((x) => x.id === md.audioMyVoice)?.name || "已选"}`].filter(Boolean);
+      const bits = [md.prompt && `提示词：${String(md.prompt).slice(0, 120)}`, md.model && `模型：${canvasApi()?.models(n.type).find((m) => m.id === md.model)?.label || md.model}`, md.size && md.size !== "auto" && md.size !== "adaptive" && `比例 ${md.size}`, md.count && n.type === "image" && `${md.count} 张`, n.type === "image" && md.apimartNanoLayers === "on" && modelKey(md.model) === "nano-banana-3" && "分层", n.type === "image" && md.apimartBackground === "transparent" && BG_MODELS.includes(modelKey(md.model)) && "透明背景", n.type === "image" && modelKey(md.model) === "nano-banana-3" && THINK_NAME[md.gptImageQuality], n.type === "audio" && /生成/.test(n.title || "") && `功能：${AUDIO_TASK_NAME[md.audioTask || "generate"]}${md.audioTask === "dubbing" ? `（翻成${languageName(md.audioLanguage || "zh")}）` : ""}`, n.type === "audio" && md.audioMyVoice && `我的音色：${myVoices.find((x) => x.id === md.audioMyVoice)?.name || "已选"}`].filter(Boolean);
       return `- ${nodeLabel(n)}：${n.title || role}（${role}，${state}）${bits.length ? "，" + bits.join("，") : ""}`;
     });
     const links = (canvasApi()?.connections() || []).map((c) => byId.has(c.fromNodeId) && byId.has(c.toNodeId) ? `${nodeLabel(byId.get(c.fromNodeId))} → ${nodeLabel(byId.get(c.toNodeId))}` : "").filter(Boolean);

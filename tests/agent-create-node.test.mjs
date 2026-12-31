@@ -35,3 +35,32 @@ test("the Agent names models like the menus do (12-22: it listed nano-banana-pro
     assert.equal(tidy({ id: "apimart::seed-audio-1.5", label: "seed-audio-1.5（渠道 2）" }).label, "Seed Audio 1.5（渠道 2）");
     assert.equal(tidy({ id: "x::unknown-model", label: "unknown-model（渠道 2）" }).label, "unknown-model（渠道 2）");
 });
+
+test("create_node / update_node set transparent background, format, Nano Banana 3 thinking and layers (12-30)", () => {
+    const code = src.slice(src.indexOf("  const BG_MODELS"), src.indexOf("  const describe ="));
+    const models = [{ id: "apimart::nano-banana-3", label: "Nano Banana 3（渠道 2）" }, { id: "apimart::seedream-5.5", label: "Seedream 5.5（渠道 2）" }, { id: "tudou::nano-banana-pro", label: "Nano Banana Pro（渠道 1）" }];
+    const imageOptions = new Function("canvasApi", `${code}; return imageOptions;`)(() => ({ models: () => models }));
+    const run = (a, meta, node) => { imageOptions(a, meta, node); return meta; };
+    // 香蕉3：透明 + 深度思考 + 分层，字段跟工具栏一样；不发格式
+    assert.deepEqual(run({ background: "transparent", thinking: "high", layers: true, image_format: "png" }, { model: "apimart::nano-banana-3" }),
+        { model: "apimart::nano-banana-3", apimartBackground: "transparent", gptImageQuality: "high", apimartNanoLayers: "on" });
+    // 改已有节点：模型从节点上读
+    assert.deepEqual(run({ layers: false }, {}, { metadata: { model: "apimart::nano-banana-3" } }), { apimartNanoLayers: "off" });
+    // Seedream：透明时 JPEG 自动换 PNG，明说 JPEG 就报错
+    assert.deepEqual(run({ background: "transparent" }, {}, { metadata: { model: "apimart::seedream-5.5", apimartOutputFormat: "jpeg" } }), { apimartBackground: "transparent", apimartOutputFormat: "png" });
+    assert.throws(() => run({ background: "transparent", image_format: "jpeg" }, { model: "apimart::seedream-5.5" }), /透明背景只能出 PNG/);
+    assert.throws(() => run({ image_format: "webp" }, { model: "apimart::seedream-5.5" }), /PNG \/ JPEG/);
+    // 不支持的模型、没写模型都说清楚
+    assert.throws(() => run({ background: "transparent" }, { model: "tudou::nano-banana-pro" }), /Nano Banana Pro（渠道 1） 不能选背景/);
+    assert.throws(() => run({ layers: true }, { model: "apimart::seedream-5.5" }), /只有 Nano Banana 3 有/);
+    assert.throws(() => run({ background: "transparent" }, {}), /要同时写 model/);
+    // 没问这些就什么都不动
+    assert.deepEqual(run({ prompt: "x" }, { model: "tudou::nano-banana-pro" }), { model: "tudou::nano-banana-pro" });
+    // 两个工具都有这几个参数，paramsFor 的图片分支会调用
+    for (const name of ["create_node", "update_node"]) {
+        const def = src.slice(src.indexOf(`{ name: "${name}"`), src.indexOf("{ name:", src.indexOf(`{ name: "${name}"`) + 10));
+        for (const field of ["background:", "image_format:", "thinking:", "layers:"]) assert.ok(def.includes(field), `${name} ${field}`);
+    }
+    assert.match(src, /meta\.museImagePixels = [^\n]+\n      imageOptions\(a, meta, node\);/);
+    assert.match(src, /用户要透明底、抠图、贴纸、Logo/);
+});
