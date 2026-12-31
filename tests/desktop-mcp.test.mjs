@@ -161,5 +161,5 @@ test("AI 工具能整理画布：看布局、挪动、自动整理、撤销（12
     assert.match(bridge, /<button type="button">撤销<\/button>/);
     assert.match(bridge, /api\(\)\.move\(n\.id, Math\.round\(m\.x\), Math\.round\(m\.y\)\)/);
     const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-    assert.match(html, /mcp-bridge\.js\?v=20261231-v45-01/);
+    assert.match(html, /mcp-bridge\.js\?v=20261231-ops-03/);
 });

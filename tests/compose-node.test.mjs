@@ -176,7 +176,7 @@ test("Agent / MCP：create_layout / update_layout / export_layout，排版节点
         assert.ok(agent.includes(`{ name: "${name}"`), name);
         assert.ok(mcp.includes(`reuse("${name}"`), name);
     }
-    assert.match(mcp, /\["create_node", "update_node", "connect", "capture_frame", "create_layout", "update_layout", "export_layout"\]\.includes\(name\)/);
+    assert.match(mcp, /\["create_node", "update_node", "connect", "capture_frame", "create_layout", "update_layout", "export_layout", [^\]]*\]\.includes\(name\)/);
     assert.match(agent, /是排版节点，不用生成，用 export_layout 导出/);
     assert.match(agent, /if \(md\.lwLayout\) return `- \$\{nodeLabel\(n\)\}：排版/);
     assert.match(agent, /· 做亚马逊主附图/);
