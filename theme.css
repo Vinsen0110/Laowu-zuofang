@@ -20,6 +20,7 @@
 
 /* ---------- 第 1 部分：调色板 ---------- */
 :root {
+  --lw-compose-accent: #4f8a8b;        /* 排版节点（亚马逊主附图默认主题色） */
   --lw-amber-50: #fffbeb;              /* 琥珀 50 */
   --lw-amber-50-rgb: 255 251 235;
   --lw-amber-500: #f59e0b;             /* 琥珀 500 */
@@ -1401,3 +1402,6 @@ html .lw-as .lw-as-send:not(:disabled):active { scale: .93; transition: all .2s 
 .lw-audio-guide-use { margin-top: 4px; font-size: 11px; }
 .lw-audio-guide-foot { margin: 6px 0 0; padding-top: 8px; border-top: 1px solid var(--lw-stone-100); }
 .dark .lw-audio-guide-foot { border-color: var(--lw-stone-700); }
+/* 12-31 排版节点：节点里的预览（compose-node.js 往 canvas 里画），永远是白底的成图 */
+.lw-compose-body { width: 100%; height: 100%; background: var(--lw-white); border-radius: inherit; overflow: hidden; }
+.lw-compose-body canvas { display: block; width: 100%; height: 100%; }

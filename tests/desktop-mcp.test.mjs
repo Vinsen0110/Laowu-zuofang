@@ -76,7 +76,7 @@ test("画布这边：生成前弹确认框（用户选的方案 A），只在客
     assert.match(bridge, /if \(!window\.lwDesktop\) return;/);
     // 没登录 / 没打开工程（登录页、欢迎页盖着）不让 AI 动
     assert.match(bridge, /if \(document\.querySelector\("\.lw-gate"\)\) throw new Error\("请先在老屋作坊里登录/);
-    assert.match(bridge, /const ok = await confirmGenerate\(client, cards\);\s*if \(!ok\) return text\(`用户取消了/);
+    assert.match(bridge, /const ok = auto \|\| await confirmGenerate\(client, cards\);\s*if \(auto\) showAutoBar\(client, cards\);\s*if \(!ok\) return text\(`用户取消了/);
     assert.match(bridge, /cards\.forEach\(\(c\) => tools\(\)\.startGenerate\(c\)\)/);
     const agent = await readFile(new URL("../canvas-assistant.js", import.meta.url), "utf8");
     assert.match(agent, /if \(call\.dryRun\) return \{ ok: true, card \};/);
@@ -161,5 +161,5 @@ test("AI 工具能整理画布：看布局、挪动、自动整理、撤销（12
     assert.match(bridge, /<button type="button">撤销<\/button>/);
     assert.match(bridge, /api\(\)\.move\(n\.id, Math\.round\(m\.x\), Math\.round\(m\.y\)\)/);
     const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-    assert.match(html, /mcp-bridge\.js\?v=20261230-mcp-04/);
+    assert.match(html, /mcp-bridge\.js\?v=20261231-v45-01/);
 });

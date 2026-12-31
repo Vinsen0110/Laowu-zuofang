@@ -154,8 +154,8 @@ test("the actual menu portals to body, measures itself, tracks resizing, and cle
     portal.child.props.children[1].props.onClick();
     portal.child.props.children[2].props.onClick();
     portal.child.props.children[3].props.onClick();
-    // 2026-12-18: grouped by kind (picture, text, video, audio).
-    assert.deepEqual(actions, ["image-input", "image-generation", "text-generation"]);
+    // 2026-12-18: grouped by kind (picture, text, video, audio); 12-31 排版 right after 图片生成.
+    assert.deepEqual(actions, ["image-input", "image-generation", "layout"]);
     cleanup();
     assert.equal(disconnected, true);
     for (const [name, listener] of listeners) {
