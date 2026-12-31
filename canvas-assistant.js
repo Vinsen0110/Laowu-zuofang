@@ -36,7 +36,7 @@
 - 节点用「图1」「视频2」「文字3」这样的名字称呼，和用户界面上的标签一致；工具参数里也用这种名字。
 - 用户要「生成」「做图」「做视频」时，直接调用工具把节点建好、连好、填好，不要只给文字方案。
 - 模型只能从【可用模型】里选，照抄清单里的完整名字（含括号里的渠道，如「Nano Banana Pro（渠道 1）」）；用户说了渠道就选那个渠道的；用户没指定模型时用清单第一个。清单里没有用户要的模型时，直接告诉他没有，并列出能用的。用户问「有哪些模型」时只按【可用模型】回答，不要列网站上没有的外部模型。比例、张数等用户没说就不填。
-- generate：发起生成。用户要求「生成」「出图」「做出来」时，节点建好、参数填好后调用它。默认会先弹出确认卡片，由用户点「确认生成」才真正开始并扣费；你只需说明已经准备好，请他确认。
+- generate：发起生成。用户要求「生成」「出图」「做出来」时，节点建好、参数填好后调用它。默认会先弹出确认卡片，由用户点「确认生成」才真正开始并扣费；你只需说明已经准备好，请他确认。用户打开了「自动执行」时会直接开始，工具会返回「已开始生成」。
 - 一次可以建多个节点、分别发起生成；不要重复生成同一个节点，除非用户要求。
 - 音频（配音）：kind 填 audio，prompt 只写要说的台词；想控制第几秒说哪句，就在每句前写 [开始秒s:结束秒s]，如「[0s:2.5s]（细雨声）[2.5s:5.3s]欢迎来到老屋作坊」，没说话的时段也可以写一段声音描述；音色和语气写进 voice（如「年轻女声，温柔可爱，背景有细雨声」），语速慢一点就把 speed 设成负数（-50 到 100，0 为正常）。连上「音频输入」节点可以模仿那段录音的声音。
 - 音频节点有三种功能（task）：generate=配音（默认，上面那样写台词）；separate=分轨（把一段音频拆成人声、音效、背景音乐等几条，必须恰好连一段音频，prompt 可写想拆成哪几条，可不写）；dubbing=翻配（把视频里的对白翻成别的语言重新配音，必须恰好连一段视频，language 填目标语言，如 en/英语、ja/日语，subtitles 要不要字幕；不用写台词）。配音时连一段视频，会照视频画面配声音，并多出一个配好声音的视频节点。分轨的结果会在下面多出几条音频节点，翻配会多出翻配成片（和字幕）节点。
@@ -45,6 +45,7 @@
 - Muse Image 2 参数：比例可以用 1:4 到 4:1 之间的整数比（如 4:5、1:3）；也可以用 pixels 写精确像素（如 1536x1536，约 125 万像素以内按 1K 价，以上按 2K 价）；能连视频、录音当参考。
 - Seedream 5.5（渠道 2 的生图模型）参数：分辨率 1k/2k/4k；比例只有 1:1、4:3、3:4、16:9、9:16、3:2、2:3、21:9、2:1、1:2 和 auto（4K 选 auto 时按 1:1 出）；最多连 10 张参考图，每张参考图另外收费（价格表里能看到），一次出一张；能出透明背景（做贴纸、抠图、产品图），格式可选 PNG 或 JPEG（透明背景只能 PNG），你可以用 background / image_format 设，用户也能在节点工具栏里选。用户问怎么用时就讲：图片节点的模型里选它，分辨率选 1K / 2K / 4K，比例 10 种可选，工具栏里还能选格式（PNG / JPEG）和背景（自动 / 不透明 / 透明），可以连最多 10 张图当参考，生成按钮上显示的价格已经把参考图算上了。
 - 透明背景、格式、思考程度、分层（create_node / update_node 里设，要同时写 model）：用户要透明底、抠图、贴纸、Logo、产品白底换透明，就 background 填 transparent（出 PNG）；Nano Banana 3 透明就是 PNG，不用填 image_format，Seedream 5.5 可选 png/jpeg，GPT Image 可选 png/jpeg/webp，透明只能 png。Nano Banana 3 还有 thinking（minimal 快速 / medium 标准 / high 深度，深度更贵）和 layers 分层：开了会出背景一张、每个物体各一张透明 PNG（提示词里写了拆哪些就只拆这些），自动用透明背景，第一张放在原节点，其余排在右边；多出来的每张图另外扣费，开之前要跟用户说清楚。其他模型没有这些选项。
+- 排版（亚马逊主附图，不扣费）：用户要做主图、附图、尺寸图、给图加标题标签时，用 create_layout 选模板、按槽位顺序给 images、填文字和尺寸（只用英寸，不出现 cm；用户给的是厘米就自己换算成英寸），建好后让用户看节点里的预览，没问题就 export_layout 导出；要改就 update_layout。白底主图要透明 PNG 的产品图效果最好，没有就先用 Nano Banana 3 透明背景生成一张。
 - Muse Video 2 和 Muse Image 2 的节点可以放 PDF（品牌手册、脚本等）：要用户自己在节点素材条点「＋ PDF」，你不能替他放；提示词里用 @File1 指代。
 - 用户问「音频怎么用」「怎么配音 / 分轨 / 翻配 / 存音色 / 翻译视频 / 提取原文」之类的问题时，按下面的说明一步一步讲清楚（大白话、分点、只讲他问到的那部分，不要整段照搬）；讲完可以问他要不要你直接在画布上帮他搭好：
   【音频使用说明】
@@ -68,7 +69,7 @@
   5. 渠道：画布上可以切换渠道（线路），不同渠道能用的模型和价格不一样；右上角「价格表」能查每个模型每个渠道的价格，视频还能看 5 秒、10 秒多少钱。
   6. 版本：打开「设置」，左下角能看到当前版本；每次更新后第一次打开会弹出更新说明。
   7. 电脑客户端：有 Mac（苹果芯片 / Intel）和 Windows 版。在浏览器里打开网站，登录页、欢迎页或画布右上角点「下载电脑客户端 / 客户端」，会自动推荐适合这台电脑的安装包。装好后账号不用重新登录，有新版本时软件里会提示「更新」，点一下就自动下载、重启完成。第一次打开如果被系统拦住：Mac 右键软件选「打开」；Windows 点「更多信息 → 仍要运行」。
-  8. 连接 AI 工具（客户端 4.4 起）：在客户端里点画布右上角「连接 AI」，打开「允许 AI 工具连接」，窗口里有 Claude Code、Codex、Cursor 三份配置，点「复制」贴到对应的 AI 工具里，它就能看画布、建节点、写提示词、生成、看结果。AI 每次要生成，画布上都会弹确认框（生成什么、预计扣多少钱），点「确认生成」才开始，花的是自己账号的钱，失败自动退。地址里带密码，别发给别人；不想让它连了就关掉开关。网页版没有这个功能。
+  8. 连接 AI 工具（客户端 4.4 起）：在客户端里点画布右上角「连接 AI」，打开「允许 AI 工具连接」，窗口里有 Claude Code、Codex、Cursor 三份配置，点「复制」贴到对应的 AI 工具里，它就能看画布、建节点、写提示词、生成、看结果。AI 每次要生成，画布上都会弹确认框（生成什么、预计扣多少钱），点「确认生成」才开始，花的是自己账号的钱，失败自动退；不想每次点，就在确认框里勾「以后直接生成，不用再问我」（或打开 Agent 面板里的「自动执行」），之后 AI 生成时画布底部只提示一下花了多少，点提示里的「改回每次确认」就恢复。地址里带密码，别发给别人；不想让它连了就关掉开关。网页版没有这个功能。
 - 用户问视频新功能怎么用（尾帧、首尾帧、智能帧、图生视频、视频转视频、改视频、续拍、自动时长、水印、4K、PDF）时，按下面讲：
   【视频使用说明（渠道 2 的 Muse Video 2、HappyWan、HappyWan Prime）】
   1. 选方式：视频生成节点参数栏里，模型后面那个带图片图标的按钮就是参考方式，点开选：首帧 / 尾帧 / 首尾帧 / 智能帧 / 首帧＋参考 / 图生视频 / 全能参考 / 视频转视频 / 改视频 / 续拍。不同模型能选的不一样，菜单里只会出现这个模型支持的。
@@ -87,6 +88,7 @@
 - Muse Image 2：比例可以选 1:4 到 4:1，或在「自定义像素」框里填精确尺寸（如 1536x1536），不填就按比例和 1K/2K 出；能连视频、录音、PDF 当参考。
 - 用户说的是一个需求（「我想把视频里的中文换成英文」「图片怎么涂鸦标注再改」「怎么克隆我的声音」「怎么让图片动起来」……）时：先在下面【常见需求怎么做】里找最接近的一条，用大白话、按 1、2、3 写出每一步点哪里、选什么、填什么，按钮名字用引号原样写出来；有两种做法就先给推荐的，再一句话说另一种；讲完问他要不要你直接在画布上搭好（能用工具做的就主动提）。没有完全对应的，就用这几份说明里的功能组合出步骤；画布确实做不到的，直说做不到，别编按钮。
   【常见需求怎么做】
+  · 做亚马逊主附图（白底主图、尺寸图、加标题的场景图、卖点图、多场景、前后对比、材质图）：用「排版」节点，不扣费：① 双击画布空白处，选「排版」（也可以从图片节点右边拖出连线，选「排版」）；② 把产品图、场景图连到排版节点上，会按连线顺序自动填进模板的图片位置，也能在面板里手动指定；③ 点选排版节点，右边面板里选「模板」，填「主标题」「副标题」、标签、尺寸（只填英寸数字，会自动加 "），尺寸图的单品卡片可以「＋ 加一张卡片」或删除，颜色可以改；④ 节点里实时显示预览，满意了点「导出成图片」，右边会多出一张 1600×1600 的图（JPG 或 PNG 可选），可以下载或继续连给别的节点。白底主图的产品图最好用透明 PNG（Nano Banana 3 选「透明」生成）。
   · 视频里的中文换成英文（或别的语言）：推荐用「提取原文 → 翻译 → 配音」，译文能先改：① 双击空白处新建「音频生成」，把视频连上去；② 点素材下面的「① 提取原文」，等视频里的话带着时间变成文字出现在框里，看一遍、把听错的改掉；③ 选「翻成英语」，点「② 翻译」，框里换成英文（时间不变），还可以再改；④ 勾着「用视频里原来的声音」，点「生成」，会用原来那个人的声音说英文，并多出一个配好英文的视频节点。想一步出结果：「功能」选「翻配」，只连这段视频，选英语、要不要字幕，点生成，会出翻配音频、成片和字幕，但译文不能先改。
   · 涂鸦标注后让 AI 按标注改图：① 点选图片节点，上方工具栏点「涂鸦编辑」；② 用「方框」「圆圈」「箭头」圈出要改的地方，用「文字」在旁边写要改成什么（比如「这里换成红色沙发」），「画笔」可以随手画，「橡皮」擦掉画错的，颜色、粗细都能调；③ 点「按标注改图」：会存一张带标注的图，并自动新建一个连好的图片生成节点，提示词已经写好「按图中标注修改、改完不留标注」；④ 选个模型（能改图的生图模型都行），需要的话在提示词里补充要求，点「生成」。只想保存标注图就点「保存为新图片」。
   · 只改图片的一小块（换颜色、换材质、去掉某个东西）：① 点选图片，工具栏点「局部编辑」；② 用「画笔」涂出要改的区域（「擦除」可以改涂错的地方，「笔刷大小」调粗细）；③ 在「修改要求」里写要改成什么，比如「把这块改成金属材质，保持原图光影」；④ 点「AI 修改」，结果会出现在右边一个新节点里，其他地方不动，按生成一张图扣费。
@@ -110,6 +112,7 @@
   · 生成失败：点节点上的「重试」；失败的钱一般会自动退回，没退回就联系管理员。
 - 用户问「更新了什么」「最近有什么新功能」时，按下面的【更新记录】回答（最新的在前，只挑用户能用到的讲，管理后台的内容不讲）；后面如果附了【最新一次更新】，以它为准、先讲它：
   【更新记录】
+  v4.5：新增「排版」节点：做亚马逊主附图不用再开别的软件，8 个模板（白底主图、尺寸图、全图 + 居中标题、全图 + 左上标题、卖点 + 细节图、多场景 2×2、前后对比、材质卖点），连上图片、填标题尺寸，点「导出成图片」出 1600×1600 的图，不扣费；老屋 Agent 和连上的 AI 工具也能直接排版。
   v4.4 补充：老屋 Agent 和连上的 AI 工具能直接设置图片的透明背景、格式（PNG / JPEG）、Nano Banana 3 的思考程度和分层，说一句「出透明底 PNG」「分层」就行；连上的 AI 工具还能看布局、挪动和自动整理画布上的节点，整理完可撤销。
   v4.4：客户端（4.4）可以连接 Codex、Claude Code、Cursor 等 AI 工具，让它们直接操作画布（画布右上角「连接 AI」）；每次生成前弹确认框，点确认才扣费。
   v4.3：修复切换工程后缩放画布，部分图片会显示成另一个工程里的图。
@@ -498,6 +501,19 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
   // sent back exactly as the model produced them (Gemini needs its thought signatures returned).
   const VIDEO_MODES = ["first", "last", "firstlast", "frames", "firstref", "i2v", "reference", "v2v", "edit", "extend"];
   const VIDEO_MODE_NAME = { first: "首帧", last: "尾帧", firstlast: "首尾帧", frames: "智能帧", firstref: "首帧＋参考", i2v: "图生视频", reference: "全能参考", v2v: "视频转视频", edit: "改视频", extend: "续拍" };
+  const LAYOUT_TEMPLATES = { main: "白底主图", dimensions: "尺寸图", "scene-center": "全图 + 居中标题", "scene-left": "全图 + 左上标题", feature: "卖点 + 细节图", "multi-scene": "多场景 2×2", "before-after": "前后对比", material: "材质卖点" };
+  const LAYOUT_PROPS = {
+    template: { type: "string", enum: Object.keys(LAYOUT_TEMPLATES), description: "模板：main=白底主图（产品透明 PNG 放大到 90% 居中），dimensions=尺寸图（整套产品+高宽深尺寸线+右侧单品卡片），scene-center=全图+居中标题，scene-left=全图+左上主副标题，feature=卖点+1–2 张细节图，multi-scene=多场景 2×2（4 张图+4 个标签），before-after=前后对比（2 张图），material=材质卖点（背景图+顶部色带两行标题+标签）" },
+    images: { type: "array", items: { type: "string" }, description: "按槽位顺序连进来的图片节点名。main：[产品图]；dimensions：[整套图, 卡片1单品, 卡片2单品…]；scene-*：[场景图]；feature：[细节图1, 细节图2]；multi-scene：[场景1..4]；before-after：[before, after]；material：[背景图]" },
+    title: { type: "string", description: "主标题，可用 \\n 换行（图上的字一般用英文）" },
+    subtitle: { type: "string", description: "副标题" },
+    tags: { type: "array", items: { type: "string" }, description: "标签：multi-scene 4 个格子的标签，before-after 两个（默认 Before / After），material 一个（如 BPA Free）" },
+    dims: { type: "object", properties: { h: { type: "string" }, w: { type: "string" }, d: { type: "string" } }, description: "尺寸图的总高、宽、深，只用英寸数字，如 {h:\"15.9\", w:\"12\", d:\"7.3\"}" },
+    cards: { type: "array", items: { type: "object", properties: { label: { type: "string" }, dims: { type: "array", items: { type: "string" } } } }, description: "尺寸图右侧卡片，最多 5 张：[{label:\"Large ×1\", dims:[\"12\",\"7.3\",\"3.5\"]}]，尺寸只填英寸数字" },
+    accent: { type: "string", description: "主题色，如 #4f8a8b" }, dark: { type: "string", description: "深色（渐变用）" }, ink: { type: "string", description: "文字颜色" },
+    band_color: { type: "string", description: "材质卖点模板顶部色带颜色，auto=自动取图片顶部颜色" },
+    format: { type: "string", enum: ["jpg", "png"], description: "导出格式，默认 jpg（质量 92）" },
+  };
   const TOOL_DEFS = [
     { name: "create_node", description: "在画布上新建一个生成节点，填好提示词和参数，并把参考节点连上。返回新节点的名字。", parameters: { type: "object", properties: {
       kind: { type: "string", enum: ["image", "video", "text", "audio"], description: "image=图片生成，video=视频生成，text=文本生成，audio=音频生成（配音）" },
@@ -535,6 +551,10 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
       node: { type: "string", description: "生成节点名，如 图2、视频3、音频1" } }, required: ["node"] } },
     { name: "connect", description: "把一个节点连到另一个生成节点上，作为参考。", parameters: { type: "object", properties: {
       from: { type: "string", description: "参考节点名" }, to: { type: "string", description: "生成节点名" } }, required: ["from", "to"] } },
+    // 12-31 排版节点（compose-node.js）：亚马逊主附图模板，本地渲染不扣费
+    { name: "create_layout", description: "新建一个「排版」节点（亚马逊主附图模板，本地画、不扣费），把图片节点连进去按模板排好文字、尺寸线、标签。之后用 export_layout 导出成图片。返回节点名字。", parameters: { type: "object", properties: LAYOUT_PROPS, required: ["template"] } },
+    { name: "update_layout", description: "修改排版节点的模板、图片、文字、尺寸、颜色、格式。只填要改的字段。", parameters: { type: "object", properties: { node: { type: "string", description: "排版节点名，如 图5" }, ...LAYOUT_PROPS }, required: ["node"] } },
+    { name: "export_layout", description: "把排版节点按 1600×1600 导出成一张新的图片节点（不扣费，每次导出都新建，旧的保留）。返回新图片节点的名字。", parameters: { type: "object", properties: { node: { type: "string", description: "排版节点名" } }, required: ["node"] } },
     { name: "capture_frame", description: "从画布上的视频节点截下第几秒的画面，新建成一个图片节点（不扣费）。拆分镜照原片构图时，用它截每一镜的画面当首帧。返回新图片节点的名字。", parameters: { type: "object", properties: {
       video: { type: "string", description: "视频节点名，如 视频1" }, seconds: { type: "number", description: "截第几秒，如 1.5" } }, required: ["video", "seconds"] } },
   ];
@@ -801,6 +821,56 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
       step.meta = [meta.prompt != null ? "提示词" : "", describe(meta, node.type)].filter(Boolean).join(" · ");
       return { ok: true, message: `已修改 ${a.node}` };
     }
+    if (call.name === "create_layout" || call.name === "update_layout") {
+      const C = globalThis.__lwCompose;
+      if (!C) throw new Error("请刷新页面后再试");
+      const imgs = (a.images || []).map((l) => [l, findNode(l)]);
+      const lack = imgs.filter(([, n]) => !n || n.type !== "image" || !n.metadata?.content).map(([l]) => l);
+      if (lack.length) throw new Error(`${lack.join("、")} 不是有图的图片节点`);
+      const text = {};
+      for (const k of ["title", "subtitle", "tags", "dims", "cards"]) if (a[k] != null) text[k] = k === "title" || k === "subtitle" ? String(a[k]).replace(/\\n/g, "\n") : a[k];
+      if (a.band_color) text.bandColor = a.band_color;
+      const theme = {};
+      for (const k of ["accent", "dark", "ink"]) if (a[k]) theme[k] = a[k];
+      if (a.template && !LAYOUT_TEMPLATES[a.template]) throw new Error(`没有这个模板，能用的是：${Object.entries(LAYOUT_TEMPLATES).map(([k, v]) => `${k}（${v}）`).join("、")}`);
+      let node;
+      if (call.name === "create_layout") {
+        node = C.create({ template: a.template, sources: imgs.map(([, n]) => n.id), text, theme, format: a.format });
+      } else {
+        node = findNode(a.node);
+        if (!node || !C.isLayout(node)) throw new Error(`${a.node} 不是排版节点`);
+        if (a.template) C.update(node.id, { template: a.template });
+        if (imgs.length) {
+          // 换图：按给的顺序重新连，槽位改回按连线顺序
+          (api.connections() || []).filter((c) => c.toNodeId === node.id).forEach((c) => api.disconnect?.(c.fromNodeId, node.id));
+          imgs.forEach(([, n]) => api.connect(n.id, node.id));
+        }
+        C.update(node.id, { text, theme, ...(a.format ? { format: a.format } : {}), ...(imgs.length ? { slots: Object.fromEntries(Object.keys(node.metadata.lwLayout.slots || {}).map((k) => [k, undefined])) } : {}) });
+      }
+      await tick();
+      // 有图就按给的顺序指定槽位（连线先后可能和给的顺序不一样）
+      if (imgs.length) {
+        const fresh = canvasNodes().find((n) => n.id === node.id);
+        const keys = C.slotKeys(fresh);
+        C.update(node.id, { slots: Object.fromEntries(imgs.slice(0, keys.length).map(([, n], i) => [keys[i], n.id])) });
+      }
+      await tick();
+      api.select([node.id]); api.focus(node.id);
+      const label = nodeLabel(canvasNodes().find((n) => n.id === node.id) || node);
+      step.name = `${call.name === "create_layout" ? "新建排版" : "修改排版"} ${label}`;
+      step.meta = [LAYOUT_TEMPLATES[a.template] || "", a.title ? String(a.title).replace(/\\n/g, " ") : ""].filter(Boolean).join(" · ");
+      return { ok: true, node: label, message: `${call.name === "create_layout" ? "已新建" : "已修改"}排版节点 ${label}（${C.describe(canvasNodes().find((n) => n.id === node.id))}）。确认没问题后用 export_layout 导出。` };
+    }
+    if (call.name === "export_layout") {
+      const C = globalThis.__lwCompose;
+      const node = findNode(a.node);
+      if (!C || !node || !C.isLayout(node)) throw new Error(`${a.node} 不是排版节点`);
+      const r = await C.exportNode(node.id);
+      await tick();
+      const label = nodeLabel(canvasNodes().find((n) => n.id === r.node.id) || r.node);
+      step.name = `导出排版 ${a.node} → ${label}`;
+      return { ok: true, node: label, message: `已导出成 ${label}（1600×1600${node.metadata.lwLayout.format === "png" ? " PNG" : " JPG"}，不扣费）${r.missing.length ? `；注意还缺：${r.missing.map((s) => s.label).join("、")}` : ""}` };
+    }
     if (call.name === "capture_frame") {
       const video = findNode(a.video);
       if (!video || video.type !== "video") throw new Error(`画布上没有视频节点 ${a.video}`);
@@ -835,6 +905,7 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
     if (call.name === "generate") {
       const node = findNode(a.node);
       if (!node) throw new Error(`画布上没有 ${a.node}`);
+      if (node.metadata?.lwLayout) throw new Error(`${a.node} 是排版节点，不用生成，用 export_layout 导出`);
       if (!/生成/.test(node.title || "")) throw new Error(`${a.node} 不是生成节点`);
       if (!String(node.metadata?.composerContent ?? node.metadata?.prompt ?? "").trim()) throw new Error(`${a.node} 还没有提示词`);
       if (node.type === "audio") {
@@ -861,7 +932,13 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
     throw new Error(`没有 ${call.name} 这个工具`);
   }
   // Confirmation cards: generation only starts (and is charged) when the user clicks 确认生成.
-  let autoRun = false;
+  // 「自动执行」：打开后 Agent 和连上的 AI 工具（mcp-bridge.js）发起生成都直接开始，不再弹确认。
+  // 12-31 用户要求记住这个设置（以前刷新就复原），两边共用 localStorage 的 lw-ai-auto-generate。
+  const AUTO_KEY = "lw-ai-auto-generate";
+  let autoRun = (() => { try { return localStorage.getItem(AUTO_KEY) === "1"; } catch (_) { return false; } })();
+  const setAutoRun = (on) => { autoRun = !!on; try { on ? localStorage.setItem(AUTO_KEY, "1") : localStorage.removeItem(AUTO_KEY); } catch (_) {} window.dispatchEvent(new CustomEvent("lw-ai-auto-generate", { detail: autoRun })); };
+  window.addEventListener("storage", (e) => { if (e.key === AUTO_KEY) autoRun = e.newValue === "1"; });
+  window.addEventListener("lw-ai-auto-generate", () => document.querySelectorAll('.lw-as-toggle[data-act="auto"]').forEach((t) => t.classList.toggle("is-on", autoRun)));
   let currentReply = null;
   function startCard(card) {
     const api = canvasApi();
@@ -919,6 +996,7 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const lines = nodes.slice(0, 60).map((n) => {
       const md = n.metadata || {};
+      if (md.lwLayout) return `- ${nodeLabel(n)}：排版（${globalThis.__lwCompose?.describe(n) || "排版节点"}）`;
       const role = /生成/.test(n.title || "") ? "生成节点" : n.type === "text" ? "文字" : "素材";
       const state = md.content ? (n.type === "text" ? `内容：${String(md.content).slice(0, 80)}` : "有内容") : "空";
       const bits = [md.prompt && `提示词：${String(md.prompt).slice(0, 120)}`, md.model && `模型：${canvasApi()?.models(n.type).find((m) => m.id === md.model)?.label || md.model}`, md.size && md.size !== "auto" && md.size !== "adaptive" && `比例 ${md.size}`, md.count && n.type === "image" && `${md.count} 张`, n.type === "image" && md.apimartNanoLayers === "on" && modelKey(md.model) === "nano-banana-3" && "分层", n.type === "image" && md.apimartBackground === "transparent" && BG_MODELS.includes(modelKey(md.model)) && "透明背景", n.type === "image" && modelKey(md.model) === "nano-banana-3" && THINK_NAME[md.gptImageQuality], n.type === "audio" && /生成/.test(n.title || "") && `功能：${AUDIO_TASK_NAME[md.audioTask || "generate"]}${md.audioTask === "dubbing" ? `（翻成${languageName(md.audioLanguage || "zh")}）` : ""}`, n.type === "audio" && md.audioMyVoice && `我的音色：${myVoices.find((x) => x.id === md.audioMyVoice)?.name || "已选"}`].filter(Boolean);
@@ -1036,7 +1114,7 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
     <textarea rows="2" placeholder="告诉老屋 Agent 你想怎么做，例如：把选中的视频反推成提示词"></textarea>
     <div class="lw-as-bar">
       <div class="lw-as-model"><button type="button" class="lw-as-model-btn" data-act="model"></button><div class="lw-as-menu" role="menu" hidden></div></div>
-      <button type="button" class="lw-as-toggle" data-act="auto" title="打开后 Agent 发起生成时不再逐次询问">${""}<i></i>自动执行</button>
+      <button type="button" class="lw-as-toggle${autoRun ? " is-on" : ""}" data-act="auto" title="打开后 Agent 和连上的 AI 工具发起生成时直接开始，不再逐次确认（会记住）">${""}<i></i>自动执行</button>
       <button type="button" class="lw-as-send" title="发送（Enter）" data-act="send">${I.send}</button>
     </div>
   </div>
@@ -1158,7 +1236,7 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
         for (const call of out.calls) {
           const s = step(call.name);
           try { const output = await runTool(call, s); s.state = "ok"; results.push({ id: call.id, name: call.name, output }); }
-          catch (e) { s.state = "err"; s.name = `${call.name === "create_node" ? "新建节点" : call.name === "update_node" ? "修改节点" : call.name === "generate" ? "发起生成" : call.name === "capture_frame" ? "截取画面" : "连线"}失败`; s.meta = e.message; results.push({ id: call.id, name: call.name, output: { ok: false, error: e.message } }); }
+          catch (e) { s.state = "err"; s.name = `${call.name === "create_node" ? "新建节点" : call.name === "update_node" ? "修改节点" : call.name === "generate" ? "发起生成" : call.name === "capture_frame" ? "截取画面" : call.name === "create_layout" ? "新建排版" : call.name === "update_layout" ? "修改排版" : call.name === "export_layout" ? "导出排版" : "连线"}失败`; s.meta = e.message; results.push({ id: call.id, name: call.name, output: { ok: false, error: e.message } }); }
           renderMessages();
         }
         session.results(results);
@@ -1196,7 +1274,7 @@ body:has(.canvas-image-viewer) .lw-as,body:has(.canvas-image-viewer) .lw-as-edge
     if (t.dataset.model) { model = availableModels().find((m) => m.id === t.dataset.model) || syncModel(); store.set("lw-agent-model", model.id); renderModel(); menuEl.hidden = true; return; }
     if (t.dataset.suggest) { send(t.dataset.suggest); return; }
     if (t.dataset.copy) { navigator.clipboard?.writeText(chat.messages[Number(t.dataset.copy)]?.text || ""); t.textContent = "已复制"; return; }
-    if (act === "auto") { autoRun = !autoRun; t.classList.toggle("is-on", autoRun); return; }
+    if (act === "auto") { setAutoRun(!autoRun); t.classList.toggle("is-on", autoRun); return; }
     if (t.dataset.confirm || t.dataset.cancel) {
       const [mi, ci] = (t.dataset.confirm || t.dataset.cancel).split(":").map(Number);
       const card = chat.messages[mi]?.confirms?.[ci];

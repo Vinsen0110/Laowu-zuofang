@@ -33,6 +33,7 @@
 .lw-mcp-card{width:400px;max-width:calc(100vw - 32px);background:#fff;color:#16181d;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.25);padding:20px 22px 16px}
 .dark .lw-mcp-card{background:#1b1f27;color:#f1f5f9}
 .lw-mcp-card h3{margin:0 0 4px;font-size:16px}.lw-mcp-card .sub{margin:0 0 12px;color:#6b7280;font-size:12.5px}
+.lw-mcp-card label.auto{display:flex;gap:6px;align-items:flex-start;margin:0 0 12px;font-size:12px;color:#6b7280;cursor:pointer}.lw-mcp-card label.auto input{margin:2px 0 0}
 .lw-mcp-card ul{margin:0 0 12px;padding:0;list-style:none;max-height:240px;overflow:auto}
 .lw-mcp-card li{display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:9px;background:#f3f4f6;margin-top:6px}
 .dark .lw-mcp-card li{background:#262b35}
@@ -88,6 +89,28 @@
   }
 
   // ---------- 生成前确认 ----------
+  // 12-31 用户：AI 生成不要每次都让我点确认。勾了「以后直接生成」（或 Agent 里开「自动执行」，两边共用）就直接开始，
+  // 画布底部提示生成了几个、预计花多少，提示里能「改回每次确认」。
+  const AUTO_KEY = "lw-ai-auto-generate";
+  const isAuto = () => { try { return localStorage.getItem(AUTO_KEY) === "1"; } catch (_) { return false; } };
+  const setAuto = (on) => { try { on ? localStorage.setItem(AUTO_KEY, "1") : localStorage.removeItem(AUTO_KEY); } catch (_) {} window.dispatchEvent(new CustomEvent("lw-ai-auto-generate", { detail: !!on })); };
+  const totalOf = (cards) => {
+    const nums = cards.map((c) => Number(String(c.price || "").replace(/[^\d.]/g, "")) || 0);
+    const symbol = (cards.map((c) => /[¥฿$]/.exec(c.price || "")?.[0]).find(Boolean)) || "¥";
+    return cards.every((c) => c.price) ? `${cards.some((c) => /约/.test(c.price || "")) ? "约 " : ""}${symbol}${nums.reduce((a, b) => a + b, 0).toFixed(2)}` : "";
+  };
+  let autoBar = null, autoTimer = 0;
+  function showAutoBar(client, cards) {
+    if (!document.body) return;
+    autoBar?.remove(); clearTimeout(autoTimer);
+    autoBar = document.createElement("div");
+    autoBar.className = "lw-mcp-undo lw-mcp-auto";
+    const total = totalOf(cards);
+    autoBar.innerHTML = `<span>${esc(friendly(client))} 直接开始生成 ${cards.length} 个${total ? `，预计 ${esc(total)}` : ""}</span><button type="button">改回每次确认</button>`;
+    autoBar.querySelector("button").addEventListener("click", () => { setAuto(false); autoBar.querySelector("span").textContent = "已改回：以后 AI 生成前都会先问你"; autoBar.querySelector("button").remove(); clearTimeout(autoTimer); autoTimer = setTimeout(() => { autoBar?.remove(); autoBar = null; }, 3000); });
+    document.body.appendChild(autoBar);
+    autoTimer = setTimeout(() => { autoBar?.remove(); autoBar = null; }, 12000);
+  }
   function confirmGenerate(client, cards) {
     return new Promise((resolve) => {
       const mask = document.createElement("div");
@@ -102,10 +125,11 @@
         <p class="sub">确认后才会开始并扣费；失败会自动退回。</p>
         <ul>${cards.map((c) => `<li><span>${esc(c.label)}<small>${esc(c.summary || "")}</small></span><b>${esc(c.price || "价格见画布")}</b></li>`).join("")}</ul>
         <div class="total"><span>合计</span><span>${known ? `${approx ? "约 " : ""}${symbol}${total.toFixed(2)}` : "以画布上显示的为准"}</span></div>
+        <label class="auto"><input type="checkbox" class="always">以后直接生成，不用再问我（会在画布底部提示花了多少，可随时改回）</label>
         <div class="acts"><button type="button" class="no">取消</button><button type="button" class="go">确认生成</button></div>
       </div>`;
       let done = false;
-      const finish = (ok) => { if (done) return; done = true; clearTimeout(timer); document.removeEventListener("keydown", onKey, true); mask.remove(); resolve(ok); };
+      const finish = (ok) => { if (done) return; done = true; if (ok && mask.querySelector(".always")?.checked) setAuto(true); clearTimeout(timer); document.removeEventListener("keydown", onKey, true); mask.remove(); resolve(ok); };
       const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); finish(false); } };
       const timer = setTimeout(() => finish(false), 5 * 60 * 1000); // 5 分钟没人点就当取消
       mask.querySelector(".no").addEventListener("click", () => finish(false));
@@ -143,11 +167,14 @@
       reuse("update_node", "修改生成节点"),
       reuse("connect", "连线"),
       reuse("capture_frame", "截视频帧"),
+      reuse("create_layout", "新建排版节点"),
+      reuse("update_layout", "修改排版节点"),
+      reuse("export_layout", "导出排版"),
       { name: "get_layout", description: "看画布布局：每个节点的位置和大小（画布坐标，x 向右、y 向下，单位是画布像素）、连线，以及所有节点占的范围。整理、挪动节点前先调用它。", inputSchema: { type: "object", properties: { nodes: { type: "array", items: { type: "string" }, description: "只看这些节点；不填就是全部" } } } },
       { name: "move_nodes", description: "挪动节点（不扣费，可以用 undo_layout 撤销）。每项给节点名字和新位置 x、y（节点左上角的画布坐标），或者给 dx、dy 表示相对挪多少。", inputSchema: { type: "object", properties: { moves: { type: "array", items: { type: "object", properties: { node: { type: "string" }, x: { type: "number" }, y: { type: "number" }, dx: { type: "number" }, dy: { type: "number" } }, required: ["node"] } } }, required: ["moves"] } },
       { name: "arrange", description: "自动整理节点（不扣费，可以用 undo_layout 撤销）。mode：flow 按连线从左到右排（参考图 → 生成 → 结果，一列一层，没连线的排在下面），grid 按现在的先后顺序排成网格，row 排成一行，column 排成一列。nodes 不填就整理全部（用户选中了节点时只整理选中的）。从这些节点现在的左上角开始排。", inputSchema: { type: "object", properties: { mode: { type: "string", enum: ["flow", "grid", "row", "column"], description: "默认 flow" }, nodes: { type: "array", items: { type: "string" } }, gap: { type: "number", description: "节点之间的空隙，默认 80" }, columns: { type: "integer", description: "grid 每行几个，默认按数量自动定" } } } },
       { name: "undo_layout", description: "撤销最近一次 move_nodes / arrange，节点回到原来的位置。", inputSchema: { type: "object", properties: {} } },
-      { name: "generate", description: "对已经建好、填好提示词的生成节点发起生成（会扣费）。会在画布上弹确认框，列出每个节点和预计扣费，用户点「确认生成」后才开始；用户取消就不生成。返回哪些开始了。之后用 wait_result 等结果。", inputSchema: { type: "object", properties: { nodes: { type: "array", items: { type: "string" }, description: "要生成的节点名字，如 [\"图5\",\"图6\"]" } }, required: ["nodes"] } },
+      { name: "generate", description: "对已经建好、填好提示词的生成节点发起生成（会扣费）。会在画布上弹确认框，列出每个节点和预计扣费，用户点「确认生成」后才开始；用户取消就不生成。用户设置了「直接生成」时不弹框、直接开始。返回哪些开始了。之后用 wait_result 等结果。", inputSchema: { type: "object", properties: { nodes: { type: "array", items: { type: "string" }, description: "要生成的节点名字，如 [\"图5\",\"图6\"]" } }, required: ["nodes"] } },
       { name: "wait_result", description: "等一个节点生成完（默认最多 300 秒），返回成功还是失败及原因。成功后可以用 get_image 看图。", inputSchema: { type: "object", properties: { node: { type: "string" }, timeout_seconds: { type: "integer", description: "最多等多少秒，默认 300，最大 900" } }, required: ["node"] } },
     ];
   };
@@ -272,7 +299,7 @@
       api().select([node.id]); api().focus(node.id);
       return text(`已放进画布：${label(node)}`);
     }
-    if (["create_node", "update_node", "connect", "capture_frame"].includes(name)) {
+    if (["create_node", "update_node", "connect", "capture_frame", "create_layout", "update_layout", "export_layout"].includes(name)) {
       const r = await tools().run(name, args);
       return text(r?.message || "已完成");
     }
@@ -287,10 +314,12 @@
         } catch (e) { problems.push(`${l}：${e.message}`); }
       }
       if (!cards.length) throw new Error(problems.join("；") || "没有能生成的节点");
-      const ok = await confirmGenerate(client, cards);
+      const auto = isAuto();
+      const ok = auto || await confirmGenerate(client, cards);
+      if (auto) showAutoBar(client, cards);
       if (!ok) return text(`用户取消了，没有生成（也没有扣费）。${problems.length ? "另外：" + problems.join("；") : ""}`);
       cards.forEach((c) => tools().startGenerate(c));
-      return text(`用户已确认，开始生成：${cards.map((c) => c.label).join("、")}。用 wait_result 等结果。${problems.length ? "没能生成的：" + problems.join("；") : ""}`);
+      return text(`${auto ? "用户设置了直接生成（不用确认），已" : "用户已确认，"}开始生成：${cards.map((c) => c.label).join("、")}。用 wait_result 等结果。${problems.length ? "没能生成的：" + problems.join("；") : ""}`);
     }
     if (name === "get_layout") {
       const nodes = pickNodes(args.nodes).slice(0, 400);
