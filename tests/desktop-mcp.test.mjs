@@ -151,3 +151,15 @@ test("单独断开某个工具：它再来被拒绝，别的工具照常；恢�
         assert.match(main, /ipcMain\.handle\("lw-mcp-disconnect"/);
     } finally { s.server.stop(); }
 });
+
+test("AI 工具能整理画布：看布局、挪动、自动整理、撤销（12-30 用户要让 AI 整理）", async () => {
+    const bridge = await readFile(new URL("../mcp-bridge.js", import.meta.url), "utf8");
+    for (const name of ["get_layout", "move_nodes", "arrange", "undo_layout"]) assert.match(bridge, new RegExp(`name: "${name}"`));
+    assert.match(bridge, /enum: \["flow", "grid", "row", "column"\]/);
+    // 挪之前记下原位置，画布底部有「撤销」按钮
+    assert.match(bridge, /prev\.push\(\{ id: n\.id, x: n\.position\.x, y: n\.position\.y \}\)/);
+    assert.match(bridge, /<button type="button">撤销<\/button>/);
+    assert.match(bridge, /api\(\)\.move\(n\.id, Math\.round\(m\.x\), Math\.round\(m\.y\)\)/);
+    const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+    assert.match(html, /mcp-bridge\.js\?v=20261230-mcp-04/);
+});
